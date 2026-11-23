@@ -201,6 +201,8 @@ export class Game {
   private cachedAtmosFrontCanvas: HTMLCanvasElement | null = null;
   private cachedWaterwheelCanvas: HTMLCanvasElement | null = null;
   private cachedWaterwheelRadius: number = 0;
+  private cachedPinionCanvas: HTMLCanvasElement | null = null;
+  private cachedPinionRadius: number = 0;
   private cachedAtmosKey: string = '';
   private cachedMoteSprites: Map<string, HTMLCanvasElement> = new Map();
   private cachedFloaterStamps: Map<string, { canvas: HTMLCanvasElement; w: number; h: number }> = new Map();
@@ -305,6 +307,18 @@ export class Game {
 
   private isDwarvenWaterwayCity(): boolean {
     return this.realm === 'svartalfheim' && (this.city === 'althjofs-wheel' || this.city === 'andvaris-falls');
+  }
+
+  private getAlthjofMillLayout(w: number, h: number, gridX: number) {
+    const spanW = Math.max(320, w - gridX);
+    const wheelR = Math.max(82, Math.min(148, Math.min(h * 0.33, spanW * 0.19)));
+    const wheelX = gridX + spanW * 0.56;
+    const wheelY = h * 0.49;
+    const pinionR = Math.round(wheelR * 0.34);
+    const meshAng = -Math.PI * 0.76;
+    const pinionX = wheelX + Math.cos(meshAng) * (wheelR + pinionR - 6);
+    const pinionY = wheelY + Math.sin(meshAng) * (wheelR + pinionR - 6);
+    return { spanW, wheelR, wheelX, wheelY, pinionR, pinionX, pinionY };
   }
 
   private isDwarvenForgeCity(): boolean {
@@ -1474,6 +1488,11 @@ export class Game {
     this.initWaveDirector();
     this.cachedBgGradient = null;
     this.cachedCastleCanvas = null;
+    this.cachedAtmosKey = '';
+    this.cachedAtmosBackCanvas = null;
+    this.cachedAtmosFrontCanvas = null;
+    this.cachedWaterwheelCanvas = null;
+    this.cachedPinionCanvas = null;
     this.initWeather();
     for (let r = 0; r < this.grid.rows; r++) {
       this.valkyrieAvailable[r] = true;
@@ -2384,10 +2403,11 @@ export class Game {
           wallGrad.addColorStop(0.75, '#7dd3fc');
           wallGrad.addColorStop(1, '#38bdf8');
         } else {
-          wallGrad.addColorStop(0, '#ccfbf1');
-          wallGrad.addColorStop(0.4, '#99f6e4');
-          wallGrad.addColorStop(0.75, '#5eead4');
-          wallGrad.addColorStop(1, '#2dd4bf');
+          // Althjof's Wheel (Light Mode): Dressed Nordic limestone & damp canal slate
+          wallGrad.addColorStop(0, '#f1f5f9');
+          wallGrad.addColorStop(0.45, '#e2e8f0');
+          wallGrad.addColorStop(0.8, '#cbd5e1');
+          wallGrad.addColorStop(1, '#94a3b8');
         }
       } else if (this.isDwarvenForgeCity()) {
         wallGrad.addColorStop(0, '#fef3c7');
@@ -2622,28 +2642,67 @@ export class Game {
       ctx.arc(0, 0, crestR - 5, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Embossed Dwarven Great-Hammer & Waterwheel Emblem
-      ctx.fillStyle = '#f59e0b';
-      ctx.fillRect(-2, -10, 4, 21); // Hammer shaft
-      ctx.beginPath();
-      ctx.moveTo(-11, -11);
-      ctx.lineTo(11, -11);
-      ctx.lineTo(9, -4);
-      ctx.lineTo(-9, -4);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = '#78350f';
-      ctx.lineWidth = 1;
-      ctx.stroke();
+      if (this.city === 'althjofs-wheel') {
+        // Ornate 8-Spoke Gilded Brass Waterwheel & Master Artisan Hammer Crest
+        const emblemR = Math.max(9, crestR - 9);
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, emblemR, 0, Math.PI * 2);
+        ctx.stroke();
 
-      // Glowing teal center rune gem
-      ctx.fillStyle = '#2dd4bf';
-      ctx.shadowColor = '#14b8a6';
-      ctx.shadowBlur = 5;
-      ctx.beginPath();
-      ctx.arc(0, -7.5, 2.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.shadowBlur = 0;
+        for (let sp = 0; sp < 8; sp++) {
+          const sa = (sp * Math.PI) / 4;
+          ctx.strokeStyle = '#b45309';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(Math.cos(sa) * emblemR, Math.sin(sa) * emblemR);
+          ctx.stroke();
+
+          ctx.fillStyle = '#fbbf24';
+          ctx.fillRect(Math.cos(sa) * (emblemR + 0.5) - 1.5, Math.sin(sa) * (emblemR + 0.5) - 1.5, 3, 3);
+        }
+
+        // Crossed Artisan Hammer Handle & Head over Hub
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(-1.4, -6, 2.8, 13);
+        ctx.fillRect(-5.5, -7, 11, 4);
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 0.8;
+        ctx.strokeRect(-5.5, -7, 11, 4);
+
+        ctx.fillStyle = '#2dd4bf';
+        ctx.shadowColor = '#14b8a6';
+        ctx.shadowBlur = 5;
+        ctx.beginPath();
+        ctx.arc(0, -5, 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      } else {
+        // Embossed Dwarven Great-Hammer & Waterwheel Emblem
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(-2, -10, 4, 21); // Hammer shaft
+        ctx.beginPath();
+        ctx.moveTo(-11, -11);
+        ctx.lineTo(11, -11);
+        ctx.lineTo(9, -4);
+        ctx.lineTo(-9, -4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Glowing teal center rune gem
+        ctx.fillStyle = '#2dd4bf';
+        ctx.shadowColor = '#14b8a6';
+        ctx.shadowBlur = 5;
+        ctx.beginPath();
+        ctx.arc(0, -7.5, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
       ctx.restore();
 
       // (B) Mid-Wall Subterranean Hydro-Boiler Furnace Alcove (Left Wing)
@@ -3095,6 +3154,32 @@ export class Game {
       ctx.fillStyle = '#0f766e';
       ctx.fillRect(gateX - 4, gateTop + gateH - 6, gateW + 8, 2);
 
+      if (this.city === 'althjofs-wheel') {
+        // Dwarven Dredged-Gold Riffle Sluice Box catching Nidavellir aurum nuggets
+        const riffleY = gateTop + gateH - 9;
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(gateX + 4, riffleY, gateW - 8, 7);
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(gateX + 4, riffleY, gateW - 8, 7);
+
+        for (let rf = 1; rf <= 4; rf++) {
+          const rx = gateX + 4 + (rf * (gateW - 8)) / 5;
+          ctx.fillStyle = '#b45309';
+          ctx.fillRect(rx - 1, riffleY + 1, 2, 5);
+        }
+        const goldOffsets = [0.22, 0.48, 0.68, 0.82];
+        for (const gf of goldOffsets) {
+          const gx = gateX + 6 + (gateW - 12) * gf;
+          ctx.fillStyle = '#fbbf24';
+          ctx.beginPath();
+          ctx.arc(gx, riffleY + 3.8, 2.1, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fef9c3';
+          ctx.fillRect(gx - 0.8, riffleY + 2.6, 1.4, 1.4);
+        }
+      }
+
       // Lantern static metal brackets and cages
       const lanterns = [
         { x: bastionLeft - 4, y: Math.max(42, embTopY + 10) },
@@ -3332,6 +3417,24 @@ export class Game {
         ctx.fill();
       }
       ctx.shadowBlur = 0;
+
+      if (this.city === 'althjofs-wheel') {
+        // Overhead Mill-Drive Line-Shaft Receiver Pillow-Block on Bastion Edge
+        const { pinionY } = this.getAlthjofMillLayout(this.width, h, wallX);
+        ctx.fillStyle = isLight ? '#475569' : '#09141a';
+        ctx.beginPath();
+        ctx.roundRect(wallX - 24, pinionY - 12, 24, 24, 4);
+        ctx.fill();
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        // Connecting horizontal bronze bevel-drive conduit into the main hydraulic manifold
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(pipeX, pinionY - 2.5, Math.max(0, wallX - 24 - pipeX), 5);
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(pipeX, pinionY - 1.5, Math.max(0, wallX - 24 - pipeX), 2);
+      }
 
       ctx.restore();
     } else if (this.isDwarvenForgeCity()) {
@@ -3842,7 +3945,8 @@ export class Game {
     }
 
     // ── DYNAMIC ANIMATED OVERLAYS & CONTROLS ──
-    const time = Date.now() / 1000;
+    const time = performance.now() / 1000;
+    const TAU = Math.PI * 2;
     const h = this.height;
 
     if (this.isDwarvenWaterwayCity()) {
@@ -3873,35 +3977,76 @@ export class Game {
       ctx.arc(wingCenterX, boilerBotY - 12, 24 * boilerFlicker, 0, Math.PI * 2);
       ctx.fill();
 
-      // 2. Interlocking Rotating Bronze Cogwheels inside Floodgate Winch Bay (Left Wing)
+      // 2. Interlocking Rotating Spoked Bronze Cogwheels inside Floodgate Winch Bay (Left Wing)
       const winchTopY = gateTop + 8;
-      const gears = [
-        { x: wingCenterX + 4, y: winchTopY + 28, r: 11, teeth: 8, speed: 1.1, color: '#d97706' },
-        { x: wingCenterX - 6, y: winchTopY + 46, r: 8.5, teeth: 6, speed: -1.45, color: '#b45309' }
-      ];
+      const gears = this.city === 'althjofs-wheel'
+        ? [
+            { x: wingCenterX + 5, y: winchTopY + 26, r: 12, teeth: 8, speed: 1.35, color: '#d97706', rim: '#fbbf24' },
+            { x: wingCenterX - 7, y: winchTopY + 45, r: 9.5, teeth: 7, speed: -1.71, color: '#b45309', rim: '#f59e0b' },
+            { x: wingCenterX + 5, y: winchTopY + 62, r: 8, teeth: 6, speed: 2.0, color: '#d97706', rim: '#fde68a' },
+          ]
+        : [
+            { x: wingCenterX + 4, y: winchTopY + 28, r: 11, teeth: 8, speed: 1.1, color: '#d97706', rim: '#f59e0b' },
+            { x: wingCenterX - 6, y: winchTopY + 46, r: 8.5, teeth: 6, speed: -1.45, color: '#b45309', rim: '#f59e0b' },
+          ];
       for (const g of gears) {
         ctx.save();
         ctx.translate(g.x, g.y);
-        ctx.rotate(time * g.speed);
+        ctx.rotate((time * g.speed) % TAU);
+
+        // Gear teeth
         ctx.fillStyle = g.color;
         for (let ti = 0; ti < g.teeth; ti++) {
-          const ta = (ti * Math.PI * 2) / g.teeth;
+          const ta = (ti * TAU) / g.teeth;
           ctx.save();
           ctx.rotate(ta);
-          ctx.fillRect(g.r - 1.5, -2, 3.5, 4);
+          ctx.fillRect(g.r - 1.5, -2.2, 4, 4.4);
           ctx.restore();
         }
+
+        // Rotating 4-spoke brass crossbar web (makes rotation crisp and unmistakable)
+        ctx.strokeStyle = g.rim;
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(0, 0, g.r, 0, Math.PI * 2);
-        ctx.lineWidth = 2.5;
-        ctx.strokeStyle = '#f59e0b';
+        ctx.moveTo(-(g.r - 2), 0);
+        ctx.lineTo(g.r - 2, 0);
+        ctx.moveTo(0, -(g.r - 2));
+        ctx.lineTo(0, g.r - 2);
         ctx.stroke();
+
+        // Outer gear rim
+        ctx.beginPath();
+        ctx.arc(0, 0, g.r - 1, 0, TAU);
+        ctx.lineWidth = 2.6;
+        ctx.strokeStyle = g.rim;
+        ctx.stroke();
+
+        // Central axle hub & keyway pin
+        ctx.fillStyle = '#081319';
+        ctx.beginPath();
+        ctx.arc(0, 0, 3.6, 0, TAU);
+        ctx.fill();
         ctx.fillStyle = '#2dd4bf';
         ctx.beginPath();
-        ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
+        ctx.arc(0, 0, 2, 0, TAU);
         ctx.fill();
         ctx.restore();
       }
+
+      // Rotating spokes on the Upper Bronze Hoist Pulley Sheave
+      const pulleyY = gateTop + 14;
+      ctx.save();
+      ctx.translate(wingCenterX + 8, pulleyY);
+      ctx.rotate((time * 1.6) % TAU);
+      ctx.strokeStyle = '#fde68a';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(-4.5, 0);
+      ctx.lineTo(4.5, 0);
+      ctx.moveTo(0, -4.5);
+      ctx.lineTo(0, 4.5);
+      ctx.stroke();
+      ctx.restore();
 
       // 3. Churning water ripple lines & foam at Sluice Spillway
       ctx.strokeStyle = 'rgba(240, 253, 250, 0.85)';
@@ -3915,6 +4060,59 @@ export class Game {
           ctx.lineTo(wx, wY + Math.sin(wx * 0.2 + wPhase) * 2.2);
         }
         ctx.stroke();
+      }
+
+      if (this.city === 'althjofs-wheel') {
+        // Twinkling dredged gold glints in the sluice riffle trough
+        const riffleY = gateTop + gateH - 5.5;
+        const glintOffsets = [0.22, 0.48, 0.68, 0.82];
+        for (let gi = 0; gi < glintOffsets.length; gi++) {
+          const glAlpha = Math.max(0, Math.sin(time * 3.4 + gi * 1.9));
+          if (glAlpha > 0.2) {
+            const gx = gateX + 6 + (gateW - 12) * glintOffsets[gi];
+            ctx.fillStyle = `rgba(254, 249, 195, ${(glAlpha * 0.9).toFixed(2)})`;
+            ctx.fillRect(gx - 2.2, riffleY - 0.6, 4.4, 1.2);
+            ctx.fillRect(gx - 0.6, riffleY - 2.2, 1.2, 4.4);
+          }
+        }
+
+        // Spinning Mill-Drive Receiver Bevel Gear on Bastion Wall Edge
+        const { wheelR, pinionR, pinionY } = this.getAlthjofMillLayout(this.width, h, wallW);
+        const rx = wallW - 12;
+        const bevelRot = (-time * 0.52 * (wheelR / Math.max(18, pinionR))) % TAU;
+        ctx.save();
+        ctx.translate(rx, pinionY);
+        ctx.rotate(bevelRot);
+        ctx.fillStyle = '#d97706';
+        for (let bt = 0; bt < 8; bt++) {
+          const ba = (bt * Math.PI) / 4;
+          ctx.save();
+          ctx.rotate(ba);
+          ctx.fillRect(7.5, -1.8, 3.6, 3.6);
+          ctx.restore();
+        }
+        ctx.beginPath();
+        ctx.arc(0, 0, 8.2, 0, TAU);
+        ctx.fillStyle = '#451a03';
+        ctx.fill();
+        ctx.strokeStyle = '#fde68a';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(-7, 0);
+        ctx.lineTo(7, 0);
+        ctx.moveTo(0, -7);
+        ctx.lineTo(0, 7);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, 0, 8.2, 0, TAU);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#fbbf24';
+        ctx.stroke();
+        ctx.fillStyle = '#2dd4bf';
+        ctx.beginPath();
+        ctx.arc(0, 0, 2.5, 0, TAU);
+        ctx.fill();
+        ctx.restore();
       }
 
       // 4. Water-ward wall lanterns (dynamic flicker and light halo)
@@ -3978,12 +4176,13 @@ export class Game {
         ctx.lineWidth = 2.2;
         ctx.stroke();
 
-        // Radial bronze gear teeth around turret ring
+        // Radial bronze gear teeth around turret ring (slewing smoothly with turret tracking)
+        const sponsonSpin = isReady ? (time * 0.55 * (r % 2 === 0 ? 1 : -1)) % TAU : 0;
         ctx.save();
         ctx.translate(wallX - 30, by);
         ctx.fillStyle = isReady ? '#b45309' : (isLight ? '#94a3b8' : '#334155');
         for (let gt = 0; gt < 8; gt++) {
-          const ga = (gt * Math.PI) / 4;
+          const ga = (gt * Math.PI) / 4 + sponsonSpin;
           const gx = Math.cos(ga) * 19;
           const gy = Math.sin(ga) * 13.5;
           ctx.fillRect(gx - 1.5, gy - 1.5, 3, 3);
@@ -4053,7 +4252,7 @@ export class Game {
           // Spinning Dwarven Pressure Turbine Wheel
           ctx.save();
           ctx.translate(-6, 0);
-          ctx.rotate(time * 5.0 + r * 1.5);
+          ctx.rotate((time * 5.0 + r * 1.5) % TAU);
           ctx.strokeStyle = '#d97706';
           ctx.lineWidth = 1.8;
           ctx.beginPath();
@@ -4453,6 +4652,274 @@ export class Game {
     return c;
   }
 
+  private buildAlthjofWheelSprite(dpr: number, wheelR: number, isLight: boolean): HTMLCanvasElement {
+    const half = Math.ceil(wheelR + 28);
+    const size = half * 2;
+    const c = document.createElement('canvas');
+    c.width = Math.ceil(size * dpr);
+    c.height = Math.ceil(size * dpr);
+    const ctx = c.getContext('2d')!;
+    ctx.scale(dpr, dpr);
+    ctx.translate(half, half);
+
+    // 1. Angled Overshot Copper-and-Oak Water Buckets around Outer Shroud (16 buckets)
+    const numBuckets = 16;
+    for (let bIdx = 0; bIdx < numBuckets; bIdx++) {
+      const bAng = (bIdx * Math.PI * 2) / numBuckets;
+      ctx.save();
+      ctx.rotate(bAng);
+
+      // Curved oak & copper bucket scoop extending past outer shroud
+      ctx.fillStyle = isLight ? '#78350f' : '#451a03';
+      ctx.beginPath();
+      ctx.moveTo(wheelR - 14, -4);
+      ctx.lineTo(wheelR + 13, -7);
+      ctx.quadraticCurveTo(wheelR + 17, 2, wheelR + 9, 9);
+      ctx.lineTo(wheelR - 14, 5);
+      ctx.closePath();
+      ctx.fill();
+
+      // Burnished bronze bucket lip & water-sheen trim
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(wheelR - 10, -5);
+      ctx.lineTo(wheelR + 13, -7);
+      ctx.quadraticCurveTo(wheelR + 16, 1, wheelR + 9, 8.5);
+      ctx.stroke();
+
+      // Residual turquoise water film inside bucket cup
+      ctx.fillStyle = 'rgba(45, 212, 191, 0.55)';
+      ctx.beginPath();
+      ctx.arc(wheelR + 4, 1.5, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    // 2. Heavy Radial Oak Timber Spokes & Iron Tension Cross-Braces
+    for (let sIdx = 0; sIdx < numBuckets; sIdx++) {
+      const sAng = (sIdx * Math.PI * 2) / numBuckets;
+      const isPrimary = sIdx % 2 === 0;
+      ctx.save();
+      ctx.rotate(sAng);
+
+      if (isPrimary) {
+        // Diagonal wrought-iron brace rods to adjacent rim joints
+        ctx.strokeStyle = isLight ? '#475569' : '#1e293b';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(wheelR * 0.28, 0);
+        ctx.lineTo(Math.cos(Math.PI / 8) * (wheelR - 14), Math.sin(Math.PI / 8) * (wheelR - 14));
+        ctx.moveTo(wheelR * 0.28, 0);
+        ctx.lineTo(Math.cos(-Math.PI / 8) * (wheelR - 14), Math.sin(-Math.PI / 8) * (wheelR - 14));
+        ctx.stroke();
+
+        // Heavy seasoned oak main spoke beam
+        const spokeGrad = ctx.createLinearGradient(0, -5, 0, 5);
+        spokeGrad.addColorStop(0, '#92400e');
+        spokeGrad.addColorStop(0.5, '#b45309');
+        spokeGrad.addColorStop(1, '#451a03');
+        ctx.fillStyle = spokeGrad;
+        ctx.fillRect(0, -5, wheelR - 10, 10);
+
+        // Bronze clamp bands on main spoke
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(wheelR * 0.36, -6, 4, 12);
+        ctx.fillRect(wheelR * 0.72, -6, 4, 12);
+      } else {
+        // Secondary bronze-shod rib spoke
+        ctx.fillStyle = isLight ? '#64748b' : '#16262e';
+        ctx.fillRect(wheelR * 0.24, -2.5, wheelR - wheelR * 0.24 - 10, 5);
+      }
+      ctx.restore();
+    }
+
+    // 3. Concentric Toothed Forged-Brass Ring Gear (wheelR * 0.56)
+    const gearRingR = wheelR * 0.56;
+    const ringTeeth = 24;
+    ctx.fillStyle = '#d97706';
+    for (let gt = 0; gt < ringTeeth; gt++) {
+      const ga = (gt * Math.PI * 2) / ringTeeth;
+      ctx.save();
+      ctx.rotate(ga);
+      ctx.fillRect(gearRingR - 2, -2.5, 6.5, 5);
+      ctx.restore();
+    }
+    ctx.strokeStyle = '#b45309';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.arc(0, 0, gearRingR - 3, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = '#fde68a';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(0, 0, gearRingR - 3, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 4. Outer Forged Bronze & Dark-Oak Shroud Rim + Runic Ward Band
+    ctx.strokeStyle = isLight ? '#334155' : '#09151b';
+    ctx.lineWidth = 16;
+    ctx.beginPath();
+    ctx.arc(0, 0, wheelR - 6, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#b45309';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(0, 0, wheelR + 1, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, wheelR + 2, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Glowing Aquamarine Runic Stabilization Ring
+    ctx.strokeStyle = '#14b8a6';
+    ctx.lineWidth = 2.6;
+    ctx.shadowColor = '#2dd4bf';
+    ctx.shadowBlur = 7;
+    ctx.beginPath();
+    ctx.arc(0, 0, wheelR - 14, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // 16 Carved Runes along the Shroud ("ALTHJOFS · WHEEL ·")
+    const wheelRunes = ['ᚨ', 'ᛚ', 'ᛏ', 'ᚺ', 'ᛃ', 'ᛟ', 'ᚠ', 'ᛊ', '·', 'ᚹ', 'ᚺ', 'ᛖ', 'ᛖ', 'ᛚ', 'ᚲ', 'ᚱ'];
+    ctx.font = `bold ${Math.max(8, Math.round(wheelR * 0.085))}px serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#99f6e4';
+    ctx.shadowColor = '#14b8a6';
+    ctx.shadowBlur = 5;
+    for (let ri = 0; ri < 16; ri++) {
+      const rAng = (ri * Math.PI * 2) / 16 + Math.PI / 16;
+      ctx.save();
+      ctx.rotate(rAng);
+      ctx.translate(wheelR - 6, 0);
+      ctx.rotate(Math.PI / 2);
+      ctx.fillText(wheelRunes[ri], 0, 0);
+      ctx.restore();
+    }
+    ctx.shadowBlur = 0;
+
+    // Bronze Rivets along Shroud Plates
+    ctx.fillStyle = '#fde047';
+    for (let rv = 0; rv < 16; rv++) {
+      const ra = (rv * Math.PI * 2) / 16;
+      ctx.beginPath();
+      ctx.arc(Math.cos(ra) * (wheelR - 6), Math.sin(ra) * (wheelR - 6), 2.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 5. Monumental Central Gilded Bronze & Aquamarine Axle Hub
+    const hubR = Math.max(24, wheelR * 0.24);
+    const hubGrad = ctx.createRadialGradient(-4, -4, 3, 0, 0, hubR);
+    hubGrad.addColorStop(0, '#fbbf24');
+    hubGrad.addColorStop(0.55, '#b45309');
+    hubGrad.addColorStop(1, '#451a03');
+    ctx.fillStyle = hubGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, hubR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#fde68a';
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    // Inner Recessed Basalt & Teal Ward Core
+    ctx.fillStyle = '#042f2e';
+    ctx.beginPath();
+    ctx.arc(0, 0, hubR * 0.56, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#2dd4bf';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = '#99f6e4';
+    ctx.shadowColor = '#14b8a6';
+    ctx.shadowBlur = 8;
+    ctx.font = `bold ${Math.max(12, Math.round(hubR * 0.55))}px serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('ᛟ', 0, 1);
+    ctx.shadowBlur = 0;
+
+    this.cachedWaterwheelRadius = half;
+    return c;
+  }
+
+  private buildMillPinionSprite(dpr: number, pinionR: number, isLight: boolean): HTMLCanvasElement {
+    const half = Math.ceil(pinionR + 14);
+    const size = half * 2;
+    const c = document.createElement('canvas');
+    c.width = Math.ceil(size * dpr);
+    c.height = Math.ceil(size * dpr);
+    const ctx = c.getContext('2d')!;
+    ctx.scale(dpr, dpr);
+    ctx.translate(half, half);
+
+    const numTeeth = 14;
+    ctx.fillStyle = '#d97706';
+    for (let tIdx = 0; tIdx < numTeeth; tIdx++) {
+      const ta = (tIdx * Math.PI * 2) / numTeeth;
+      ctx.save();
+      ctx.rotate(ta);
+      ctx.beginPath();
+      ctx.moveTo(pinionR - 3, -4.2);
+      ctx.lineTo(pinionR + 7, -2.6);
+      ctx.lineTo(pinionR + 7, 2.6);
+      ctx.lineTo(pinionR - 3, 4.2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Spoked brass web
+    for (let sp = 0; sp < 6; sp++) {
+      ctx.save();
+      ctx.rotate((sp * Math.PI) / 3);
+      ctx.fillStyle = '#92400e';
+      ctx.fillRect(0, -3.5, pinionR - 4, 7);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(4, -1.2, pinionR - 10, 2.4);
+      ctx.restore();
+    }
+
+    // Outer brass rim
+    ctx.strokeStyle = isLight ? '#92400e' : '#78350f';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.arc(0, 0, pinionR - 4, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(0, 0, pinionR - 2, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Central bearing cap
+    ctx.fillStyle = '#0f2930';
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.max(9, pinionR * 0.30), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#2dd4bf';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    ctx.fillStyle = '#5eead4';
+    ctx.beginPath();
+    ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    this.cachedPinionRadius = half;
+    return c;
+  }
+
   private buildWaterwheelSprite(dpr: number, wheelR: number, isLight: boolean): HTMLCanvasElement {
     const half = Math.ceil(wheelR + 24);
     const size = half * 2;
@@ -4560,12 +5027,395 @@ export class Game {
   }
 
   private ensureWaterwayAtmosCache(dpr: number, w: number, h: number, gridX: number, isLight: boolean) {
-    const key = `ww|${dpr}|${w}|${h}|${gridX}|${this.city || ''}|${isLight ? 1 : 0}`;
-    if (this.cachedAtmosKey === key && this.cachedAtmosBackCanvas && this.cachedAtmosFrontCanvas && this.cachedWaterwheelCanvas) {
+    const isAlthjof = this.city === 'althjofs-wheel';
+    const key = `ww2|${dpr}|${w}|${h}|${gridX}|${this.city || ''}|${isLight ? 1 : 0}`;
+    if (
+      this.cachedAtmosKey === key &&
+      this.cachedAtmosBackCanvas &&
+      this.cachedAtmosFrontCanvas &&
+      this.cachedWaterwheelCanvas &&
+      (!isAlthjof || this.cachedPinionCanvas)
+    ) {
       return;
     }
     this.cachedAtmosKey = key;
 
+    if (isAlthjof) {
+      // ══════════════════════════════════════════════════════════════════════════
+      // ALTHJOF'S WHEEL: FULL-BASIN SUBTERRANEAN WATERMILL, FOUNDRY ARCHES & 5-LANE LOCKS
+      // ══════════════════════════════════════════════════════════════════════════
+      const { spanW, wheelR, wheelX, wheelY, pinionR, pinionX, pinionY } = this.getAlthjofMillLayout(w, h, gridX);
+
+      // 1. Back Canvas: Full-Height Subterranean Canal Basin, Nidavellir Foundry Vaults, Yggdrasil Roots & Mill Cradle
+      const back = document.createElement('canvas');
+      back.width = Math.ceil(w * dpr);
+      back.height = Math.ceil(h * dpr);
+      const bctx = back.getContext('2d')!;
+      bctx.scale(dpr, dpr);
+
+      // Base subterranean lagoon / basalt cavern wash spanning ALL 5 lanes (0 to h)
+      const basinGrad = bctx.createLinearGradient(gridX, 0, w, h);
+      if (isLight) {
+        basinGrad.addColorStop(0, '#dbeafe');
+        basinGrad.addColorStop(0.35, '#ccfbf1');
+        basinGrad.addColorStop(0.7, '#99f6e4');
+        basinGrad.addColorStop(1, '#bae6fd');
+      } else {
+        basinGrad.addColorStop(0, '#06151b');
+        basinGrad.addColorStop(0.35, '#07222b');
+        basinGrad.addColorStop(0.7, '#051a22');
+        basinGrad.addColorStop(1, '#030e14');
+      }
+      bctx.fillStyle = basinGrad;
+      bctx.fillRect(gridX, 0, spanW, h);
+
+      // Recessed Subterranean Dwarven Foundry Arcade (3 Grand Arches powering Nidavellir in the cavern rear)
+      const archCenters = [gridX + spanW * 0.22, gridX + spanW * 0.56, gridX + spanW * 0.85];
+      const archHalfW = Math.min(92, spanW * 0.115);
+      const archSpringY = h * 0.24;
+      const archBaseY = h * 0.88;
+      for (let ai = 0; ai < archCenters.length; ai++) {
+        const ax = archCenters[ai];
+        // Stone pier surround
+        bctx.fillStyle = isLight ? 'rgba(148, 163, 184, 0.34)' : 'rgba(10, 24, 31, 0.72)';
+        bctx.beginPath();
+        bctx.moveTo(ax - archHalfW - 10, archSpringY);
+        bctx.arc(ax, archSpringY, archHalfW + 10, Math.PI, 0);
+        bctx.lineTo(ax + archHalfW + 10, archBaseY);
+        bctx.lineTo(ax - archHalfW - 10, archBaseY);
+        bctx.closePath();
+        bctx.fill();
+
+        // Deep cavern foundry recess
+        bctx.fillStyle = isLight ? 'rgba(100, 116, 139, 0.20)' : 'rgba(2, 8, 12, 0.78)';
+        bctx.beginPath();
+        bctx.moveTo(ax - archHalfW, archSpringY);
+        bctx.arc(ax, archSpringY, archHalfW, Math.PI, 0);
+        bctx.lineTo(ax + archHalfW, archBaseY);
+        bctx.lineTo(ax - archHalfW, archBaseY);
+        bctx.closePath();
+        bctx.fill();
+
+        // Distant warm Nidavellir foundry hearth glow deep inside each cavern arch
+        const fGlow = bctx.createRadialGradient(ax, archSpringY + 24, 4, ax, archSpringY + 28, archHalfW * 0.95);
+        fGlow.addColorStop(0, isLight ? 'rgba(245, 158, 11, 0.22)' : 'rgba(245, 158, 11, 0.19)');
+        fGlow.addColorStop(0.55, isLight ? 'rgba(20, 184, 166, 0.14)' : 'rgba(20, 184, 166, 0.12)');
+        fGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        bctx.fillStyle = fGlow;
+        bctx.fill();
+
+        // Bronze arch ring & keystone
+        bctx.strokeStyle = isLight ? 'rgba(180, 83, 9, 0.32)' : 'rgba(217, 119, 6, 0.28)';
+        bctx.lineWidth = 2;
+        bctx.beginPath();
+        bctx.arc(ax, archSpringY, archHalfW, Math.PI, 0);
+        bctx.stroke();
+      }
+
+      // 5-Lane Subterranean Canal Sluice Raceways (Ensures every single lane 0..4 sits over rich flowing canal water)
+      const rows = this.grid.rows;
+      const cellH = this.grid.cellHeight;
+      for (let r = 0; r < rows; r++) {
+        const laneTop = r * cellH;
+        const laneCenter = laneTop + cellH * 0.5;
+        const chGrad = bctx.createLinearGradient(gridX, laneTop, gridX, laneTop + cellH);
+        if (isLight) {
+          chGrad.addColorStop(0, 'rgba(13, 148, 136, 0.24)');
+          chGrad.addColorStop(0.22, 'rgba(94, 234, 212, 0.36)');
+          chGrad.addColorStop(0.5, 'rgba(56, 189, 248, 0.28)');
+          chGrad.addColorStop(0.78, 'rgba(94, 234, 212, 0.36)');
+          chGrad.addColorStop(1, 'rgba(13, 148, 136, 0.24)');
+        } else {
+          chGrad.addColorStop(0, 'rgba(6, 32, 38, 0.72)');
+          chGrad.addColorStop(0.22, 'rgba(15, 78, 88, 0.58)');
+          chGrad.addColorStop(0.5, 'rgba(11, 56, 68, 0.48)');
+          chGrad.addColorStop(0.78, 'rgba(15, 78, 88, 0.58)');
+          chGrad.addColorStop(1, 'rgba(6, 32, 38, 0.72)');
+        }
+        bctx.fillStyle = chGrad;
+        bctx.fillRect(gridX, laneTop, spanW, cellH);
+
+        // Submerged basalt lock-weir ribs beneath alternating columns
+        for (let c = 1; c < this.grid.cols; c += 2) {
+          const ribX = gridX + c * this.grid.cellWidth;
+          bctx.fillStyle = isLight ? 'rgba(15, 118, 110, 0.10)' : 'rgba(4, 18, 24, 0.45)';
+          bctx.fillRect(ribX - 5, laneCenter - cellH * 0.38, 10, cellH * 0.76);
+        }
+      }
+
+      // Glowing open-water sluice seams along the 6 horizontal lane boundaries
+      for (let r = 0; r <= rows; r++) {
+        const ly = r * cellH;
+        const seamG = bctx.createLinearGradient(gridX, ly - 10, gridX, ly + 10);
+        seamG.addColorStop(0, 'rgba(20, 184, 166, 0)');
+        seamG.addColorStop(0.5, isLight ? 'rgba(20, 184, 166, 0.35)' : 'rgba(45, 212, 191, 0.28)');
+        seamG.addColorStop(1, 'rgba(20, 184, 166, 0)');
+        bctx.fillStyle = seamG;
+        bctx.fillRect(gridX, ly - 10, spanW, 20);
+      }
+
+      // Heavy Stepped Basalt & Bronze Wheelhouse A-Frame Cradle Pedestals
+      const cradleBotY = Math.min(h - 10, wheelY + wheelR + 26);
+      bctx.fillStyle = isLight ? 'rgba(100, 116, 139, 0.48)' : 'rgba(6, 16, 22, 0.88)';
+      bctx.beginPath();
+      bctx.moveTo(wheelX - 18, wheelY);
+      bctx.lineTo(wheelX + 18, wheelY);
+      bctx.lineTo(wheelX + wheelR * 0.52, cradleBotY);
+      bctx.lineTo(wheelX - wheelR * 0.52, cradleBotY);
+      bctx.closePath();
+      bctx.fill();
+      bctx.strokeStyle = isLight ? 'rgba(180, 83, 9, 0.45)' : 'rgba(217, 119, 6, 0.42)';
+      bctx.lineWidth = 2;
+      bctx.stroke();
+
+      // Pinion Support Pedestal & Overhead Bronze Line-Shaft into the Left Mill-Bastion
+      const pinionPedH = Math.max(40, cradleBotY - pinionY);
+      bctx.fillStyle = isLight ? 'rgba(100, 116, 139, 0.44)' : 'rgba(7, 18, 24, 0.84)';
+      bctx.fillRect(pinionX - 10, pinionY, 20, pinionPedH);
+      bctx.strokeStyle = 'rgba(20, 184, 166, 0.35)';
+      bctx.lineWidth = 1.4;
+      bctx.strokeRect(pinionX - 10, pinionY, 20, pinionPedH);
+
+      // Horizontal Forged Bronze Power Transmission Shaft (pinionX -> gridX)
+      const shaftG = bctx.createLinearGradient(0, pinionY - 5, 0, pinionY + 5);
+      shaftG.addColorStop(0, '#78350f');
+      shaftG.addColorStop(0.4, '#fbbf24');
+      shaftG.addColorStop(0.75, '#b45309');
+      shaftG.addColorStop(1, '#451a03');
+      bctx.fillStyle = shaftG;
+      bctx.fillRect(gridX, pinionY - 4.5, Math.max(0, pinionX - gridX), 9);
+
+      // Overhead Stone & Bronze Bearing Hangers supporting the Power Shaft
+      const shaftLen = Math.max(0, pinionX - gridX);
+      const hangerCount = Math.max(2, Math.floor(shaftLen / 130));
+      for (let hi = 1; hi <= hangerCount; hi++) {
+        const hx = gridX + (shaftLen * hi) / (hangerCount + 1);
+        bctx.fillStyle = isLight ? '#94a3b8' : '#0b1820';
+        bctx.fillRect(hx - 5, 0, 10, pinionY + 8);
+        bctx.fillStyle = '#d97706';
+        bctx.fillRect(hx - 7, pinionY - 7, 14, 14);
+        bctx.strokeStyle = '#fde68a';
+        bctx.lineWidth = 1;
+        bctx.strokeRect(hx - 7, pinionY - 7, 14, 14);
+      }
+
+      // Elevated Oak & Bronze Overshot Aqueduct Mill-Flume (Right Cavern Spring -> Top-Right of Great Wheel)
+      const flumeEndX = wheelX + wheelR * 0.14;
+      const flumeY = Math.max(18, wheelY - wheelR - 20);
+      bctx.fillStyle = isLight ? '#78350f' : '#3b1806';
+      bctx.fillRect(flumeEndX, flumeY, w - flumeEndX, 15);
+      bctx.fillStyle = '#d97706';
+      bctx.fillRect(flumeEndX, flumeY, w - flumeEndX, 3);
+      bctx.fillRect(flumeEndX, flumeY + 12, w - flumeEndX, 3);
+      // Bronze flume straps
+      for (let fx = flumeEndX + 16; fx < w - 20; fx += 44) {
+        bctx.fillStyle = '#b45309';
+        bctx.fillRect(fx, flumeY - 1, 5, 17);
+      }
+      // Pressurized turquoise water crest visible along top of flume
+      bctx.fillStyle = 'rgba(94, 234, 212, 0.78)';
+      bctx.fillRect(flumeEndX - 4, flumeY - 3, w - flumeEndX + 4, 4);
+
+      // Lower Dredged-Gold Sluice Trough at Tailrace Base (Echoing MapMenu Crest!)
+      const sluiceX = wheelX - wheelR * 0.85;
+      const sluiceW = wheelR * 1.65;
+      const sluiceY = Math.min(h - 24, wheelY + wheelR + 4);
+      bctx.fillStyle = isLight ? 'rgba(120, 53, 15, 0.65)' : 'rgba(69, 26, 3, 0.78)';
+      bctx.beginPath();
+      bctx.roundRect(sluiceX, sluiceY, sluiceW, 13, 3);
+      bctx.fill();
+      bctx.strokeStyle = 'rgba(217, 119, 6, 0.62)';
+      bctx.lineWidth = 1.4;
+      bctx.stroke();
+      for (let sr = 1; sr <= 6; sr++) {
+        const srx = sluiceX + (sluiceW * sr) / 7;
+        bctx.fillStyle = '#b45309';
+        bctx.fillRect(srx - 1.5, sluiceY + 2, 3, 9);
+        if (sr % 2 === 1) {
+          bctx.fillStyle = '#ffd700';
+          bctx.beginPath();
+          bctx.arc(srx + 7, sluiceY + 7, 2.4, 0, Math.PI * 2);
+          bctx.fill();
+        }
+      }
+
+      // Upper Cavern Basalt Vault Crown, Gnarled Yggdrasil Roots & Stalactites
+      bctx.fillStyle = isLight ? 'rgba(148, 163, 184, 0.65)' : '#050c10';
+      bctx.beginPath();
+      bctx.moveTo(gridX, 0);
+      bctx.lineTo(gridX, h * 0.09);
+      bctx.quadraticCurveTo(gridX + spanW * 0.22, h * 0.14, gridX + spanW * 0.42, h * 0.07);
+      bctx.quadraticCurveTo(gridX + spanW * 0.62, h * 0.15, gridX + spanW * 0.80, h * 0.08);
+      bctx.quadraticCurveTo(gridX + spanW * 0.92, h * 0.13, w, h * 0.07);
+      bctx.lineTo(w, 0);
+      bctx.closePath();
+      bctx.fill();
+
+      // Ancient Gnarled Roots of Yggdrasil weaving across the Subterranean Vault Ceiling
+      bctx.lineCap = 'round';
+      const rootPaths = [
+        { x0: gridX + spanW * 0.06, y0: 4, cx1: gridX + spanW * 0.18, cy1: h * 0.13, x1: gridX + spanW * 0.31, y1: h * 0.05, w: 7 },
+        { x0: gridX + spanW * 0.36, y0: 2, cx1: gridX + spanW * 0.50, cy1: h * 0.12, x1: gridX + spanW * 0.66, y1: h * 0.04, w: 6.5 },
+        { x0: gridX + spanW * 0.68, y0: 3, cx1: gridX + spanW * 0.80, cy1: h * 0.11, x1: w - 18, y1: h * 0.05, w: 6 },
+      ];
+      for (const rp of rootPaths) {
+        bctx.strokeStyle = isLight ? '#78350f' : '#2c180c';
+        bctx.lineWidth = rp.w;
+        bctx.beginPath();
+        bctx.moveTo(rp.x0, rp.y0);
+        bctx.quadraticCurveTo(rp.cx1, rp.cy1, rp.x1, rp.y1);
+        bctx.stroke();
+
+        // Warm golden Yggdrasil sap filament along root bark
+        bctx.strokeStyle = isLight ? 'rgba(217, 119, 6, 0.55)' : 'rgba(245, 158, 11, 0.38)';
+        bctx.lineWidth = 1.4;
+        bctx.beginPath();
+        bctx.moveTo(rp.x0 + 6, rp.y0 + 1);
+        bctx.quadraticCurveTo(rp.cx1, rp.cy1 - 1.5, rp.x1 - 6, rp.y1);
+        bctx.stroke();
+      }
+
+      // Faceted Basalt Stalactite Cones along Vault Crown
+      const stalactites = [
+        { x: gridX + spanW * 0.16, len: 36, w: 13 },
+        { x: gridX + spanW * 0.28, len: 52, w: 16 },
+        { x: gridX + spanW * 0.47, len: 42, w: 14 },
+        { x: gridX + spanW * 0.62, len: 56, w: 17 },
+        { x: gridX + spanW * 0.77, len: 38, w: 13 },
+        { x: gridX + spanW * 0.90, len: 48, w: 15 },
+      ];
+      for (const st of stalactites) {
+        bctx.fillStyle = isLight ? '#64748b' : '#09151c';
+        bctx.beginPath();
+        bctx.moveTo(st.x - st.w * 0.5, 0);
+        bctx.lineTo(st.x + st.w * 0.5, 0);
+        bctx.lineTo(st.x, st.len);
+        bctx.closePath();
+        bctx.fill();
+        bctx.fillStyle = isLight ? '#94a3b8' : '#122631';
+        bctx.beginPath();
+        bctx.moveTo(st.x, 0);
+        bctx.lineTo(st.x + st.w * 0.5, 0);
+        bctx.lineTo(st.x, st.len);
+        bctx.closePath();
+        bctx.fill();
+      }
+
+      this.cachedAtmosBackCanvas = back;
+
+      // 2. Colossal Artisan Great Wheel & Meshed Brass Mill-Drive Pinion Sprites
+      this.cachedWaterwheelCanvas = this.buildAlthjofWheelSprite(dpr, wheelR, isLight);
+      this.cachedPinionCanvas = this.buildMillPinionSprite(dpr, pinionR, isLight);
+
+      // 3. Slim 5-Lane Outer River-Gate Threshold (width 46px on far-right edge — keeps Col 8 wide open!)
+      const stripW = 46;
+      const stripLeft = w - stripW;
+      const front = document.createElement('canvas');
+      front.width = Math.ceil(stripW * dpr);
+      front.height = Math.ceil(h * dpr);
+      const fctx = front.getContext('2d')!;
+      fctx.scale(dpr, dpr);
+      fctx.translate(-stripLeft, 0);
+
+      const gateWallW = 22;
+      const gateWallX = w - gateWallW;
+
+      // Soft upstream shadow cast onto canal edge
+      const castG = fctx.createLinearGradient(gateWallX - 18, 0, gateWallX, 0);
+      castG.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      castG.addColorStop(1, isLight ? 'rgba(15, 23, 42, 0.18)' : 'rgba(2, 6, 8, 0.65)');
+      fctx.fillStyle = castG;
+      fctx.fillRect(gateWallX - 18, 0, 18, h);
+
+      // Individual Arched Dwarven River-Gate Sluice Portals for ALL 5 Lanes (r = 0..4)
+      for (let r = 0; r < rows; r++) {
+        const rowTop = r * cellH;
+        const rowBot = rowTop + cellH;
+        const portalTop = rowTop + 7;
+        const portalBot = rowBot - 7;
+        const portalH = Math.max(24, portalBot - portalTop);
+
+        // Dark outer waterway tunnel throat
+        fctx.fillStyle = isLight ? '#1e3a46' : '#02070a';
+        fctx.fillRect(gateWallX + 2, portalTop, gateWallW - 2, portalH);
+
+        // Churning turquoise surge floor inside each lane portal
+        const surgeG = fctx.createLinearGradient(gateWallX, portalBot - 18, gateWallX, portalBot);
+        surgeG.addColorStop(0, 'rgba(20, 184, 166, 0.10)');
+        surgeG.addColorStop(0.55, 'rgba(45, 212, 191, 0.52)');
+        surgeG.addColorStop(1, 'rgba(204, 251, 241, 0.82)');
+        fctx.fillStyle = surgeG;
+        fctx.fillRect(gateWallX + 2, portalBot - 18, gateWallW - 2, 18);
+
+        // Raised Forged-Iron Portcullis Fangs at top of each lane's river gate
+        fctx.fillStyle = isLight ? '#334155' : '#1e293b';
+        for (let pf = 0; pf < 3; pf++) {
+          const pfx = gateWallX + 5 + pf * 5.5;
+          fctx.beginPath();
+          fctx.moveTo(pfx - 1.6, portalTop);
+          fctx.lineTo(pfx + 1.6, portalTop);
+          fctx.lineTo(pfx + 1.6, portalTop + 10);
+          fctx.lineTo(pfx, portalTop + 14);
+          fctx.lineTo(pfx - 1.6, portalTop + 10);
+          fctx.closePath();
+          fctx.fill();
+        }
+
+        // Dressed Basalt & Bronze Portal Arch Lintel Header
+        fctx.fillStyle = isLight ? '#cbd5e1' : '#0c1c24';
+        fctx.fillRect(gateWallX - 2, portalTop - 2, gateWallW + 2, 7);
+        fctx.strokeStyle = '#d97706';
+        fctx.lineWidth = 1.1;
+        fctx.strokeRect(gateWallX - 2, portalTop - 2, gateWallW + 2, 7);
+
+        // Vertical Bronze Jamb Trim along Outer Threshold
+        fctx.fillStyle = '#0f766e';
+        fctx.fillRect(gateWallX, portalTop + 5, 3.5, portalH - 5);
+        fctx.fillStyle = '#2dd4bf';
+        fctx.fillRect(gateWallX + 1, portalTop + 7, 1.3, portalH - 9);
+      }
+
+      // Projecting Cutwater Basalt & Bronze Lock-Piers between every lane (r = 0..5)
+      for (let r = 0; r <= rows; r++) {
+        const ly = r * cellH;
+        const pierTop = Math.max(0, ly - 7);
+        const pierBot = Math.min(h, ly + 7);
+        const pierMid = (pierTop + pierBot) * 0.5;
+
+        fctx.fillStyle = isLight ? '#94a3b8' : '#09171e';
+        fctx.beginPath();
+        fctx.moveTo(gateWallX - 9, pierMid);
+        fctx.lineTo(gateWallX - 3, pierTop);
+        fctx.lineTo(w, pierTop);
+        fctx.lineTo(w, pierBot);
+        fctx.lineTo(gateWallX - 3, pierBot);
+        fctx.closePath();
+        fctx.fill();
+        fctx.strokeStyle = '#14b8a6';
+        fctx.lineWidth = 1.2;
+        fctx.stroke();
+
+        // Forged Bronze Cutwater Nose Cap
+        fctx.fillStyle = '#b45309';
+        fctx.fillRect(gateWallX - 4, pierMid - 3.5, 11, 7);
+        fctx.strokeStyle = '#fbbf24';
+        fctx.lineWidth = 0.9;
+        fctx.strokeRect(gateWallX - 4, pierMid - 3.5, 11, 7);
+
+        // Glowing Turquoise Ward-Gem on Pier
+        fctx.fillStyle = '#5eead4';
+        fctx.beginPath();
+        fctx.arc(gateWallX + 12, pierMid, 2.2, 0, Math.PI * 2);
+        fctx.fill();
+      }
+
+      this.cachedAtmosFrontCanvas = front;
+      return;
+    }
+
+    // ══════════════════════════════════════════════════════════════════════════
+    // ANDVARI'S FALLS: SUBTERRANEAN WATERFALL CAVERN & RAPIDS
+    // ══════════════════════════════════════════════════════════════════════════
     // 1. Back Canvas: Sky + River base + Cavern Ceiling + Static Stalactite Cones
     const back = document.createElement('canvas');
     back.width = Math.ceil(w * dpr);
@@ -4648,6 +5498,7 @@ export class Game {
     // 2. Rotating Waterwheel Sprite
     const wheelR = Math.min(85, (riverBotY - riverTopY) * 0.50);
     this.cachedWaterwheelCanvas = this.buildWaterwheelSprite(dpr, wheelR, isLight);
+    this.cachedPinionCanvas = null;
 
     // 3. Right Embankment Wall & River Gate Strip (width 88px on right edge)
     const stripW = 88;
@@ -4890,199 +5741,54 @@ export class Game {
     this.cachedAtmosFrontCanvas = front;
   }
 
-  // Draw 100% Procedural Animated Living Realm Environments
-  drawAtmosphere() {
+  private drawRightThreshold() {
+    if (!this.isDwarvenWaterwayCity()) return;
     const ctx = this.ctx;
     const w = this.width;
     const h = this.height;
-    const time = Date.now() / 1000;
-    const gridX = this.grid.startX;
-    const isLight = this.isLightTheme;
+    const time = performance.now() / 1000;
 
-    // === ALTHJOF'S WHEEL & ANDVARI'S FALLS: SUBTERRANEAN DWARVEN WATERWAYS & CANAL RAPIDS ===
-    if (this.isDwarvenWaterwayCity()) {
-      ctx.save();
-      const dpr = getEffectiveDpr();
-      this.ensureWaterwayAtmosCache(dpr, w, h, gridX, isLight);
-      if (this.cachedAtmosBackCanvas) {
-        ctx.drawImage(this.cachedAtmosBackCanvas, 0, 0, w, h);
+    ctx.save();
+    if (this.city === 'althjofs-wheel') {
+      if (this.cachedAtmosFrontCanvas) {
+        ctx.drawImage(this.cachedAtmosFrontCanvas, w - 46, 0, 46, h);
       }
 
-      const riverTopY = h * 0.28;
-      const riverBotY = h * 0.78;
+      const gateWallX = w - 22;
+      const rows = this.grid.rows;
+      const cellH = this.grid.cellHeight;
 
-      // Animated Water Torrents & Current Flow Lines
-      ctx.save();
-      for (let wi = 0; wi < 14; wi++) {
-        const streamT = ((time * 0.8 + wi * 0.23) % 1);
-        const wy = riverTopY + 16 + (wi * 22) % (riverBotY - riverTopY - 32);
-        const wxStart = gridX + streamT * (w - gridX);
-        const wLen = 70 + (wi % 5) * 35;
-        const wGrad = ctx.createLinearGradient(wxStart, wy, wxStart + wLen, wy);
-        wGrad.addColorStop(0, 'rgba(20, 184, 166, 0)');
-        wGrad.addColorStop(0.4, `rgba(45, 212, 191, ${0.35 + (wi % 3) * 0.12})`);
-        wGrad.addColorStop(0.8, `rgba(56, 189, 248, ${0.45 + (wi % 3) * 0.15})`);
-        wGrad.addColorStop(1, 'rgba(20, 184, 166, 0)');
-        ctx.strokeStyle = wGrad;
-        ctx.lineWidth = 1.8 + (wi % 3) * 0.8;
-        ctx.beginPath();
-        ctx.moveTo(wxStart, wy);
-        ctx.quadraticCurveTo(wxStart + wLen * 0.5, wy + Math.sin(time * 3 + wi) * 5, wxStart + wLen, wy);
-        ctx.stroke();
-      }
-      ctx.restore();
-
-      // Bioluminescent crystal tips on ceiling stalactites (0 shadowBlur, crisp radial glow)
-      const crystalStalactites = [
-        { x: w * 0.38, len: 45, idx: 0 },
-        { x: w * 0.44, len: 65, idx: 1 },
-        { x: w * 0.61, len: 75, idx: 3 },
-        { x: w * 0.80, len: 80, idx: 5 },
-        { x: w * 0.89, len: 42, idx: 6 },
-        { x: w * 0.96, len: 60, idx: 7 },
-      ];
-      for (let ci = 0; ci < crystalStalactites.length; ci++) {
-        const st = crystalStalactites[ci];
-        const cPulse = Math.sin(time * 2.2 + st.idx * 1.5) * 0.25 + 0.75;
-        ctx.fillStyle = `rgba(20, 184, 166, ${0.22 * cPulse})`;
-        ctx.beginPath();
-        ctx.arc(st.x, st.len + 7, 10, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = `rgba(45, 212, 191, ${0.8 * cPulse})`;
-        ctx.beginPath();
-        ctx.moveTo(st.x, st.len - 3);
-        ctx.lineTo(st.x + 4, st.len + 10);
-        ctx.lineTo(st.x, st.len + 16);
-        ctx.lineTo(st.x - 4, st.len + 10);
-        ctx.closePath();
-        ctx.fill();
-      }
-
-      // ── 4. DWARVEN AQUEDUCT BRIDGE & CATWALK (Midground) ──
-      const bY = riverTopY - 14;
-      // Stone bridge beam in subterranean basalt
-      ctx.fillStyle = isLight ? '#94a3b8' : '#0a151b';
-      ctx.fillRect(this.grid.startX, bY, w - this.grid.startX, 14);
-      // Aged bronze railing trim
-      ctx.fillStyle = '#14b8a6';
-      ctx.fillRect(this.grid.startX, bY - 2, w - this.grid.startX, 2.5);
-
-      // Bridge support arch piers
-      for (let pi = 0; pi < 3; pi++) {
-        const px = w * (0.46 + pi * 0.20);
-        ctx.fillStyle = isLight ? '#cbd5e1' : '#071216';
-        ctx.fillRect(px - 14, bY + 14, 28, riverBotY - bY - 14);
-        ctx.strokeStyle = isLight ? '#0d9488' : '#115e59';
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(px - 14, bY + 14, 28, riverBotY - bY - 14);
-
-        // Bronze pier collar bracket
-        ctx.fillStyle = '#0f766e';
-        ctx.fillRect(px - 16, bY + 12, 32, 5);
-
-        // Water culvert arch on pier
-        ctx.fillStyle = isLight ? '#64748b' : '#03080a';
-        ctx.beginPath();
-        ctx.arc(px, riverBotY - 30, 10, Math.PI, 0);
-        ctx.rect(px - 10, riverBotY - 30, 20, 30);
-        ctx.fill();
-
-        // Water foaming at pier base
-        const pFoamGrad = ctx.createRadialGradient(px, riverBotY - 2, 2, px, riverBotY - 2, 22);
-        pFoamGrad.addColorStop(0, 'rgba(224, 242, 254, 0.75)');
-        pFoamGrad.addColorStop(0.5, 'rgba(45, 212, 191, 0.4)');
-        pFoamGrad.addColorStop(1, 'rgba(14, 165, 233, 0)');
-        ctx.fillStyle = pFoamGrad;
-        ctx.beginPath();
-        ctx.ellipse(px, riverBotY - 2, 24, 7, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // ── 5. THE ROTATING GREAT WATERWHEEL OF ALTHJOF (Right Midground) ──
-      const wheelX = w * 0.90;
-      const wheelY = riverTopY + (riverBotY - riverTopY) * 0.42;
-      const wheelR = Math.min(85, (riverBotY - riverTopY) * 0.50);
-      const wheelRot = time * 0.48; // Smooth continuous rotation
-      ctx.save();
-      ctx.globalAlpha = 0.42; // Atmospheric depth while keeping runes & mechanics crisp
-
-      // ── 4b. AQUEDUCT WATER CHUTE FEEDING THE GREAT WHEEL ──
-      const chuteX = wheelX - wheelR * 0.42;
-      const chuteY = bY + 12;
-      // Basalt stone & canal bronze water chute
-      ctx.fillStyle = isLight ? '#94a3b8' : '#081419';
-      ctx.fillRect(chuteX - 30, chuteY, 50, 16);
-      ctx.strokeStyle = '#14b8a6';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(chuteX - 30, chuteY, 50, 16);
-
-      // Churning water torrent pouring from chute onto the top buckets
-      const pourGrad = ctx.createLinearGradient(chuteX + 15, chuteY, chuteX + 26, wheelY - wheelR * 0.72);
-      pourGrad.addColorStop(0, 'rgba(240, 253, 250, 0.95)');
-      pourGrad.addColorStop(0.4, 'rgba(45, 212, 191, 0.85)');
-      pourGrad.addColorStop(1, 'rgba(14, 165, 233, 0.75)');
-      ctx.fillStyle = pourGrad;
+      // Animated whitewater surge ripples pouring inward from each of the 5 River-Gate Sluice Portals
+      ctx.strokeStyle = 'rgba(240, 253, 250, 0.80)';
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.moveTo(chuteX + 18, chuteY + 12);
-      ctx.quadraticCurveTo(chuteX + 28, chuteY + 28, chuteX + 32, wheelY - wheelR * 0.70);
-      ctx.lineTo(chuteX + 18, wheelY - wheelR * 0.70);
-      ctx.quadraticCurveTo(chuteX + 16, chuteY + 28, chuteX + 8, chuteY + 12);
-      ctx.closePath();
-      ctx.fill();
+      for (let r = 0; r < rows; r++) {
+        const portalBot = (r + 1) * cellH - 7;
+        for (let wl = 0; wl < 2; wl++) {
+          const wy = portalBot - 11 + wl * 6;
+          const phase = -time * 5.0 + r * 1.3 + wl * 1.7;
+          ctx.moveTo(gateWallX - 6, wy);
+          for (let wx = gateWallX - 6; wx <= w - 2; wx += 5) {
+            ctx.lineTo(wx, wy + Math.sin(wx * 0.25 + phase) * 1.6);
+          }
+        }
+      }
+      ctx.stroke();
 
-      // Spray droplets at chute pour impact
-      for (let si = 0; si < 5; si++) {
-        const sPhase = ((time * 3.8 + si * 0.25) % 1);
-        const spX = chuteX + 25 + Math.sin(si * 2.3) * 18 * sPhase;
-        const spY = wheelY - wheelR * 0.70 - sPhase * 16 + (sPhase * sPhase) * 20;
-        ctx.fillStyle = `rgba(240, 253, 250, ${(1 - sPhase) * 0.9})`;
+      // Breathing ward-lantern halos on the 6 cutwater lock-piers (zero shadowBlur)
+      for (let r = 0; r <= rows; r++) {
+        const ly = Math.max(7, Math.min(h - 7, r * cellH));
+        const pulse = 0.78 + Math.sin(time * 3.8 + r * 1.4) * 0.22;
+        const halo = ctx.createRadialGradient(gateWallX + 12, ly, 1, gateWallX + 12, ly, 16 * pulse);
+        halo.addColorStop(0, `rgba(94, 234, 212, ${(0.38 * pulse).toFixed(2)})`);
+        halo.addColorStop(0.55, `rgba(20, 184, 166, ${(0.14 * pulse).toFixed(2)})`);
+        halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = halo;
         ctx.beginPath();
-        ctx.arc(spX, spY, 2 + (1 - sPhase) * 2, 0, Math.PI * 2);
+        ctx.arc(gateWallX + 12, ly, 16 * pulse, 0, Math.PI * 2);
         ctx.fill();
       }
-
-      ctx.save();
-      ctx.translate(wheelX, wheelY);
-
-      // Wheel shadow on rear stone wall + Cached Rotating Great Waterwheel Sprite
-      ctx.fillStyle = isLight ? 'rgba(15, 23, 42, 0.12)' : 'rgba(0, 0, 0, 0.65)';
-      ctx.beginPath();
-      ctx.arc(6, 6, wheelR + 8, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.rotate(wheelRot);
-      if (this.cachedWaterwheelCanvas) {
-        const wr = this.cachedWaterwheelRadius;
-        ctx.drawImage(this.cachedWaterwheelCanvas, -wr, -wr, wr * 2, wr * 2);
-      }
-
-      ctx.restore(); // Exit wheel rotation
-
-      // ── 6. WATER CASCADES & SPLASHING FOAM FROM THE GREAT WHEEL ──
-      const foamBaseY = wheelY + wheelR - 4;
-      const foamGrad = ctx.createRadialGradient(wheelX, foamBaseY, 12, wheelX, foamBaseY, wheelR * 0.92);
-      foamGrad.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
-      foamGrad.addColorStop(0.3, 'rgba(153, 246, 228, 0.8)');
-      foamGrad.addColorStop(0.65, 'rgba(45, 212, 191, 0.4)');
-      foamGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = foamGrad;
-      ctx.beginPath();
-      ctx.ellipse(wheelX, foamBaseY, wheelR * 0.92, 30, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Cascading water sheets falling off rising buckets
-      for (let wDrop = 0; wDrop < 9; wDrop++) {
-        const dropPhase = ((time * 2.2 + wDrop * 0.35) % 1);
-        const dropX = wheelX - wheelR * 0.55 + Math.sin(wDrop * 2) * 28;
-        const dropY = wheelY - wheelR * 0.2 + dropPhase * (wheelR * 0.98);
-        ctx.fillStyle = `rgba(224, 242, 254, ${(1 - dropPhase) * 0.85})`;
-        ctx.beginPath();
-        ctx.arc(dropX, dropY, 2.5 + dropPhase * 3, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore(); // Exit distant waterwheel alpha
-
-      // ── 6b. DWARVEN CANAL OUTER EMBANKMENT & RIVER GATE (Cached Static Masonry + Live Accents) ──
+    } else {
       const rWallW = 56;
       const rWallX = w - rWallW;
       const rGateTop = h * 0.23;
@@ -5095,7 +5801,6 @@ export class Game {
         ctx.drawImage(this.cachedAtmosFrontCanvas, w - 88, 0, 88, h);
       }
 
-      // Pulsing Carved Dwarven Ward Runes along the right gate jamb (zero shadowBlur)
       const rGateRunes = ['ᚦ', 'ᚢ', 'ᚱ', 'ᛋ'];
       const rRuneGlow = 0.5 + Math.sin(time * 2.0 + 1.1) * 0.25;
       ctx.fillStyle = `rgba(45, 212, 191, ${rRuneGlow})`;
@@ -5105,7 +5810,6 @@ export class Game {
         ctx.fillText(rGateRunes[ri], rWallX + 5.5, rGateTop + 48 + ri * 38);
       }
 
-      // Animated churning water ripple lines at the right gate spillway (single batched stroke)
       ctx.strokeStyle = 'rgba(240, 253, 250, 0.85)';
       ctx.lineWidth = 1.3;
       ctx.beginPath();
@@ -5119,7 +5823,6 @@ export class Game {
       }
       ctx.stroke();
 
-      // Twin Animated Water-Ward Wall Lanterns Dynamic Light Halos
       const rLanternYs = [Math.max(44, h * 0.19), Math.min(h - 36, rGateTop + rGateH + 34)];
       for (let li = 0; li < rLanternYs.length; li++) {
         const lx = rWallX + 18;
@@ -5139,35 +5842,419 @@ export class Game {
         ctx.arc(lx + 1, ly - 13, 4.2, 0, Math.PI * 2);
         ctx.fill();
       }
+    }
+    ctx.restore();
+  }
 
-      // ── 7. COOL SUBTERRANEAN RIVER MIST & FOG BANKS ──
-      for (let f = 0; f < 3; f++) {
-        const fX = gridX + ((time * 22 + f * 260) % (w - gridX));
-        const fY = riverBotY - 18 + f * 10;
-        const fogG = ctx.createRadialGradient(fX, fY, 0, fX, fY, 180);
-        fogG.addColorStop(0, 'rgba(45, 212, 191, 0.12)');
-        fogG.addColorStop(0.5, 'rgba(20, 184, 166, 0.05)');
-        fogG.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        ctx.fillStyle = fogG;
-        ctx.fillRect(fX - 180, fY - 60, 360, 120);
+  // Draw 100% Procedural Animated Living Realm Environments
+  drawAtmosphere() {
+    const ctx = this.ctx;
+    const w = this.width;
+    const h = this.height;
+    const time = performance.now() / 1000;
+    const TAU = Math.PI * 2;
+    const gridX = this.grid.startX;
+    const isLight = this.isLightTheme;
+
+    // === ALTHJOF'S WHEEL & ANDVARI'S FALLS: SUBTERRANEAN DWARVEN WATERWAYS & CANAL RAPIDS ===
+    if (this.isDwarvenWaterwayCity()) {
+      ctx.save();
+      const dpr = getEffectiveDpr();
+      this.ensureWaterwayAtmosCache(dpr, w, h, gridX, isLight);
+      if (this.cachedAtmosBackCanvas) {
+        ctx.drawImage(this.cachedAtmosBackCanvas, 0, 0, w, h);
       }
 
-      // ── 8. DRIFTING WATER SPRAY PARTICLES & GLOWING CAVE MOTES (Pre-baked Sprites, 0 shadowBlur) ──
-      const sprayLargeSprite = this.getMoteSprite('#a5f3fc', '#14b8a6', 6);
-      const spraySmallSprite = this.getMoteSprite('#2dd4bf', '#14b8a6', 6);
-      ctx.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < this.weatherParticles.length; i++) {
-        const p = this.weatherParticles[i];
-        const isLarge = p.size > 2.6;
-        const sprite = isLarge ? sprayLargeSprite : spraySmallSprite;
-        ctx.globalAlpha = isLarge ? p.alpha * 0.65 : p.alpha * 0.85;
-        const drawSz = 36 * (p.size / 4);
-        ctx.drawImage(sprite, p.x - drawSz * 0.5, p.y - drawSz * 0.5, drawSz, drawSz);
-      }
-      ctx.globalAlpha = 1;
-      ctx.globalCompositeOperation = 'source-over';
+      if (this.city === 'althjofs-wheel') {
+        const { spanW, wheelR, wheelX, wheelY, pinionR, pinionX, pinionY } = this.getAlthjofMillLayout(w, h, gridX);
 
-      ctx.restore();
+        // 1. Flowing Canal Currents across ALL 5 Lanes (inward from Outer River Gates -> Mill Sluice)
+        ctx.save();
+        for (let wi = 0; wi < 18; wi++) {
+          const laneIdx = wi % this.grid.rows;
+          const laneY = laneIdx * this.grid.cellHeight;
+          const wy = laneY + 12 + ((wi * 29) % Math.max(16, this.grid.cellHeight - 24));
+          // Flow from right outer river gates leftward toward the mill sluice
+          const streamT = 1 - ((time * (0.28 + (wi % 3) * 0.06) + wi * 0.19) % 1);
+          const wxStart = gridX + streamT * Math.max(40, spanW - 90);
+          const wLen = 65 + (wi % 4) * 28;
+          const wGrad = ctx.createLinearGradient(wxStart, wy, wxStart + wLen, wy);
+          wGrad.addColorStop(0, 'rgba(20, 184, 166, 0)');
+          wGrad.addColorStop(0.35, isLight ? 'rgba(13, 148, 136, 0.34)' : `rgba(45, 212, 191, ${0.30 + (wi % 3) * 0.10})`);
+          wGrad.addColorStop(0.75, isLight ? 'rgba(2, 132, 199, 0.38)' : `rgba(94, 234, 212, ${0.42 + (wi % 3) * 0.12})`);
+          wGrad.addColorStop(1, 'rgba(20, 184, 166, 0)');
+          ctx.strokeStyle = wGrad;
+          ctx.lineWidth = 1.6 + (wi % 3) * 0.7;
+          ctx.beginPath();
+          ctx.moveTo(wxStart, wy);
+          ctx.quadraticCurveTo(wxStart + wLen * 0.5, wy + Math.sin(time * 3.2 + wi) * 4, wxStart + wLen, wy);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // 2. Bioluminescent Crystal Tips along Vault Stalactites
+        const crystalStalactites = [
+          { x: gridX + spanW * 0.16, len: 36, idx: 0 },
+          { x: gridX + spanW * 0.28, len: 52, idx: 1 },
+          { x: gridX + spanW * 0.47, len: 42, idx: 2 },
+          { x: gridX + spanW * 0.62, len: 56, idx: 3 },
+          { x: gridX + spanW * 0.77, len: 38, idx: 4 },
+          { x: gridX + spanW * 0.90, len: 48, idx: 5 },
+        ];
+        for (let ci = 0; ci < crystalStalactites.length; ci++) {
+          const st = crystalStalactites[ci];
+          const cPulse = Math.sin(time * 2.1 + st.idx * 1.4) * 0.24 + 0.76;
+          ctx.fillStyle = `rgba(20, 184, 166, ${(0.24 * cPulse).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(st.x, st.len + 6, 9, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = `rgba(94, 234, 212, ${(0.82 * cPulse).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.moveTo(st.x, st.len - 2);
+          ctx.lineTo(st.x + 3.5, st.len + 8);
+          ctx.lineTo(st.x, st.len + 13);
+          ctx.lineTo(st.x - 3.5, st.len + 8);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // 3. THE COLOSSAL GREAT WATERWHEEL OF ALTHJOF & MESHED MILL-DRIVE COG TRAIN
+        const rawWheelRot = time * 0.52;
+        const wheelRot = rawWheelRot % TAU;
+        const pinionRot = (-rawWheelRot * (wheelR / Math.max(18, pinionR))) % TAU;
+        const idlerScale = 0.62;
+        const idlerR = Math.max(14, pinionR * idlerScale);
+        const idlerRot = (rawWheelRot * (wheelR / idlerR)) % TAU;
+        ctx.save();
+        ctx.globalAlpha = isLight ? 0.58 : 0.68;
+
+        // Animated torque shimmer rings traveling leftward along the Bronze Overhead Power Shaft
+        const shaftSpan = Math.max(0, pinionX - gridX);
+        if (shaftSpan > 20) {
+          ctx.fillStyle = 'rgba(254, 240, 138, 0.68)';
+          for (let sb = 0; sb < 4; sb++) {
+            const sFrac = 1 - ((time * 0.65 + sb * 0.25) % 1);
+            const sx = gridX + sFrac * shaftSpan;
+            ctx.fillRect(sx - 4, pinionY - 3, 8, 2);
+          }
+        }
+
+        // Meshed Forged Brass Mill-Drive Pinion Cog & Secondary Reduction Cog
+        if (this.cachedPinionCanvas) {
+          const pr = this.cachedPinionRadius;
+
+          // Secondary meshed reduction cog on the pinion pedestal
+          ctx.save();
+          ctx.translate(pinionX - pinionR * 0.34, pinionY + pinionR + idlerR - 5);
+          ctx.rotate(idlerRot);
+          const ir = pr * idlerScale;
+          ctx.drawImage(this.cachedPinionCanvas, -ir, -ir, ir * 2, ir * 2);
+          ctx.restore();
+
+          // Primary counter-rotating mill-drive pinion cog
+          ctx.save();
+          ctx.translate(pinionX, pinionY);
+          ctx.rotate(pinionRot);
+          ctx.drawImage(this.cachedPinionCanvas, -pr, -pr, pr * 2, pr * 2);
+          ctx.restore();
+        }
+
+        // Ambient cavern shadow behind Great Wheel
+        ctx.fillStyle = isLight ? 'rgba(15, 23, 42, 0.10)' : 'rgba(0, 0, 0, 0.55)';
+        ctx.beginPath();
+        ctx.arc(wheelX + 5, wheelY + 6, wheelR + 10, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Rotating Colossal 16-Bucket Great Wheel
+        ctx.save();
+        ctx.translate(wheelX, wheelY);
+        ctx.rotate(wheelRot);
+        if (this.cachedWaterwheelCanvas) {
+          const wr = this.cachedWaterwheelRadius;
+          ctx.drawImage(this.cachedWaterwheelCanvas, -wr, -wr, wr * 2, wr * 2);
+        }
+        ctx.restore();
+
+        // Roaring Overshot Mill-Flume Cataract pouring onto Top-Right Buckets (driving clockwise rotation!)
+        const flumeEndX = wheelX + wheelR * 0.14;
+        const flumeY = Math.max(18, wheelY - wheelR - 20);
+        const pourImpactY = wheelY - wheelR * 0.86;
+        const pourGrad = ctx.createLinearGradient(flumeEndX, flumeY + 8, flumeEndX + 18, pourImpactY + 18);
+        pourGrad.addColorStop(0, 'rgba(240, 253, 250, 0.96)');
+        pourGrad.addColorStop(0.45, 'rgba(94, 234, 212, 0.88)');
+        pourGrad.addColorStop(1, 'rgba(14, 165, 233, 0.72)');
+        ctx.fillStyle = pourGrad;
+        ctx.beginPath();
+        ctx.moveTo(flumeEndX + 14, flumeY + 11);
+        ctx.quadraticCurveTo(flumeEndX + 2, flumeY + 24, wheelX + wheelR * 0.24, pourImpactY + 12);
+        ctx.lineTo(wheelX + wheelR * 0.38, pourImpactY + 18);
+        ctx.quadraticCurveTo(flumeEndX + 16, flumeY + 26, flumeEndX + 26, flumeY + 11);
+        ctx.closePath();
+        ctx.fill();
+
+        // Overshot impact splash droplets
+        for (let si = 0; si < 6; si++) {
+          const sPhase = ((time * 3.6 + si * 0.18) % 1);
+          const spX = wheelX + wheelR * 0.28 + Math.cos(si * 1.9) * 20 * sPhase;
+          const spY = pourImpactY + 12 - sPhase * 15 + sPhase * sPhase * 22;
+          ctx.fillStyle = `rgba(240, 253, 250, ${((1 - sPhase) * 0.88).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(spX, spY, 2 + (1 - sPhase) * 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Cascading water ribbons & droplets spilling off the descending right-side buckets
+        for (let wDrop = 0; wDrop < 11; wDrop++) {
+          const dropPhase = ((time * 2.1 + wDrop * 0.27) % 1);
+          const arcAng = -0.55 + dropPhase * 1.65;
+          const dropX = wheelX + Math.cos(arcAng) * (wheelR + 6) + Math.sin(wDrop * 2.4) * 5;
+          const dropY = wheelY + Math.sin(arcAng) * (wheelR + 6) + dropPhase * 18;
+          ctx.fillStyle = `rgba(204, 251, 241, ${((1 - dropPhase * 0.75) * 0.82).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.ellipse(dropX, dropY, 2.2, 4.5 + dropPhase * 4, 0.15, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Churning Whitewater Tailrace Foam Pool & Twinkling Dredged Gold Sparkles
+        const foamBaseY = wheelY + wheelR + 2;
+        const foamGrad = ctx.createRadialGradient(wheelX + 10, foamBaseY, 10, wheelX + 10, foamBaseY, wheelR * 0.88);
+        foamGrad.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
+        foamGrad.addColorStop(0.35, 'rgba(153, 246, 228, 0.74)');
+        foamGrad.addColorStop(0.7, 'rgba(20, 184, 166, 0.34)');
+        foamGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = foamGrad;
+        ctx.beginPath();
+        ctx.ellipse(wheelX + 10, foamBaseY, wheelR * 0.88, 22, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const sluiceX = wheelX - wheelR * 0.85;
+        const sluiceW = wheelR * 1.65;
+        const sluiceY = Math.min(h - 24, wheelY + wheelR + 4);
+        for (let gi = 1; gi <= 5; gi += 2) {
+          const gPulse = Math.max(0, Math.sin(time * 3.1 + gi * 2.1));
+          if (gPulse > 0.25) {
+            const gx = sluiceX + (sluiceW * gi) / 7 + 7;
+            ctx.fillStyle = `rgba(254, 240, 138, ${(gPulse * 0.95).toFixed(2)})`;
+            ctx.beginPath();
+            ctx.arc(gx, sluiceY + 7, 2.8 * gPulse, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        ctx.restore(); // Exit wheel powerhouse layer
+
+        // 4. Cool Subterranean Canal Mist Banks
+        for (let f = 0; f < 3; f++) {
+          const fX = gridX + ((time * 20 + f * 290) % spanW);
+          const fY = h * (0.28 + f * 0.28);
+          const fogG = ctx.createRadialGradient(fX, fY, 0, fX, fY, 175);
+          fogG.addColorStop(0, isLight ? 'rgba(20, 184, 166, 0.08)' : 'rgba(45, 212, 191, 0.10)');
+          fogG.addColorStop(0.55, isLight ? 'rgba(14, 165, 233, 0.03)' : 'rgba(20, 184, 166, 0.04)');
+          fogG.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = fogG;
+          ctx.fillRect(fX - 175, fY - 60, 350, 120);
+        }
+
+        // 5. Dual-Tone Cave Motes: Aquamarine Water-Spray + Warm Nidavellir Aurum Sparks (0 shadowBlur)
+        const spraySprite = this.getMoteSprite(isLight ? '#0d9488' : '#5eead4', '#14b8a6', 6);
+        const goldSprite = this.getMoteSprite(isLight ? '#d97706' : '#fde047', '#f59e0b', 6);
+        ctx.globalCompositeOperation = isLight ? 'source-over' : 'lighter';
+        for (let i = 0; i < this.weatherParticles.length; i++) {
+          const p = this.weatherParticles[i];
+          const isGold = i % 5 === 0;
+          const sprite = isGold ? goldSprite : spraySprite;
+          ctx.globalAlpha = isLight ? p.alpha * 0.55 : (isGold ? p.alpha * 0.72 : p.alpha * 0.78);
+          const drawSz = 36 * (p.size / 4);
+          ctx.drawImage(sprite, p.x - drawSz * 0.5, p.y - drawSz * 0.5, drawSz, drawSz);
+        }
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'source-over';
+
+        ctx.restore();
+      } else {
+        const riverTopY = h * 0.28;
+        const riverBotY = h * 0.78;
+
+        // Animated Water Torrents & Current Flow Lines
+        ctx.save();
+        for (let wi = 0; wi < 14; wi++) {
+          const streamT = ((time * 0.8 + wi * 0.23) % 1);
+          const wy = riverTopY + 16 + (wi * 22) % (riverBotY - riverTopY - 32);
+          const wxStart = gridX + streamT * (w - gridX);
+          const wLen = 70 + (wi % 5) * 35;
+          const wGrad = ctx.createLinearGradient(wxStart, wy, wxStart + wLen, wy);
+          wGrad.addColorStop(0, 'rgba(20, 184, 166, 0)');
+          wGrad.addColorStop(0.4, `rgba(45, 212, 191, ${0.35 + (wi % 3) * 0.12})`);
+          wGrad.addColorStop(0.8, `rgba(56, 189, 248, ${0.45 + (wi % 3) * 0.15})`);
+          wGrad.addColorStop(1, 'rgba(20, 184, 166, 0)');
+          ctx.strokeStyle = wGrad;
+          ctx.lineWidth = 1.8 + (wi % 3) * 0.8;
+          ctx.beginPath();
+          ctx.moveTo(wxStart, wy);
+          ctx.quadraticCurveTo(wxStart + wLen * 0.5, wy + Math.sin(time * 3 + wi) * 5, wxStart + wLen, wy);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        const crystalStalactites = [
+          { x: w * 0.38, len: 45, idx: 0 },
+          { x: w * 0.44, len: 65, idx: 1 },
+          { x: w * 0.61, len: 75, idx: 3 },
+          { x: w * 0.80, len: 80, idx: 5 },
+          { x: w * 0.89, len: 42, idx: 6 },
+          { x: w * 0.96, len: 60, idx: 7 },
+        ];
+        for (let ci = 0; ci < crystalStalactites.length; ci++) {
+          const st = crystalStalactites[ci];
+          const cPulse = Math.sin(time * 2.2 + st.idx * 1.5) * 0.25 + 0.75;
+          ctx.fillStyle = `rgba(20, 184, 166, ${0.22 * cPulse})`;
+          ctx.beginPath();
+          ctx.arc(st.x, st.len + 7, 10, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = `rgba(45, 212, 191, ${0.8 * cPulse})`;
+          ctx.beginPath();
+          ctx.moveTo(st.x, st.len - 3);
+          ctx.lineTo(st.x + 4, st.len + 10);
+          ctx.lineTo(st.x, st.len + 16);
+          ctx.lineTo(st.x - 4, st.len + 10);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        const bY = riverTopY - 14;
+        ctx.fillStyle = isLight ? '#94a3b8' : '#0a151b';
+        ctx.fillRect(this.grid.startX, bY, w - this.grid.startX, 14);
+        ctx.fillStyle = '#14b8a6';
+        ctx.fillRect(this.grid.startX, bY - 2, w - this.grid.startX, 2.5);
+
+        for (let pi = 0; pi < 3; pi++) {
+          const px = w * (0.46 + pi * 0.20);
+          ctx.fillStyle = isLight ? '#cbd5e1' : '#071216';
+          ctx.fillRect(px - 14, bY + 14, 28, riverBotY - bY - 14);
+          ctx.strokeStyle = isLight ? '#0d9488' : '#115e59';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(px - 14, bY + 14, 28, riverBotY - bY - 14);
+
+          ctx.fillStyle = '#0f766e';
+          ctx.fillRect(px - 16, bY + 12, 32, 5);
+
+          ctx.fillStyle = isLight ? '#64748b' : '#03080a';
+          ctx.beginPath();
+          ctx.arc(px, riverBotY - 30, 10, Math.PI, 0);
+          ctx.rect(px - 10, riverBotY - 30, 20, 30);
+          ctx.fill();
+
+          const pFoamGrad = ctx.createRadialGradient(px, riverBotY - 2, 2, px, riverBotY - 2, 22);
+          pFoamGrad.addColorStop(0, 'rgba(224, 242, 254, 0.75)');
+          pFoamGrad.addColorStop(0.5, 'rgba(45, 212, 191, 0.4)');
+          pFoamGrad.addColorStop(1, 'rgba(14, 165, 233, 0)');
+          ctx.fillStyle = pFoamGrad;
+          ctx.beginPath();
+          ctx.ellipse(px, riverBotY - 2, 24, 7, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        const wheelX = w * 0.90;
+        const wheelY = riverTopY + (riverBotY - riverTopY) * 0.42;
+        const wheelR = Math.min(85, (riverBotY - riverTopY) * 0.50);
+        const wheelRot = (time * 0.48) % TAU;
+        ctx.save();
+        ctx.globalAlpha = 0.42;
+
+        const chuteX = wheelX - wheelR * 0.42;
+        const chuteY = bY + 12;
+        ctx.fillStyle = isLight ? '#94a3b8' : '#081419';
+        ctx.fillRect(chuteX - 30, chuteY, 50, 16);
+        ctx.strokeStyle = '#14b8a6';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(chuteX - 30, chuteY, 50, 16);
+
+        const pourGrad = ctx.createLinearGradient(chuteX + 15, chuteY, chuteX + 26, wheelY - wheelR * 0.72);
+        pourGrad.addColorStop(0, 'rgba(240, 253, 250, 0.95)');
+        pourGrad.addColorStop(0.4, 'rgba(45, 212, 191, 0.85)');
+        pourGrad.addColorStop(1, 'rgba(14, 165, 233, 0.75)');
+        ctx.fillStyle = pourGrad;
+        ctx.beginPath();
+        ctx.moveTo(chuteX + 18, chuteY + 12);
+        ctx.quadraticCurveTo(chuteX + 28, chuteY + 28, chuteX + 32, wheelY - wheelR * 0.70);
+        ctx.lineTo(chuteX + 18, wheelY - wheelR * 0.70);
+        ctx.quadraticCurveTo(chuteX + 16, chuteY + 28, chuteX + 8, chuteY + 12);
+        ctx.closePath();
+        ctx.fill();
+
+        for (let si = 0; si < 5; si++) {
+          const sPhase = ((time * 3.8 + si * 0.25) % 1);
+          const spX = chuteX + 25 + Math.sin(si * 2.3) * 18 * sPhase;
+          const spY = wheelY - wheelR * 0.70 - sPhase * 16 + (sPhase * sPhase) * 20;
+          ctx.fillStyle = `rgba(240, 253, 250, ${(1 - sPhase) * 0.9})`;
+          ctx.beginPath();
+          ctx.arc(spX, spY, 2 + (1 - sPhase) * 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.save();
+        ctx.translate(wheelX, wheelY);
+        ctx.fillStyle = isLight ? 'rgba(15, 23, 42, 0.12)' : 'rgba(0, 0, 0, 0.65)';
+        ctx.beginPath();
+        ctx.arc(6, 6, wheelR + 8, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.rotate(wheelRot);
+        if (this.cachedWaterwheelCanvas) {
+          const wr = this.cachedWaterwheelRadius;
+          ctx.drawImage(this.cachedWaterwheelCanvas, -wr, -wr, wr * 2, wr * 2);
+        }
+        ctx.restore();
+
+        const foamBaseY = wheelY + wheelR - 4;
+        const foamGrad = ctx.createRadialGradient(wheelX, foamBaseY, 12, wheelX, foamBaseY, wheelR * 0.92);
+        foamGrad.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+        foamGrad.addColorStop(0.3, 'rgba(153, 246, 228, 0.8)');
+        foamGrad.addColorStop(0.65, 'rgba(45, 212, 191, 0.4)');
+        foamGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = foamGrad;
+        ctx.beginPath();
+        ctx.ellipse(wheelX, foamBaseY, wheelR * 0.92, 30, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        for (let wDrop = 0; wDrop < 9; wDrop++) {
+          const dropPhase = ((time * 2.2 + wDrop * 0.35) % 1);
+          const dropX = wheelX - wheelR * 0.55 + Math.sin(wDrop * 2) * 28;
+          const dropY = wheelY - wheelR * 0.2 + dropPhase * (wheelR * 0.98);
+          ctx.fillStyle = `rgba(224, 242, 254, ${(1 - dropPhase) * 0.85})`;
+          ctx.beginPath();
+          ctx.arc(dropX, dropY, 2.5 + dropPhase * 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        for (let f = 0; f < 3; f++) {
+          const fX = gridX + ((time * 22 + f * 260) % (w - gridX));
+          const fY = riverBotY - 18 + f * 10;
+          const fogG = ctx.createRadialGradient(fX, fY, 0, fX, fY, 180);
+          fogG.addColorStop(0, 'rgba(45, 212, 191, 0.12)');
+          fogG.addColorStop(0.5, 'rgba(20, 184, 166, 0.05)');
+          fogG.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = fogG;
+          ctx.fillRect(fX - 180, fY - 60, 360, 120);
+        }
+
+        const sprayLargeSprite = this.getMoteSprite('#a5f3fc', '#14b8a6', 6);
+        const spraySmallSprite = this.getMoteSprite('#2dd4bf', '#14b8a6', 6);
+        ctx.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < this.weatherParticles.length; i++) {
+          const p = this.weatherParticles[i];
+          const isLarge = p.size > 2.6;
+          const sprite = isLarge ? sprayLargeSprite : spraySmallSprite;
+          ctx.globalAlpha = isLarge ? p.alpha * 0.65 : p.alpha * 0.85;
+          const drawSz = 36 * (p.size / 4);
+          ctx.drawImage(sprite, p.x - drawSz * 0.5, p.y - drawSz * 0.5, drawSz, drawSz);
+        }
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'source-over';
+
+        ctx.restore();
+      }
 
     // === SVARTALFHEIM FORGE / MINE / CITADEL STRONGHOLDS: UNDERGROUND CAVERN, FORGE GLOW, CLIFFS, EMBERS ===
     } else if (this.isDwarvenForgeCity()) {
@@ -5732,7 +6819,7 @@ export class Game {
 
     const occupant = this.defenders.find(d => d.row === row && d.col === col);
     const isOccupied = !!occupant;
-    const now = Date.now() / 1000;
+    const now = performance.now() / 1000;
     const isLight = typeof document !== 'undefined' && document.body?.dataset.activeTheme === 'light';
 
     ctx.save();
@@ -5835,7 +6922,7 @@ export class Game {
 
       ctx.save();
       ctx.translate(centerX, centerY);
-      ctx.rotate(now * 0.8);
+      ctx.rotate((now * 0.8) % (Math.PI * 2));
       ctx.beginPath();
       ctx.arc(0, 0, radius, 0, Math.PI * 2);
       ctx.strokeStyle = isTower
@@ -5891,7 +6978,7 @@ export class Game {
 
   drawStatusAilments() {
     const ctx = this.ctx;
-    const now = Date.now() / 1000;
+    const now = performance.now() / 1000;
 
     for (let ai = 0; ai < this.attackers.length; ai++) {
       const zombie = this.attackers[ai];
@@ -6641,8 +7728,9 @@ export class Game {
     // Draw living realm weather, mountains, and atmospheric lighting
     this.drawAtmosphere();
 
-    this.drawCastle();
     this.grid.draw(ctx, this.isLightTheme);
+    this.drawRightThreshold();
+    this.drawCastle();
     
     for (let i = 0; i < this.valkyries.length; i++) this.valkyries[i].draw(ctx);
     for (let i = 0; i < this.defenders.length; i++) this.defenders[i].draw(ctx);
@@ -6790,6 +7878,8 @@ export class Game {
     this.cachedAtmosKey = '';
     this.cachedAtmosBackCanvas = null;
     this.cachedAtmosFrontCanvas = null;
+    this.cachedWaterwheelCanvas = null;
+    this.cachedPinionCanvas = null;
   }
   
   stop() {
@@ -6809,6 +7899,7 @@ export class Game {
     this.cachedAtmosBackCanvas = null;
     this.cachedAtmosFrontCanvas = null;
     this.cachedWaterwheelCanvas = null;
+    this.cachedPinionCanvas = null;
     this.cachedFloaterStamps.clear();
     this.cachedMoteSprites.clear();
     this.sidebarUnitCardEls = [];

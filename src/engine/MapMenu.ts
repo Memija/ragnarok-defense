@@ -705,7 +705,7 @@ export class MapMenu {
     const w = this.canvas.clientWidth || (this.canvas.width / dpr);
     const h = this.canvas.clientHeight || (this.canvas.height / dpr);
     const ctx = this.ctx;
-    const time = Date.now() / 1000;
+    const time = performance.now() / 1000;
     const isLight = document.body.dataset.activeTheme === 'light';
     const targetWeight = isLight ? 1 : 0;
     this.themeLightWeight += (targetWeight - this.themeLightWeight) * 0.08;

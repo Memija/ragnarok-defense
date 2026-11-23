@@ -1605,7 +1605,7 @@ export class MainMenu {
 
   draw() {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
-    const time = Date.now() / 1000;
+    const time = performance.now() / 1000;
     const isLight = document.body.dataset.activeTheme === 'light';
 
     if (!this.built) {

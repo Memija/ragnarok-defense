@@ -66,6 +66,7 @@ export class Grid {
     ctx.save();
 
     const isDwarvenWaterway = this.realm === 'svartalfheim' && (this.city === 'althjofs-wheel' || this.city === 'andvaris-falls');
+    const isAlthjofsWheel = this.realm === 'svartalfheim' && this.city === 'althjofs-wheel';
     const isAndvariFalls = this.city === 'andvaris-falls';
 
     // ── Draw Each Grid Cell with Realm-Specific Luxury Flagstone Style ──
@@ -78,8 +79,85 @@ export class Grid {
 
         ctx.save();
 
-        if (isDwarvenWaterway) {
-          // ── Althjof's Wheel & Andvari's Falls: Subterranean Dwarven Basalt/Aqua Canal Paving ──
+        if (isAlthjofsWheel) {
+          // ── Althjof's Wheel: Engineered Dwarven Canal Lock-Bridge Deck & Bronze Sluice Grates ──
+          const padX = 2.5;
+          const padY = 3.5;
+          const tileW = this.cellWidth - padX * 2;
+          const tileH = this.cellHeight - padY * 2;
+          const tileX = x + padX;
+          const tileY = y + padY;
+
+          const tileGrad = ctx.createLinearGradient(tileX, tileY, tileX + tileW, tileY + tileH);
+          if (isLight) {
+            tileGrad.addColorStop(0, isAlt ? 'rgba(236, 248, 250, 0.74)' : 'rgba(247, 252, 253, 0.82)');
+            tileGrad.addColorStop(0.55, isAlt ? 'rgba(214, 241, 244, 0.62)' : 'rgba(230, 247, 249, 0.70)');
+            tileGrad.addColorStop(1, isAlt ? 'rgba(190, 232, 238, 0.54)' : 'rgba(212, 240, 244, 0.62)');
+          } else {
+            tileGrad.addColorStop(0, isAlt ? 'rgba(15, 27, 34, 0.50)' : 'rgba(11, 20, 26, 0.38)');
+            tileGrad.addColorStop(0.55, isAlt ? 'rgba(11, 21, 28, 0.56)' : 'rgba(8, 16, 22, 0.44)');
+            tileGrad.addColorStop(1, isAlt ? 'rgba(7, 15, 21, 0.64)' : 'rgba(5, 12, 17, 0.52)');
+          }
+          ctx.fillStyle = tileGrad;
+          ctx.beginPath();
+          ctx.roundRect(tileX, tileY, tileW, tileH, 5);
+          ctx.fill();
+
+          // Damp basalt top bevel specular highlight
+          ctx.strokeStyle = isLight ? 'rgba(255, 255, 255, 0.65)' : 'rgba(94, 234, 212, 0.14)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(tileX + 6, tileY + 1);
+          ctx.lineTo(tileX + tileW - 6, tileY + 1);
+          ctx.stroke();
+
+          // Outer dressed stone & aged bronze bevel border
+          ctx.strokeStyle = isLight
+            ? (isAlt ? 'rgba(13, 148, 136, 0.34)' : 'rgba(15, 118, 110, 0.22)')
+            : (isAlt ? 'rgba(45, 212, 191, 0.22)' : 'rgba(20, 184, 166, 0.13)');
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.roundRect(tileX, tileY, tileW, tileH, 5);
+          ctx.stroke();
+
+          // Recessed bronze sluice-drainage louvers along top & bottom lock-curb margins
+          if ((r + c) % 2 === 0 || c % 3 === 1) {
+            const grateW = Math.min(26, tileW * 0.28);
+            const gx = tileX + tileW - grateW - 7;
+            const gy = tileY + tileH - 6.5;
+            ctx.fillStyle = isLight ? 'rgba(13, 148, 136, 0.22)' : 'rgba(6, 42, 48, 0.68)';
+            ctx.fillRect(gx, gy, grateW, 3.5);
+            ctx.strokeStyle = isLight ? 'rgba(180, 83, 9, 0.34)' : 'rgba(217, 119, 6, 0.28)';
+            ctx.lineWidth = 0.8;
+            ctx.strokeRect(gx, gy, grateW, 3.5);
+            const slots = 3;
+            const slotStep = grateW / (slots + 1);
+            ctx.fillStyle = isLight ? 'rgba(20, 184, 166, 0.42)' : 'rgba(45, 212, 191, 0.36)';
+            for (let si = 1; si <= slots; si++) {
+              ctx.fillRect(gx + si * slotStep - 1, gy + 0.7, 2, 2.1);
+            }
+          }
+
+          // Subtle forged bronze corner studs on alternating lock slabs
+          if (isAlt) {
+            ctx.fillStyle = isLight ? 'rgba(180, 83, 9, 0.38)' : 'rgba(245, 158, 11, 0.26)';
+            ctx.beginPath();
+            ctx.arc(tileX + tileW - 6, tileY + 6, 1.3, 0, Math.PI * 2);
+            ctx.arc(tileX + 6, tileY + tileH - 6, 1.3, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Carved Dwarven watermill & canal ward runes
+          const millRunes = ['ᚨ', 'ᛚ', 'ᛏ', 'ᚺ', 'ᛃ', 'ᛟ', 'ᚠ', 'ᚲ', 'ᚹ'];
+          const runeChar = millRunes[(r * this.cols + c) % millRunes.length];
+          ctx.fillStyle = isLight
+            ? (isAlt ? 'rgba(15, 118, 110, 0.44)' : 'rgba(13, 148, 136, 0.30)')
+            : (isAlt ? 'rgba(94, 234, 212, 0.20)' : 'rgba(45, 212, 191, 0.12)');
+          ctx.font = '9px serif';
+          ctx.fillText(runeChar, tileX + 6, tileY + 12);
+
+        } else if (isDwarvenWaterway) {
+          // ── Andvari's Falls: Subterranean Dwarven Basalt/Aqua Canal Paving ──
           const tileGrad = ctx.createLinearGradient(x, y, x + this.cellWidth, y + this.cellHeight);
           if (isLight) {
             if (isAndvariFalls) {
@@ -271,25 +349,62 @@ export class Grid {
       'rgba(74, 222, 128, 0.24)'
     );
 
-    ctx.strokeStyle = laneGlowColor;
-    ctx.lineWidth = 1.2;
+    if (isAlthjofsWheel) {
+      // ── Engineered Dwarven Canal Lock-Curb Stringers & Bronze Tie-Plates ──
+      // Vertical dressed masonry joints
+      ctx.strokeStyle = isLight ? 'rgba(13, 148, 136, 0.24)' : 'rgba(45, 212, 191, 0.16)';
+      ctx.lineWidth = 1;
+      for (let c = 0; c <= this.cols; c++) {
+        const lx = this.startX + c * this.cellWidth;
+        ctx.beginPath();
+        ctx.moveTo(lx, 0);
+        ctx.lineTo(lx, this.height);
+        ctx.stroke();
+      }
 
-    // Horizontal lane dividers
-    for (let r = 0; r <= this.rows; r++) {
-      const ly = r * this.cellHeight;
-      ctx.beginPath();
-      ctx.moveTo(this.startX, ly);
-      ctx.lineTo(this.width, ly);
-      ctx.stroke();
-    }
+      // Horizontal lock-bridge stone & bronze stringer curbs separating the 5 canal lanes
+      for (let r = 0; r <= this.rows; r++) {
+        const ly = r * this.cellHeight;
+        ctx.fillStyle = isLight ? 'rgba(148, 163, 184, 0.52)' : 'rgba(6, 15, 20, 0.72)';
+        ctx.fillRect(this.startX, ly - 2.2, this.width - this.startX, 4.4);
 
-    // Vertical column dividers
-    for (let c = 0; c <= this.cols; c++) {
-      const lx = this.startX + c * this.cellWidth;
-      ctx.beginPath();
-      ctx.moveTo(lx, 0);
-      ctx.lineTo(lx, this.height);
-      ctx.stroke();
+        ctx.strokeStyle = isLight ? 'rgba(13, 148, 136, 0.52)' : 'rgba(45, 212, 191, 0.34)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(this.startX, ly);
+        ctx.lineTo(this.width, ly);
+        ctx.stroke();
+
+        // Forged bronze lock-clamp plates at column joints
+        for (let c = 1; c < this.cols; c++) {
+          const lx = this.startX + c * this.cellWidth;
+          ctx.fillStyle = isLight ? 'rgba(180, 83, 9, 0.58)' : 'rgba(180, 83, 9, 0.65)';
+          ctx.fillRect(lx - 3.5, ly - 2, 7, 4);
+          ctx.fillStyle = isLight ? 'rgba(251, 191, 36, 0.75)' : 'rgba(251, 191, 36, 0.55)';
+          ctx.fillRect(lx - 1, ly - 0.8, 2, 1.6);
+        }
+      }
+    } else {
+      ctx.strokeStyle = laneGlowColor;
+      ctx.lineWidth = 1.2;
+
+      // Horizontal lane dividers
+      for (let r = 0; r <= this.rows; r++) {
+        const ly = r * this.cellHeight;
+        ctx.beginPath();
+        ctx.moveTo(this.startX, ly);
+        ctx.lineTo(this.width, ly);
+        ctx.stroke();
+      }
+
+      // Vertical column dividers
+      for (let c = 0; c <= this.cols; c++) {
+        const lx = this.startX + c * this.cellWidth;
+        ctx.beginPath();
+        ctx.moveTo(lx, 0);
+        ctx.lineTo(lx, this.height);
+        ctx.stroke();
+      }
     }
 
     ctx.restore();
