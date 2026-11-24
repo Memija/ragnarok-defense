@@ -755,6 +755,29 @@ export class Game {
     const cell = this.grid.getCellFromCoordinates(x, y);
     if (cell && this.selectedUnit) {
       this.placeUnit(cell.row, cell.col, this.selectedUnit);
+      return;
+    }
+
+    // Interactive Easter-egg: clicking the Master Dwarven Engineer in the tower triggers a command salute
+    if (!this.selectedUnit && this.gameState === 'playing' && this.isDwarvenWaterwayCity()) {
+      const wallW = this.grid.startX;
+      const h = this.height;
+      const bastionLeft = Math.max(76, Math.round(wallW * 0.28));
+      const bastionRight = wallW - 58;
+      const bastionW = Math.max(56, bastionRight - bastionLeft);
+      const bastionCenterX = Math.round((bastionLeft + bastionRight) / 2);
+      const embW = Math.min(76, bastionW);
+      const balconyFloorY = Math.round(h * 0.28);
+      const embTopY = Math.max(38, balconyFloorY - 85);
+      if (
+        x >= bastionCenterX - embW * 0.5 - 8 &&
+        x <= bastionCenterX + embW * 0.5 + 8 &&
+        y >= embTopY - 8 &&
+        y <= balconyFloorY + 12
+      ) {
+        this.odinCommandTimer = 1350;
+        SoundManager.getInstance().playClick();
+      }
     }
   };
 
@@ -1809,9 +1832,7 @@ export class Game {
         if (this.valkyrieAvailable[zombie.row]) {
           this.valkyrieAvailable[zombie.row] = false;
           this.valkyries.push(new Valkyrie(this.grid.startX - 35, (zombie.row + 0.5) * this.grid.cellHeight - 37.5, zombie.row, this.realm, this.city));
-          if (this.realm !== 'svartalfheim') {
-            this.odinCommandTimer = 1000;
-          }
+          this.odinCommandTimer = 1350;
           this.triggerScreenShake(300, 6);
           SoundManager.getInstance().playWave();
         } else if (zombie.x < this.grid.startX - 70 && this.gameState === 'playing') {
@@ -2931,93 +2952,7 @@ export class Game {
       ctx.fillText('ᛟ', bastionCenterX, embTopY + 10);
       ctx.shadowBlur = 0;
 
-      // Sentry / Master Canal Engineer in Embrasure
-      ctx.save();
-      ctx.translate(bastionCenterX, balconyFloorY - 14);
-
-      // Dwarf shadow
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
-      ctx.beginPath();
-      ctx.ellipse(0, 10, 18, 5, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Dwarven Chainmail Hauberk & Bronze Shoulder Pauldrons
-      ctx.fillStyle = '#1e293b';
-      ctx.beginPath();
-      ctx.roundRect(-16, -16, 32, 26, 4);
-      ctx.fill();
-      ctx.fillStyle = '#b45309';
-      ctx.beginPath();
-      ctx.arc(-13, -10, 5.5, 0, Math.PI * 2);
-      ctx.arc(13, -10, 5.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#fbbf24';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-
-      // Polished Dwarven Bronze Breastplate
-      ctx.fillStyle = '#92400e';
-      ctx.beginPath();
-      ctx.roundRect(-10, -14, 20, 22, 3);
-      ctx.fill();
-      ctx.strokeStyle = '#f59e0b';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-
-      // Red-Golden Dwarf Beard
-      ctx.fillStyle = '#b45309';
-      ctx.beginPath();
-      ctx.moveTo(-11, -12);
-      ctx.quadraticCurveTo(-13, 8, 0, 13);
-      ctx.quadraticCurveTo(13, 8, 11, -12);
-      ctx.closePath();
-      ctx.fill();
-      // Golden beard braid rings
-      ctx.fillStyle = '#f59e0b';
-      ctx.fillRect(-4, 3, 8, 2.5);
-      ctx.fillRect(-3, 8, 6, 2);
-
-      // Face & Nose
-      ctx.fillStyle = '#fed7aa';
-      ctx.beginPath();
-      ctx.arc(0, -15, 8.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#fdba74';
-      ctx.beginPath();
-      ctx.arc(0, -14, 3.5, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Dwarven Master Artisan Helmet with Bronze Wings & Runic Brow
-      ctx.fillStyle = '#1e293b';
-      ctx.beginPath();
-      ctx.arc(0, -18, 9.5, Math.PI, 0);
-      ctx.fill();
-      ctx.fillStyle = '#d97706';
-      ctx.fillRect(-10, -19, 20, 3);
-      ctx.fillRect(-1.5, -24, 3, 9);
-      // Small bronze helm side-horns/wings
-      ctx.beginPath();
-      ctx.moveTo(-9, -18);
-      ctx.lineTo(-14, -23);
-      ctx.lineTo(-8, -21);
-      ctx.moveTo(9, -18);
-      ctx.lineTo(14, -23);
-      ctx.lineTo(8, -21);
-      ctx.fill();
-
-      // Hydraulic Valve Control Wheel in Sentry Hands
-      ctx.fillStyle = '#d97706';
-      ctx.strokeStyle = '#f59e0b';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.arc(0, 0, 10, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(-9, 0); ctx.lineTo(9, 0);
-      ctx.moveTo(0, -9); ctx.lineTo(0, 9);
-      ctx.stroke();
-
-      ctx.restore(); // Exit sentry
+      // (Sentry / Master Canal Engineer is rendered dynamically in drawCastle() for live animation)
 
       // Front Stone & Bronze Parapet Wall
       const parapetTop = balconyFloorY - 14;
@@ -4048,6 +3983,10 @@ export class Game {
       ctx.stroke();
       ctx.restore();
 
+      // 2b. Living Master Dwarven Engineer in the Tower Embrasure
+      const embW = Math.min(76, bastionW);
+      this.drawWaterwayTowerDwarf(ctx, bastionCenterX, balconyFloorY, embW, time);
+
       // 3. Churning water ripple lines & foam at Sluice Spillway
       ctx.strokeStyle = 'rgba(240, 253, 250, 0.85)';
       ctx.lineWidth = 1.4;
@@ -4615,6 +4554,589 @@ export class Game {
       }
       ctx.shadowBlur = 0;
       ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  private drawWaterwayTowerDwarf(
+    ctx: CanvasRenderingContext2D,
+    bastionCenterX: number,
+    balconyFloorY: number,
+    embW: number,
+    time: number
+  ) {
+    const TAU = Math.PI * 2;
+    const parapetTop = balconyFloorY - 14;
+    const baseX = bastionCenterX;
+    const baseY = parapetTop;
+
+    // Inspect live battlefield state so the Engineer reacts to real combat events
+    let closestX = Infinity;
+    let closestCenterY = balconyFloorY;
+    for (let i = 0; i < this.attackers.length; i++) {
+      const a = this.attackers[i];
+      if (!a.markedForDeletion && a.health > 0 && a.x < closestX) {
+        closestX = a.x;
+        closestCenterY = a.y + a.height * 0.5;
+      }
+    }
+    const hasEnemies = closestX < Infinity;
+    const isDanger = hasEnemies && closestX < this.grid.startX + this.grid.cellWidth * 2.4;
+
+    type DwarfAction = 'victory' | 'defeat' | 'command' | 'horn' | 'danger_crank' | 'crank' | 'spyglass' | 'hammer_tune';
+    let action: DwarfAction;
+    const cycle = time % 12.0;
+
+    if (this.gameState === 'victory') {
+      action = 'victory';
+    } else if (this.gameState === 'defeat') {
+      action = 'defeat';
+    } else if (this.odinCommandTimer > 0) {
+      action = 'command';
+    } else if (this.waveBannerTimer > 0) {
+      action = 'horn';
+    } else if (isDanger) {
+      action = 'danger_crank';
+    } else if (cycle < 5.2) {
+      action = 'crank';
+    } else if (cycle < 8.8) {
+      action = 'spyglass';
+    } else {
+      action = 'hammer_tune';
+    }
+
+    // Compute torso posture, head tilt, valve spin, and gaze target
+    let leanX = 0;
+    let bobY = Math.sin(time * 2.6) * 0.9;
+    let headTilt = 0;
+    let gazeX = 1.2;
+    let gazeY = 0;
+    let wheelAngle = (time * 1.1) % TAU;
+    let browFierce = false;
+
+    if (action === 'crank') {
+      wheelAngle = (time * 2.2) % TAU;
+      leanX = Math.sin(wheelAngle) * 2.4 - 1.5;
+      bobY = Math.cos(wheelAngle * 2) * 1.2;
+      headTilt = Math.sin(wheelAngle) * 0.05;
+      gazeX = 1.0 + Math.sin(time * 1.1) * 0.6;
+    } else if (action === 'danger_crank') {
+      wheelAngle = (time * 5.8) % TAU;
+      leanX = 2.5 + Math.sin(wheelAngle) * 2.2;
+      bobY = 1.2 + Math.cos(wheelAngle * 2) * 1.4;
+      headTilt = 0.06;
+      gazeX = 1.8;
+      gazeY = Math.max(-1.2, Math.min(1.5, (closestCenterY - baseY) * 0.008));
+      browFierce = true;
+    } else if (action === 'spyglass') {
+      wheelAngle = (5.2 * 2.2 + (cycle - 5.2) * 0.35) % TAU;
+      leanX = 2.8;
+      bobY = Math.sin(time * 2.0) * 0.6;
+      const aimAngle = hasEnemies
+        ? Math.max(-0.28, Math.min(0.34, Math.atan2(closestCenterY - (baseY - 15), Math.max(120, closestX - baseX))))
+        : Math.sin((cycle - 5.2) * 1.75) * 0.22;
+      headTilt = aimAngle * 0.45;
+      gazeX = 1.8;
+      gazeY = aimAngle * 3.0;
+    } else if (action === 'hammer_tune') {
+      wheelAngle = (5.2 * 2.2 + 3.6 * 0.35) % TAU;
+      leanX = 4.2;
+      bobY = Math.sin(time * 3.0) * 0.8;
+      headTilt = 0.10;
+      gazeX = 1.6;
+      gazeY = 0.8;
+    } else if (action === 'horn') {
+      leanX = 1.5;
+      bobY = -1.2 + Math.sin(time * 5.0) * 0.7;
+      headTilt = -0.18;
+      gazeX = 1.6;
+      gazeY = -0.8;
+    } else if (action === 'command') {
+      wheelAngle = (time * 6.5) % TAU;
+      leanX = 2.2;
+      bobY = -2.2;
+      headTilt = -0.06;
+      gazeX = 1.8;
+      browFierce = true;
+    } else if (action === 'victory') {
+      leanX = Math.sin(time * 3.2) * 2.0;
+      bobY = -Math.abs(Math.sin(time * 6.4)) * 4.8;
+      headTilt = Math.sin(time * 6.4) * 0.08;
+      gazeX = 0.8;
+    } else if (action === 'defeat') {
+      leanX = 0;
+      bobY = 3.5;
+      headTilt = 0.24;
+      gazeX = 0;
+      gazeY = 1.5;
+    }
+
+    const bodyX = baseX + leanX;
+    const bodyY = baseY + bobY;
+    const valveX = baseX - 4;
+    const valveY = parapetTop + 1.5;
+    const valveR = 9.2;
+    const couplingX = baseX + 18;
+    const couplingY = parapetTop - 2.5;
+
+    // ── PART 1: UPPER TORSO, BEARD, FACE & WINGED HELM (Clipped cleanly behind the parapet rail) ──
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(baseX - embW * 0.5 - 16, 0, embW + 32, parapetTop - 1.5);
+    ctx.clip();
+
+    ctx.save();
+    ctx.translate(bodyX, bodyY);
+
+    // Armored Chainmail Hauberk & Bronze Shoulder Pauldrons
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.roundRect(-15, -17, 30, 24, 5);
+    ctx.fill();
+
+    ctx.fillStyle = '#b45309';
+    ctx.beginPath();
+    ctx.arc(-13.5, -11, 5.5, 0, TAU);
+    ctx.arc(13.5, -11, 5.5, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Burnished Dwarven Bronze Breastplate & Runic Baldric
+    ctx.fillStyle = '#92400e';
+    ctx.beginPath();
+    ctx.roundRect(-10, -15, 20, 20, 3);
+    ctx.fill();
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Swaying Braided Red-Gold Beard (with twin side-plaits & gold clasps)
+    const beardSway = Math.sin(time * 2.8) * 1.1 - leanX * 0.25 + (action === 'command' ? 1.8 : 0);
+    ctx.fillStyle = '#b45309';
+    ctx.beginPath();
+    ctx.moveTo(-10.5, -13);
+    ctx.quadraticCurveTo(-13 + beardSway * 0.5, 4, beardSway, 11);
+    ctx.quadraticCurveTo(13 + beardSway * 0.5, 4, 10.5, -13);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#d97706';
+    ctx.beginPath();
+    ctx.moveTo(-6, -11);
+    ctx.quadraticCurveTo(-5 + beardSway * 0.6, 2, beardSway, 9);
+    ctx.quadraticCurveTo(5 + beardSway * 0.6, 2, 6, -11);
+    ctx.closePath();
+    ctx.fill();
+
+    // Golden beard braid rings
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillRect(-3.8 + beardSway * 0.5, 0.5, 7.6, 2.2);
+    ctx.fillRect(-2.6 + beardSway * 0.8, 5.2, 5.2, 2.0);
+
+    // Head & Winged Dwarven Master-Artisan Helm
+    ctx.save();
+    ctx.translate(0, -16);
+    ctx.rotate(headTilt);
+
+    // Face & Puffed Cheeks (when blowing the war-horn)
+    ctx.fillStyle = '#fed7aa';
+    ctx.beginPath();
+    ctx.arc(0, 0, 8.5, 0, TAU);
+    if (action === 'horn') {
+      ctx.arc(5.5, 2.2, 4.2, 0, TAU);
+    }
+    ctx.fill();
+
+    // Expressive Eyes & Blinking Eyelids
+    const isBlinking = action === 'defeat' || (time % 4.1) > 3.95;
+    if (isBlinking) {
+      ctx.strokeStyle = '#7c2d12';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-4.8, -1.2);
+      ctx.lineTo(-1.8, -1.2);
+      ctx.moveTo(1.8, -1.2);
+      ctx.lineTo(4.8, -1.2);
+      ctx.stroke();
+    } else if (action === 'command') {
+      // Charged Aquamarine Runic Gaze during Emergency Torrent Command
+      ctx.fillStyle = '#5eead4';
+      ctx.beginPath();
+      ctx.arc(-3.0 + gazeX * 0.5, -1.5, 1.7, 0, TAU);
+      ctx.arc(3.2 + gazeX * 0.5, -1.5, 1.7, 0, TAU);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(-3.2, -1.5, 1.8, 0, TAU);
+      ctx.arc(3.2, -1.5, 1.8, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(-3.2 + gazeX * 0.55, -1.5 + gazeY * 0.4, 1.05, 0, TAU);
+      ctx.arc(3.2 + gazeX * 0.55, -1.5 + gazeY * 0.4, 1.05, 0, TAU);
+      ctx.fill();
+    }
+
+    // Expressive Red-Gold Eyebrows
+    ctx.strokeStyle = '#9a3412';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    if (browFierce) {
+      ctx.moveTo(-5.5, -4.2);
+      ctx.lineTo(-1.5, -2.8);
+      ctx.moveTo(5.5, -4.2);
+      ctx.lineTo(1.5, -2.8);
+    } else {
+      ctx.moveTo(-5.2, -3.6);
+      ctx.lineTo(-1.6, -3.8);
+      ctx.moveTo(1.6, -3.8);
+      ctx.lineTo(5.2, -3.6);
+    }
+    ctx.stroke();
+
+    // Dwarven Nose
+    ctx.fillStyle = '#fdba74';
+    ctx.beginPath();
+    ctx.arc(0.8, 1.2, 3.2, 0, TAU);
+    ctx.fill();
+
+    // Steel-and-Bronze Master Artisan Helm with Nasal Crest & Side-Wings
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.arc(0, -3, 9.6, Math.PI, 0);
+    ctx.fill();
+
+    ctx.fillStyle = '#d97706';
+    ctx.fillRect(-10.2, -4.2, 20.4, 3);
+    ctx.fillRect(-1.5, -9.5, 3, 8.5);
+    ctx.beginPath();
+    ctx.moveTo(-9, -3.5);
+    ctx.lineTo(-15, -9.5);
+    ctx.lineTo(-12.5, -5.5);
+    ctx.lineTo(-15.5, -6.5);
+    ctx.lineTo(-8.5, -2);
+    ctx.moveTo(9, -3.5);
+    ctx.lineTo(15, -9.5);
+    ctx.lineTo(12.5, -5.5);
+    ctx.lineTo(15.5, -6.5);
+    ctx.lineTo(8.5, -2);
+    ctx.fill();
+
+    // Aquamarine Helm Brow Gem
+    ctx.fillStyle = action === 'command' ? '#99f6e4' : '#2dd4bf';
+    ctx.beginPath();
+    ctx.arc(0, -3, 1.8, 0, TAU);
+    ctx.fill();
+
+    ctx.restore(); // Exit head
+    ctx.restore(); // Exit torso
+    ctx.restore(); // Exit parapet clip
+
+    // ── PART 2: PARAPET VALVE MECHANISM, ARMS, GAUNTLETS & INTERACTIVE PROPS (Over Parapet Rail) ──
+    ctx.save();
+
+    // (A) Parapet-Mounted Bronze Pressure Coupling & Steam Relief Whistle (Right side of balcony)
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(couplingX - 4, couplingY, 8, 5);
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillRect(couplingX - 5, couplingY - 1.5, 10, 2.2);
+
+    // Pressurized steam plume venting during Emergency Command or Danger Crank
+    if (action === 'command' || action === 'danger_crank') {
+      const puffCount = action === 'command' ? 5 : 3;
+      for (let pi = 0; pi < puffCount; pi++) {
+        const pPhase = ((time * (action === 'command' ? 3.4 : 2.4) + pi * 0.22) % 1);
+        const px = couplingX + Math.sin(pPhase * 5 + pi) * 4 + pPhase * 5;
+        const py = couplingY - 3 - pPhase * (action === 'command' ? 28 : 16);
+        const pr = 2.5 + pPhase * (action === 'command' ? 6.5 : 4.2);
+        ctx.fillStyle = `rgba(204, 251, 241, ${((1 - pPhase) * (action === 'command' ? 0.72 : 0.45)).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(px, py, pr, 0, TAU);
+        ctx.fill();
+      }
+    }
+
+    // (B) Parapet-Mounted Brass Hydraulic Sluice Control Wheel
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(valveX - 2.5, parapetTop - 3, 5, 8);
+    ctx.save();
+    ctx.translate(valveX, valveY);
+    ctx.rotate(wheelAngle);
+    ctx.strokeStyle = '#b45309';
+    ctx.lineWidth = 1.6;
+    for (let vs = 0; vs < 6; vs++) {
+      const va = (vs * Math.PI) / 3;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(va) * (valveR + 2), Math.sin(va) * (valveR + 2));
+      ctx.stroke();
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath();
+      ctx.arc(Math.cos(va) * (valveR + 2.2), Math.sin(va) * (valveR + 2.2), 1.4, 0, TAU);
+      ctx.fill();
+    }
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, valveR, 0, TAU);
+    ctx.stroke();
+    ctx.fillStyle = '#2dd4bf';
+    ctx.beginPath();
+    ctx.arc(0, 0, 2.4, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+
+    // Helper to draw an articulated chainmail sleeve + bronze gauntlet from shoulder to hand
+    const lShoulderX = bodyX - 12.5;
+    const lShoulderY = bodyY - 10;
+    const rShoulderX = bodyX + 12.5;
+    const rShoulderY = bodyY - 10;
+
+    const drawArm = (sx: number, sy: number, hx: number, hy: number, elbowOutX: number) => {
+      const mx = (sx + hx) * 0.5 + elbowOutX;
+      const my = (sy + hy) * 0.5 + 2.5;
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 5.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.quadraticCurveTo(mx, my, hx, hy);
+      ctx.stroke();
+
+      // Bronze gauntlet cuff & fist
+      ctx.fillStyle = '#b45309';
+      ctx.beginPath();
+      ctx.arc(hx, hy, 3.6, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    };
+
+    // (C) Action-Specific Limb Kinematics & Dwarven Tools
+    if (action === 'crank' || action === 'danger_crank') {
+      // Both gauntlets orbit opposite handles of the spinning hydraulic valve wheel!
+      const lx = valveX + Math.cos(wheelAngle + Math.PI) * valveR;
+      const ly = valveY + Math.sin(wheelAngle + Math.PI) * valveR * 0.78;
+      const rx = valveX + Math.cos(wheelAngle) * valveR;
+      const ry = valveY + Math.sin(wheelAngle) * valveR * 0.78;
+      drawArm(lShoulderX, lShoulderY, lx, ly, -3.5);
+      drawArm(rShoulderX, rShoulderY, rx, ry, 3.5);
+
+      if (action === 'danger_crank') {
+        // Urgent pulsing pressure-alert badge beside helm
+        const alertAlpha = 0.65 + Math.sin(time * 12) * 0.35;
+        ctx.fillStyle = `rgba(251, 191, 36, ${alertAlpha.toFixed(2)})`;
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('!', bodyX + 17, bodyY - 22);
+      }
+    } else if (action === 'spyglass') {
+      // Left gauntlet steadies the valve wheel; right gauntlet holds an extendable Brass Spyglass to his eye!
+      drawArm(lShoulderX, lShoulderY, valveX - 5, parapetTop - 1, -3);
+
+      const aimAngle = hasEnemies
+        ? Math.max(-0.28, Math.min(0.34, Math.atan2(closestCenterY - (bodyY - 17), Math.max(120, closestX - bodyX))))
+        : Math.sin((cycle - 5.2) * 1.75) * 0.22;
+      const eyeX = bodyX + 3.5;
+      const eyeY = bodyY - 17;
+      const handX = eyeX + Math.cos(aimAngle) * 11;
+      const handY = eyeY + Math.sin(aimAngle) * 11 + 1.5;
+      drawArm(rShoulderX, rShoulderY, handX, handY, 5);
+
+      // 3-Stage Stepped Burnished Brass Dwarven Spyglass
+      ctx.save();
+      ctx.translate(eyeX, eyeY);
+      ctx.rotate(aimAngle);
+      ctx.fillStyle = '#92400e';
+      ctx.fillRect(0, -1.8, 9, 3.6);
+      ctx.fillStyle = '#d97706';
+      ctx.fillRect(8, -2.4, 9, 4.8);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(16, -3.1, 8, 6.2);
+      // Glowing Aquamarine Crystal Objective Lens & Specular Glint
+      ctx.fillStyle = '#5eead4';
+      ctx.beginPath();
+      ctx.ellipse(24.2, 0, 1.6, 2.8, 0, 0, TAU);
+      ctx.fill();
+      const glint = 0.5 + Math.sin(time * 6.0) * 0.5;
+      ctx.fillStyle = `rgba(255, 255, 255, ${glint.toFixed(2)})`;
+      ctx.fillRect(24, -3.8, 1.6, 7.6);
+      ctx.restore();
+    } else if (action === 'hammer_tune') {
+      // Left hand steadies the valve rim; right arm swings his Dwarven Artisan Hammer onto the bronze coupling!
+      drawArm(lShoulderX, lShoulderY, valveX + 2, parapetTop - 1, -3);
+
+      const subT = ((cycle - 8.8) * 2.4) % 1;
+      // Smooth wind-up (0..0.30), crisp snap down (0.30..0.42), rebound & hold (0.42..1.0)
+      let hammerSwing: number;
+      if (subT < 0.30) {
+        hammerSwing = -0.85 * (subT / 0.30);
+      } else if (subT < 0.42) {
+        const k = (subT - 0.30) / 0.12;
+        hammerSwing = -0.85 + 1.30 * (k * k);
+      } else {
+        const r = (subT - 0.42) / 0.58;
+        hammerSwing = 0.45 * (1 - r);
+      }
+
+      const handX = bodyX + 10 + Math.sin(hammerSwing) * 4;
+      const handY = parapetTop - 7 + Math.sin(hammerSwing) * 5;
+      drawArm(rShoulderX, rShoulderY, handX, handY, 5);
+
+      ctx.save();
+      ctx.translate(handX, handY);
+      ctx.rotate(hammerSwing - 0.35);
+      // Oak handle
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(-1.5, -13, 3, 15);
+      // Forged bronze & steel artisan hammerhead
+      ctx.fillStyle = '#d97706';
+      ctx.beginPath();
+      ctx.roundRect(-6, -16, 12, 5.5, 1.2);
+      ctx.fill();
+      ctx.strokeStyle = '#fde68a';
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
+      ctx.restore();
+
+      // Golden-orange metal sparks flying off the bronze coupling at hammer impact!
+      if (subT >= 0.39 && subT <= 0.66) {
+        const sp = (subT - 0.39) / 0.27;
+        for (let si = 0; si < 4; si++) {
+          const sAng = -Math.PI * 0.85 + si * 0.48;
+          const sx = couplingX + Math.cos(sAng) * (3 + sp * 13);
+          const sy = couplingY - 1 + Math.sin(sAng) * (3 + sp * 11) + sp * sp * 6;
+          ctx.fillStyle = `rgba(254, 240, 138, ${(1 - sp).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 1.5 * (1 - sp * 0.5), 0, TAU);
+          ctx.fill();
+        }
+      }
+    } else if (action === 'horn') {
+      // Blowing a Curved Brass-and-Ivory Dwarven War-Horn when a wave approaches!
+      drawArm(lShoulderX, lShoulderY, valveX - 4, parapetTop - 1, -3);
+
+      const mouthX = bodyX + 5;
+      const mouthY = bodyY - 13;
+      const hornHandX = mouthX + 9;
+      const hornHandY = mouthY - 3;
+      drawArm(rShoulderX, rShoulderY, hornHandX, hornHandY, 5);
+
+      ctx.save();
+      ctx.translate(mouthX, mouthY);
+      ctx.rotate(-0.22);
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(10, 2, 18, -7);
+      ctx.stroke();
+      // Flared bronze horn bell
+      ctx.fillStyle = '#d97706';
+      ctx.beginPath();
+      ctx.moveTo(15, -4.5);
+      ctx.lineTo(22, -12.5);
+      ctx.lineTo(23.5, -5.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#fde68a';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // Expanding runic soundwave arcs rippling from the horn bell
+      for (let wi = 0; wi < 3; wi++) {
+        const wProg = ((time * 2.2 + wi * 0.33) % 1);
+        const wr = 5 + wProg * 15;
+        ctx.strokeStyle = `rgba(94, 234, 212, ${((1 - wProg) * 0.85).toFixed(2)})`;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(21, -9, wr, -0.75, 0.35);
+        ctx.stroke();
+      }
+      ctx.restore();
+    } else if (action === 'command') {
+      // Heroic Emergency Torrent Command: raises glowing Aquamarine-Runic Forge Hammer high overhead!
+      drawArm(lShoulderX, lShoulderY, valveX, valveY - 2, -4);
+
+      const raisePulse = Math.sin(time * 9.0) * 1.5;
+      const rHandX = bodyX + 15;
+      const rHandY = bodyY - 27 + raisePulse;
+      drawArm(rShoulderX, rShoulderY, rHandX, rHandY, 5);
+
+      ctx.save();
+      ctx.translate(rHandX, rHandY);
+      ctx.rotate(0.18);
+      // Handle
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(-1.8, -14, 3.6, 17);
+      // Glowing Runic Hammerhead
+      ctx.fillStyle = '#d97706';
+      ctx.beginPath();
+      ctx.roundRect(-7.5, -19, 15, 7.5, 1.5);
+      ctx.fill();
+      ctx.strokeStyle = '#5eead4';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      // Radiant teal command aura around raised hammer (zero shadowBlur)
+      const hGlow = ctx.createRadialGradient(0, -15, 1, 0, -15, 16);
+      hGlow.addColorStop(0, 'rgba(153, 246, 228, 0.65)');
+      hGlow.addColorStop(0.55, 'rgba(20, 184, 166, 0.24)');
+      hGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = hGlow;
+      ctx.beginPath();
+      ctx.arc(0, -15, 16, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    } else if (action === 'victory') {
+      // Victory Cheer: raises Foaming Mead Tankard in left hand & Artisan Hammer in right hand!
+      const cheerLift = Math.sin(time * 6.4) * 3.0;
+      const lHandX = bodyX - 15;
+      const lHandY = bodyY - 23 - cheerLift;
+      const rHandX = bodyX + 15;
+      const rHandY = bodyY - 25 + cheerLift;
+      drawArm(lShoulderX, lShoulderY, lHandX, lHandY, -4);
+      drawArm(rShoulderX, rShoulderY, rHandX, rHandY, 4);
+
+      // Foaming Oak & Brass Mead Tankard
+      ctx.save();
+      ctx.translate(lHandX, lHandY - 5);
+      ctx.rotate(-0.15);
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(-4, -5, 8, 9);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(-4.3, -3.5, 8.6, 1.5);
+      ctx.fillRect(-4.3, 1.5, 8.6, 1.5);
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(-2, -5.5, 2.2, 0, TAU);
+      ctx.arc(1.5, -6, 2.5, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+
+      // Raised Artisan Hammer
+      ctx.save();
+      ctx.translate(rHandX, rHandY);
+      ctx.rotate(0.2);
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(-1.5, -13, 3, 15);
+      ctx.fillStyle = '#d97706';
+      ctx.beginPath();
+      ctx.roundRect(-6.5, -17, 13, 6, 1.2);
+      ctx.fill();
+      ctx.strokeStyle = '#fde68a';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      // Defeat: both gauntlets resting heavily on the parapet coping rail
+      drawArm(lShoulderX, lShoulderY, bodyX - 8, parapetTop - 1, -3);
+      drawArm(rShoulderX, rShoulderY, bodyX + 8, parapetTop - 1, 3);
     }
 
     ctx.restore();
