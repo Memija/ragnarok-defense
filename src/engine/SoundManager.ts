@@ -95,6 +95,19 @@ export class SoundManager {
     return this.isMuted;
   }
 
+  public warmUp(): void {
+    if (this.isMuted || this.ctx || typeof window === 'undefined') return;
+    try {
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioCtx) return;
+      this.ctx = new AudioCtx();
+      this.masterGain = this.ctx.createGain();
+      this.masterGain.gain.setValueAtTime(this.volume, this.ctx.currentTime);
+      this.masterGain.connect(this.ctx.destination);
+      this.getNoiseBuffer(this.ctx);
+    } catch (_) {}
+  }
+
   public resumeContext(): void {
     if (this.ctx && this.ctx.state === 'suspended' && !this.isMuted) {
       this.ctx.resume().catch(() => {});

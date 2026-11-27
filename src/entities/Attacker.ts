@@ -1,4 +1,5 @@
 import { Entity } from './Entity';
+import type { SpriteBounds } from '../engine/EntitySpriteCache';
 
 export type EnemyVisualKind =
   | 'basic'
@@ -358,6 +359,85 @@ export abstract class Attacker extends Entity {
       }
       this.lastStepSign = stepSign;
     }
+  }
+
+  /**
+   * Renders an attacker via EntitySpriteCache with 8 quantized stride frames
+   * (walking) or 8 quantized melee/breath frames (eating/striking), while keeping
+   * knockback, squash/stretch, tilt, frost tint, and hit-flash at smooth 60 FPS.
+   */
+  protected drawCachedAttacker(
+    ctx: CanvasRenderingContext2D,
+    stateKey: string,
+    stridePeriod: number,
+    walkBounds: SpriteBounds,
+    drawBody: (c: CanvasRenderingContext2D) => void,
+    attackBounds?: SpriteBounds
+  ) {
+    const isAttacking = this.isEating || this.strikeFlashTimer > 0;
+    const frameCount = 8;
+    const cycleMs = Math.PI * 2 * stridePeriod;
+
+    if (!isAttacking) {
+      const animT = this.getAnimTime();
+      const norm = this.isStunned ? 0 : (((animT / cycleMs) % 1) + 1) % 1;
+      const frameIdx = this.isStunned ? 0 : Math.min(frameCount - 1, Math.floor(norm * frameCount));
+      const key = `att|${this.enemyKind}|${stateKey}|w`;
+
+      this.drawCachedSprite(ctx, key, walkBounds, frameCount, frameIdx, (c, f) => {
+        const prevAnim = this.animTimer;
+        const prevEating = this.isEating;
+        const prevStunned = this.isStunned;
+        const prevStrike = this.strikeFlashTimer;
+        const prevAttackTimer = this.attackTimer;
+        try {
+          this.isEating = false;
+          this.isStunned = false;
+          this.strikeFlashTimer = 0;
+          this.attackTimer = 0;
+          this.animTimer = (f / frameCount) * cycleMs - this.animOffset;
+          drawBody(c);
+        } finally {
+          this.animTimer = prevAnim;
+          this.isEating = prevEating;
+          this.isStunned = prevStunned;
+          this.strikeFlashTimer = prevStrike;
+          this.attackTimer = prevAttackTimer;
+        }
+      });
+      return;
+    }
+
+    const rate = Math.max(1, this.getEffectiveAttackRate());
+    const p = this.isEating
+      ? Math.max(0, Math.min(0.999, this.attackTimer / rate))
+      : Math.max(0, Math.min(0.21, (1 - this.strikeFlashTimer / 220) * 0.21));
+    const frameIdx = Math.min(frameCount - 1, Math.floor(p * frameCount));
+    const key = `att|${this.enemyKind}|${stateKey}|a`;
+    const bounds = attackBounds || walkBounds;
+
+    this.drawCachedSprite(ctx, key, bounds, frameCount, frameIdx, (c, f) => {
+      const prevAnim = this.animTimer;
+      const prevEating = this.isEating;
+      const prevStunned = this.isStunned;
+      const prevStrike = this.strikeFlashTimer;
+      const prevAttackTimer = this.attackTimer;
+      try {
+        const synthP = (f + 0.5) / frameCount;
+        this.isEating = true;
+        this.isStunned = false;
+        this.attackTimer = synthP * rate;
+        this.strikeFlashTimer = synthP < 0.22 ? Math.round((1 - synthP / 0.22) * 220) : 0;
+        this.animTimer = (f / frameCount) * cycleMs - this.animOffset;
+        drawBody(c);
+      } finally {
+        this.animTimer = prevAnim;
+        this.isEating = prevEating;
+        this.isStunned = prevStunned;
+        this.strikeFlashTimer = prevStrike;
+        this.attackTimer = prevAttackTimer;
+      }
+    });
   }
 
   override drawHealthBar(ctx: CanvasRenderingContext2D) {

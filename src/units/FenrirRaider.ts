@@ -63,8 +63,10 @@ export class FenrirRaider extends Attacker {
     c.restore();
   }
 
+  private static readonly SPRITE_BOUNDS = { padLeft: 36, padRight: 24, padTop: 28, padBottom: 14 };
+
   draw(ctx: CanvasRenderingContext2D) {
-    this.drawWithTransform(ctx, (c) => {
+    this.drawCachedAttacker(ctx, '0', 92, FenrirRaider.SPRITE_BOUNDS, (c) => {
       const cx = this.x + this.width / 2;
       const cy = this.y + this.height / 2;
       const animT = this.getAnimTime();

@@ -26,11 +26,18 @@ export class Torchwood extends Defender {
 
   private static readonly BASE_ACCENT_XS = [-14, 0, 14] as const;
   private static readonly BRAZIER_STUD_XS = [-12, -4, 4, 12] as const;
+  private static readonly SPRITE_BOUNDS = { padLeft: 14, padRight: 14, padTop: 22, padBottom: 14 };
 
   draw(ctx: CanvasRenderingContext2D) {
-    this.drawWithTransform(ctx, (ctx) => {
+    const frameCount = 12;
+    const cycleMs = Math.PI * 2 * 90;
+    const norm = (((this.animTimer / cycleMs) % 1) + 1) % 1;
+    const frameIdx = Math.min(frameCount - 1, Math.floor(norm * frameCount));
+
+    this.drawCachedSprite(ctx, 'def|torchwood', Torchwood.SPRITE_BOUNDS, frameCount, frameIdx, (ctx, f) => {
       const cx = this.x + this.width * 0.5;
       const cy = this.y + this.height * 0.5;
+      const synthAngle = (f / frameCount) * Math.PI * 2;
 
       // --- Ground Shadow ---
       ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
@@ -46,18 +53,15 @@ export class Torchwood extends Defender {
       ctx.fillStyle = baseGrad;
       ctx.strokeStyle = '#44403c';
       ctx.lineWidth = 1.5;
-      // Lower Tier
       ctx.beginPath();
       ctx.roundRect(cx - 24, cy + 26, 48, 10, 2);
       ctx.fill();
       ctx.stroke();
-      // Upper Tier
       ctx.beginPath();
       ctx.roundRect(cx - 19, cy + 18, 38, 9, 2);
       ctx.fill();
       ctx.stroke();
 
-      // Base runic accents
       ctx.fillStyle = '#f97316';
       ctx.beginPath();
       for (const ox of Torchwood.BASE_ACCENT_XS) {
@@ -76,7 +80,6 @@ export class Torchwood extends Defender {
       ctx.strokeStyle = '#57534e';
       ctx.lineWidth = 1.5;
 
-      // Tapered tower shaft polygon
       ctx.beginPath();
       ctx.moveTo(cx - 16, cy + 18);
       ctx.lineTo(cx - 11, cy - 8);
@@ -86,7 +89,6 @@ export class Torchwood extends Defender {
       ctx.fill();
       ctx.stroke();
 
-      // Spire stone joints
       ctx.strokeStyle = 'rgba(12, 10, 9, 0.7)';
       ctx.lineWidth = 1.2;
       ctx.beginPath();
@@ -94,8 +96,8 @@ export class Torchwood extends Defender {
       ctx.moveTo(cx - 12, cy - 1); ctx.lineTo(cx + 12, cy - 1);
       ctx.stroke();
 
-      // --- 3. Glowing Flame Runes on the Column (ᚲ - Kaunan / Fire, zero shadowBlur) ---
-      const runeFlicker = 0.7 + Math.sin(this.animTimer / 90) * 0.3;
+      // --- 3. Glowing Flame Runes on the Column ---
+      const runeFlicker = 0.7 + Math.sin(synthAngle) * 0.3;
       ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
@@ -114,7 +116,7 @@ export class Torchwood extends Defender {
       ctx.stroke();
       ctx.restore();
 
-      // --- 4. Bronze / Iron Fire Brazier Basin (Crown) ---
+      // --- 4. Bronze / Iron Fire Brazier Basin ---
       const brazierGrad = ctx.createLinearGradient(cx - 18, cy - 16, cx + 18, cy - 6);
       brazierGrad.addColorStop(0, '#b45309');
       brazierGrad.addColorStop(0.5, '#f59e0b');
@@ -123,7 +125,6 @@ export class Torchwood extends Defender {
       ctx.strokeStyle = '#d97706';
       ctx.lineWidth = 1.5;
 
-      // Flared Brazier Bowl
       ctx.beginPath();
       ctx.moveTo(cx - 12, cy - 7);
       ctx.lineTo(cx - 18, cy - 15);
@@ -133,25 +134,22 @@ export class Torchwood extends Defender {
       ctx.fill();
       ctx.stroke();
 
-      // Brazier rim studs & cutouts
       ctx.fillStyle = '#fef08a';
       for (const bx of Torchwood.BRAZIER_STUD_XS) {
         ctx.fillRect(cx + bx - 1.5, cy - 14, 3, 4);
       }
 
-      // --- 5. Roaring Beacon Fire Vortex (Living Flame) ---
-      const fireWiggle1 = Math.sin(this.animTimer / 70) * 4;
-      const fireWiggle2 = Math.cos(this.animTimer / 90) * 5;
-      const firePulse = Math.sin(this.animTimer / 110) * 4;
+      // --- 5. Roaring Beacon Fire Vortex ---
+      const fireWiggle1 = Math.sin(synthAngle) * 4;
+      const fireWiggle2 = Math.cos(synthAngle) * 5;
+      const firePulse = Math.sin(synthAngle * 2) * 4;
 
       ctx.save();
-      // Radiant heat aura (soft radial glow, zero shadowBlur)
       ctx.fillStyle = 'rgba(255, 61, 0, 0.22)';
       ctx.beginPath();
       ctx.ellipse(cx, cy - 28, 25, 22, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Outer Red/Orange Flame Body
       const fireGrad = ctx.createRadialGradient(cx, cy - 22, 4, cx, cy - 30, 26);
       fireGrad.addColorStop(0, '#ffff00');
       fireGrad.addColorStop(0.4, '#ff9100');
@@ -166,7 +164,6 @@ export class Torchwood extends Defender {
       ctx.closePath();
       ctx.fill();
 
-      // Secondary Tongue (Left curl)
       ctx.fillStyle = 'rgba(255, 145, 0, 0.7)';
       ctx.beginPath();
       ctx.moveTo(cx - 12, cy - 15);
@@ -175,7 +172,6 @@ export class Torchwood extends Defender {
       ctx.closePath();
       ctx.fill();
 
-      // Secondary Tongue (Right curl)
       ctx.fillStyle = 'rgba(255, 145, 0, 0.7)';
       ctx.beginPath();
       ctx.moveTo(cx, cy - 15);
@@ -184,7 +180,6 @@ export class Torchwood extends Defender {
       ctx.closePath();
       ctx.fill();
 
-      // White-Hot Intense Inner Core
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
       ctx.moveTo(cx - 8, cy - 15);
@@ -193,10 +188,9 @@ export class Torchwood extends Defender {
       ctx.closePath();
       ctx.fill();
 
-      // Rising Fire Embers / Sparks
       ctx.fillStyle = '#fff59d';
-      const sparkY1 = ((this.animTimer * 0.08) % 25);
-      const sparkY2 = ((this.animTimer * 0.06 + 12) % 25);
+      const sparkY1 = (f / frameCount) * 25;
+      const sparkY2 = (((f / frameCount) + 0.5) % 1) * 25;
       ctx.beginPath();
       ctx.arc(cx - 5 + fireWiggle1, cy - 25 - sparkY1, 1.8, 0, Math.PI * 2);
       ctx.arc(cx + 6 - fireWiggle2, cy - 25 - sparkY2, 1.5, 0, Math.PI * 2);

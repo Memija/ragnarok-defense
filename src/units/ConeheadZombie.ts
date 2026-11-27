@@ -69,8 +69,13 @@ export class ConeheadZombie extends Attacker {
     c.restore();
   }
 
+  private static readonly SPRITE_BOUNDS = { padLeft: 32, padRight: 26, padTop: 54, padBottom: 14 };
+
   draw(ctx: CanvasRenderingContext2D) {
-    this.drawWithTransform(ctx, (c) => {
+    const arm = this.hasArmor();
+    const ai = this.getArmorIntegrity();
+    const stateKey = arm ? (ai < 0.35 ? 'a2' : ai < 0.65 ? 'a1' : 'a0') : 'u';
+    this.drawCachedAttacker(ctx, stateKey, 152, ConeheadZombie.SPRITE_BOUNDS, (c) => {
       const cx = this.x + this.width / 2;
       const cy = this.y + this.height / 2;
       const animT = this.getAnimTime();

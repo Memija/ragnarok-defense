@@ -35,6 +35,7 @@ import { getSavedLoadout, CITY_LEVELS, getDefenderInfo, isCurrencyProducer, isDe
 import { DEFENDER_ICONS, scopeSvgIds } from './DefenderIcons';
 import { getRealmCurrency, getRealmCurrencyName } from './Currency';
 import { getStartingCurrencyForLevel, getDefaultStartingCurrency, getInfiniteResourcesForLevel, getEffectiveDpr, getNextUnlockedCity } from './GameConfig';
+import { EntitySpriteCache } from './EntitySpriteCache';
 import { t } from '../i18n';
 
 interface WeatherParticle {
@@ -206,9 +207,16 @@ export class Game {
   private cachedAtmosKey: string = '';
   private cachedMoteSprites: Map<string, HTMLCanvasElement> = new Map();
   private cachedFloaterStamps: Map<string, { canvas: HTMLCanvasElement; w: number; h: number }> = new Map();
+  private cachedGlowSprites: Map<string, HTMLCanvasElement> = new Map();
+  private cachedStreamSprites: Map<string, HTMLCanvasElement> = new Map();
+  private cachedRamReadyCanvas: HTMLCanvasElement | null = null;
+  private cachedRamSpentCanvas: HTMLCanvasElement | null = null;
+  private cachedRamKey: string = '';
+  private cachedFrostVignette: HTMLCanvasElement | null = null;
   private cachedPreviewKey: string = '';
   private cachedPreviewInfo: DefenderInfo | undefined = undefined;
   private sidebarUnitCardEls: HTMLElement[] = [];
+  private static readonly MOTE_SPRITE_LOGICAL = 24;
   private static readonly PREVIEW_RUNES = ['ᚱ', 'ᚨ', 'ᚷ', 'ᚾ', 'ᚨ', 'ᚱ'] as const;
   private static readonly DASH_8_8 = [8, 8];
 
@@ -4054,23 +4062,19 @@ export class Game {
         ctx.restore();
       }
 
-      // 4. Water-ward wall lanterns (dynamic flicker and light halo)
+      // 4. Water-ward wall lanterns (cached radial halo sprite, zero per-frame gradients)
       const lanterns = [
         { x: bastionLeft - 4, y: Math.max(42, embTopY + 10) },
         { x: bastionLeft - 4, y: Math.min(h - 55, gateTop + 45) }
       ];
+      const tealHalo = this.getRadialHaloSprite('teal-lantern', 'rgba(45, 212, 191, 0.42)', 'rgba(13, 148, 136, 0.15)', 0.5);
       for (let li = 0; li < lanterns.length; li++) {
         const lt = lanterns[li];
         const lFlicker = Math.sin(time * 6.8 + li * 2.5) * 0.2 + 0.8;
-
-        const haloGrad = ctx.createRadialGradient(lt.x - 1, lt.y - 15, 1, lt.x - 1, lt.y - 15, 34 * lFlicker);
-        haloGrad.addColorStop(0, `rgba(45, 212, 191, ${0.42 * lFlicker})`);
-        haloGrad.addColorStop(0.5, `rgba(13, 148, 136, ${0.15 * lFlicker})`);
-        haloGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        ctx.fillStyle = haloGrad;
-        ctx.beginPath();
-        ctx.arc(lt.x - 1, lt.y - 15, 34 * lFlicker, 0, Math.PI * 2);
-        ctx.fill();
+        const hr = 34 * lFlicker;
+        ctx.globalAlpha = lFlicker;
+        ctx.drawImage(tealHalo, lt.x - 1 - hr, lt.y - 15 - hr, hr * 2, hr * 2);
+        ctx.globalAlpha = 1;
 
         ctx.fillStyle = `rgba(204, 251, 241, ${0.9 * lFlicker})`;
         ctx.beginPath();
@@ -4092,7 +4096,8 @@ export class Game {
       }
       ctx.restore();
 
-      // Hydraulic Defensive Canal Ram Launchers (Lane Defenses)
+      // Hydraulic Defensive Canal Ram Launchers (Lane Defenses — cached sprites!)
+      this.ensureRamLauncherSprites(dpr, isLight);
       const rows = this.grid.rows;
       const wallX = this.grid.startX;
       let hoveredLauncherRow: number | null = null;
@@ -4117,16 +4122,13 @@ export class Game {
 
         // Radial bronze gear teeth around turret ring (slewing smoothly with turret tracking)
         const sponsonSpin = isReady ? (time * 0.55 * (r % 2 === 0 ? 1 : -1)) % TAU : 0;
-        ctx.save();
-        ctx.translate(wallX - 30, by);
         ctx.fillStyle = isReady ? '#b45309' : (isLight ? '#94a3b8' : '#334155');
         for (let gt = 0; gt < 8; gt++) {
           const ga = (gt * Math.PI) / 4 + sponsonSpin;
-          const gx = Math.cos(ga) * 19;
-          const gy = Math.sin(ga) * 13.5;
+          const gx = wallX - 30 + Math.cos(ga) * 19;
+          const gy = by + Math.sin(ga) * 13.5;
           ctx.fillRect(gx - 1.5, gy - 1.5, 3, 3);
         }
-        ctx.restore();
 
         ctx.strokeStyle = isReady ? '#d97706' : (isLight ? '#cbd5e1' : '#475569');
         ctx.lineWidth = 1.6;
@@ -4135,17 +4137,14 @@ export class Game {
         ctx.stroke();
 
         // Glowing runic embrasure chevron on the canal border beam
-        ctx.save();
-        ctx.translate(wallX - 15, by);
         ctx.fillStyle = isReady ? 'rgba(45, 212, 191, 0.85)' : (isLight ? 'rgba(148, 163, 184, 0.4)' : 'rgba(71, 85, 105, 0.3)');
         ctx.beginPath();
-        ctx.moveTo(0, -7);
-        ctx.lineTo(9, 0);
-        ctx.lineTo(0, 7);
-        ctx.lineTo(3.5, 0);
+        ctx.moveTo(wallX - 15, by - 7);
+        ctx.lineTo(wallX - 6, by);
+        ctx.lineTo(wallX - 15, by + 7);
+        ctx.lineTo(wallX - 11.5, by);
         ctx.closePath();
         ctx.fill();
-        ctx.restore();
 
         ctx.save();
         ctx.translate(wallX - 28, by);
@@ -4155,131 +4154,29 @@ export class Game {
 
         if (isReady) {
           const beamGlow = 0.25 + Math.sin(time * 3.5 + r) * 0.12;
-          const sightGrad = ctx.createLinearGradient(16, 0, 78, 0);
-          sightGrad.addColorStop(0, `rgba(45, 212, 191, ${beamGlow * 1.5})`);
-          sightGrad.addColorStop(0.5, `rgba(14, 165, 233, ${beamGlow})`);
-          sightGrad.addColorStop(1, 'rgba(14, 165, 233, 0)');
-          ctx.strokeStyle = sightGrad;
+          ctx.strokeStyle = `rgba(45, 212, 191, ${(beamGlow * 1.15).toFixed(2)})`;
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.moveTo(16, 0);
-          ctx.lineTo(78, 0);
+          ctx.lineTo(74, 0);
           ctx.stroke();
 
-          // Armored Dwarven Breech Housing
-          ctx.fillStyle = isLight ? '#ffffff' : '#11222b';
-          ctx.beginPath();
-          ctx.roundRect(-17, -12, 23, 24, 4);
-          ctx.fill();
-          ctx.strokeStyle = '#14b8a6';
-          ctx.lineWidth = 1.5;
-          ctx.stroke();
+          if (this.cachedRamReadyCanvas) {
+            ctx.drawImage(this.cachedRamReadyCanvas, -28, -32, 92, 64);
+          }
 
-          // Flanged Dwarven Gun-Shield Wing Plates
-          ctx.fillStyle = '#78350f';
-          ctx.beginPath();
-          ctx.moveTo(2, -14);
-          ctx.lineTo(10, -11);
-          ctx.lineTo(10, 11);
-          ctx.lineTo(2, 14);
-          ctx.closePath();
-          ctx.fill();
-          ctx.strokeStyle = '#f59e0b';
-          ctx.lineWidth = 1;
-          ctx.stroke();
-
-          // Spinning Dwarven Pressure Turbine Wheel
+          // Spinning Dwarven Pressure Turbine Vanes (tiny dynamic accent)
           ctx.save();
           ctx.translate(-6, 0);
           ctx.rotate((time * 5.0 + r * 1.5) % TAU);
-          ctx.strokeStyle = '#d97706';
-          ctx.lineWidth = 1.8;
-          ctx.beginPath();
-          ctx.arc(0, 0, 7.5, 0, Math.PI * 2);
-          ctx.stroke();
+          ctx.fillStyle = '#2dd4bf';
           for (let vi = 0; vi < 4; vi++) {
             const va = (vi * Math.PI) / 2;
-            ctx.fillStyle = '#2dd4bf';
             ctx.fillRect(Math.cos(va) * 2, Math.sin(va) * 2, 4.2, 1.8);
           }
           ctx.restore();
 
-          // Twin Hydraulic Recoil Cylinders (top & bottom)
-          ctx.fillStyle = '#b45309';
-          ctx.fillRect(-13, -16, 17, 4.5);
-          ctx.fillRect(-13, 11.5, 17, 4.5);
-          ctx.fillStyle = '#f59e0b';
-          ctx.fillRect(-11, -15, 13, 2.8);
-          ctx.fillRect(-11, 12.2, 13, 2.8);
-
-          // Main Burnished Bronze Cannon Barrel
-          const barrelGrad = ctx.createLinearGradient(0, -9, 0, 9);
-          barrelGrad.addColorStop(0, '#d97706');
-          barrelGrad.addColorStop(0.4, '#fbbf24');
-          barrelGrad.addColorStop(1, '#78350f');
-          ctx.fillStyle = barrelGrad;
-          ctx.beginPath();
-          ctx.roundRect(0, -8.5, 22, 17, 2);
-          ctx.fill();
-
-          // Glowing Runic Aquamarine Pressure Bands on Barrel
-          ctx.fillStyle = '#0f766e';
-          ctx.fillRect(6, -9.5, 3.5, 19);
-          ctx.fillRect(14.5, -9.5, 3.5, 19);
-          ctx.fillStyle = '#2dd4bf';
-          ctx.fillRect(7, -8.5, 1.5, 17);
-          ctx.fillRect(15.5, -8.5, 1.5, 17);
-
-          // Heavy Muzzle Collar
-          ctx.fillStyle = '#b45309';
-          ctx.beginPath();
-          ctx.roundRect(20, -10.5, 6, 21, 2);
-          ctx.fill();
-          ctx.strokeStyle = '#fbbf24';
-          ctx.lineWidth = 1.2;
-          ctx.stroke();
-
-          // Dwarven Runic Harpoon / Canal Ram Prow (batched path + halo stroke, zero shadowBlur)
-          ctx.fillStyle = '#0f172a';
-          ctx.fillRect(18, -3, 20, 6);
-          const spearHeadX = 38;
-          ctx.beginPath();
-          ctx.moveTo(spearHeadX, -6.5);
-          ctx.lineTo(spearHeadX + 11, 0);
-          ctx.lineTo(spearHeadX, 6.5);
-          ctx.lineTo(spearHeadX + 3, 0);
-          ctx.closePath();
-          ctx.moveTo(spearHeadX - 4, -8.5);
-          ctx.lineTo(spearHeadX + 4, -4);
-          ctx.lineTo(spearHeadX - 2, -3);
-          ctx.closePath();
-          ctx.moveTo(spearHeadX - 4, 8.5);
-          ctx.lineTo(spearHeadX + 4, 4);
-          ctx.lineTo(spearHeadX - 2, 3);
-          ctx.closePath();
-          ctx.strokeStyle = 'rgba(20, 184, 166, 0.35)';
-          ctx.lineWidth = 4.5;
-          ctx.stroke();
-          ctx.fillStyle = '#2dd4bf';
-          ctx.fill();
-
-          const sFoam = ctx.createRadialGradient(26, 0, 1, 26, 0, 14);
-          sFoam.addColorStop(0, 'rgba(240, 253, 250, 0.9)');
-          sFoam.addColorStop(0.5, 'rgba(45, 212, 191, 0.6)');
-          sFoam.addColorStop(1, 'rgba(14, 165, 233, 0)');
-          ctx.fillStyle = sFoam;
-          ctx.beginPath();
-          ctx.ellipse(26, 0, 8, 14, 0, 0, Math.PI * 2);
-          ctx.fill();
-
-          // Steam/Water Pressure Gauge Dial
-          ctx.fillStyle = '#1c1917';
-          ctx.beginPath();
-          ctx.arc(-8, -18, 5, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = '#f59e0b';
-          ctx.lineWidth = 1.2;
-          ctx.stroke();
+          // Live Pressure Gauge Needle
           const needleAng = Math.PI * 0.75 + Math.sin(time * 6.5 + r * 1.8) * 0.35;
           ctx.strokeStyle = '#2dd4bf';
           ctx.lineWidth = 1.2;
@@ -4287,28 +4184,10 @@ export class Game {
           ctx.moveTo(-8, -18);
           ctx.lineTo(-8 + Math.cos(needleAng) * 3.8, -18 + Math.sin(needleAng) * 3.8);
           ctx.stroke();
-
-          ctx.fillStyle = '#2dd4bf';
-          ctx.font = 'bold 9px serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('ᛏ', -6, 0);
         } else {
-          ctx.fillStyle = isLight ? '#f1f5f9' : '#0f172a';
-          ctx.beginPath();
-          ctx.roundRect(-22, -9, 28, 18, 3);
-          ctx.fill();
-          ctx.strokeStyle = isLight ? '#cbd5e1' : '#334155';
-          ctx.lineWidth = 1.4;
-          ctx.stroke();
-
-          ctx.fillStyle = isLight ? '#cbd5e1' : '#020608';
-          ctx.beginPath();
-          ctx.ellipse(6, 0, 4, 7, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = isLight ? '#94a3b8' : '#475569';
-          ctx.lineWidth = 1.5;
-          ctx.stroke();
+          if (this.cachedRamSpentCanvas) {
+            ctx.drawImage(this.cachedRamSpentCanvas, -28, -28, 56, 56);
+          }
 
           for (let di = 0; di < 3; di++) {
             const dPhase = (time * 1.5 + di * 0.4 + r) % 1;
@@ -4317,39 +4196,19 @@ export class Game {
             ctx.arc(8 + dPhase * 16, (di - 1) * 3 - dPhase * 4, 2 + dPhase * 3, 0, Math.PI * 2);
             ctx.fill();
           }
-
-          ctx.fillStyle = isLight ? '#f1f5f9' : '#0f172a';
-          ctx.beginPath();
-          ctx.arc(-14, -14, 4.5, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = isLight ? '#cbd5e1' : '#475569';
-          ctx.lineWidth = 1;
-          ctx.stroke();
-          ctx.strokeStyle = '#ef4444';
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          ctx.moveTo(-14, -14);
-          ctx.lineTo(-14 - 3, -14);
-          ctx.stroke();
-
-          ctx.fillStyle = isLight ? '#94a3b8' : '#64748b';
-          ctx.font = 'bold 8px sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('✕', -8, 0);
         }
 
         ctx.restore();
 
         if (isHovered) {
-          ctx.strokeStyle = isReady ? '#2dd4bf' : (isLight ? '#64748b' : '#94a3b8');
-          ctx.lineWidth = 2;
-          ctx.shadowColor = isReady ? '#14b8a6' : (isLight ? 'rgba(0,0,0,0.1)' : '#64748b');
-          ctx.shadowBlur = 8;
           ctx.beginPath();
           ctx.ellipse(wallX - 28, by, 26, 20, 0, 0, Math.PI * 2);
+          ctx.strokeStyle = isReady ? 'rgba(20, 184, 166, 0.32)' : 'rgba(100, 116, 139, 0.25)';
+          ctx.lineWidth = 6;
           ctx.stroke();
-          ctx.shadowBlur = 0;
+          ctx.strokeStyle = isReady ? '#2dd4bf' : (isLight ? '#64748b' : '#94a3b8');
+          ctx.lineWidth = 2;
+          ctx.stroke();
         }
       }
 
@@ -4371,16 +4230,21 @@ export class Game {
         const tipW = Math.max(195, Math.ceil(Math.max(headW, descW) + 20));
         const tipH = 44;
 
+        ctx.fillStyle = isLight ? 'rgba(15, 23, 42, 0.12)' : 'rgba(0, 0, 0, 0.45)';
+        ctx.beginPath();
+        ctx.roundRect(tipX - 2, tipY + 2, tipW + 4, tipH + 4, 8);
+        ctx.fill();
+
         ctx.fillStyle = isLight ? 'rgba(255, 255, 255, 0.98)' : 'rgba(7, 18, 24, 0.95)';
         ctx.beginPath();
         ctx.roundRect(tipX, tipY, tipW, tipH, 6);
         ctx.fill();
+        ctx.strokeStyle = isReady ? 'rgba(45, 212, 191, 0.30)' : 'rgba(100, 116, 139, 0.22)';
+        ctx.lineWidth = 4.5;
+        ctx.stroke();
         ctx.strokeStyle = isReady ? '#14b8a6' : (isLight ? '#cbd5e1' : '#64748b');
         ctx.lineWidth = 1.5;
-        ctx.shadowColor = isReady ? '#2dd4bf' : (isLight ? 'rgba(0,0,0,0.1)' : 'rgba(0,0,0,0.5)');
-        ctx.shadowBlur = 10;
         ctx.stroke();
-        ctx.shadowBlur = 0;
 
         ctx.fillStyle = isReady ? (isLight ? '#0f766e' : '#2dd4bf') : (isLight ? '#475569' : '#94a3b8');
         ctx.font = 'bold 11px sans-serif';
@@ -4396,22 +4260,19 @@ export class Game {
       }
     } else if (this.isDwarvenForgeCity()) {
       ctx.save();
-      // Wall torches with animated flicker
+      // Wall torches with animated flicker (cached radial halo, zero shadowBlur)
       const torchX = wallW - 30;
       const torchPositions = [50, this.height * 0.28, this.height * 0.54, this.height * 0.80];
+      const torchHalo = this.getRadialHaloSprite('forge-torch', 'rgba(255, 160, 30, 0.45)', 'rgba(200, 100, 10, 0.18)', 0.5);
       for (let ti = 0; ti < torchPositions.length; ti++) {
         const ty = torchPositions[ti];
         const flicker = Math.sin(time * 7.0 + ti * 2.3) * 0.3 + 0.7;
         const flicker2 = Math.sin(time * 11.0 + ti * 1.7) * 0.15 + 0.85;
+        const hr = 55 * flicker;
 
-        const haloGrad = ctx.createRadialGradient(torchX, ty - 20, 0, torchX, ty - 20, 55 * flicker);
-        haloGrad.addColorStop(0, `rgba(255,160,30,${0.45 * flicker * flicker2})`);
-        haloGrad.addColorStop(0.5, `rgba(200,100,10,${0.18 * flicker})`);
-        haloGrad.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.beginPath();
-        ctx.arc(torchX, ty - 20, 55 * flicker, 0, Math.PI * 2);
-        ctx.fillStyle = haloGrad;
-        ctx.fill();
+        ctx.globalAlpha = flicker * flicker2;
+        ctx.drawImage(torchHalo, torchX - hr, ty - 20 - hr, hr * 2, hr * 2);
+        ctx.globalAlpha = 1;
 
         ctx.save();
         ctx.translate(torchX, ty - 20);
@@ -4420,8 +4281,6 @@ export class Game {
         flameGrad.addColorStop(0.4, `rgba(255,140,20,${0.80 * flicker})`);
         flameGrad.addColorStop(1, 'rgba(180,40,0,0)');
         ctx.fillStyle = flameGrad;
-        ctx.shadowColor = '#ff8c00';
-        ctx.shadowBlur = 12 * flicker;
         ctx.beginPath();
         ctx.moveTo(0, -10 * flicker);
         ctx.bezierCurveTo(5 * flicker2, -4, 6, 4, 0, 7);
@@ -4429,35 +4288,26 @@ export class Game {
         ctx.fill();
         ctx.restore();
       }
-      ctx.shadowBlur = 0;
 
-      // Dwarven stronghold runes carved into the stone, glowing amber/bronze
+      // Dwarven stronghold runes carved into the stone, glowing amber/bronze (zero shadowBlur)
       const nRunes = this.getDwarvenWallRunes();
       ctx.font = 'bold 18px serif';
       const runeGlow = 0.55 + Math.sin(time * 1.4) * 0.2;
       ctx.fillStyle = isLight ? `rgba(180, 83, 9, ${Math.min(0.95, runeGlow + 0.22)})` : `rgba(220,160,40,${runeGlow})`;
-      ctx.shadowColor = isLight ? 'rgba(217, 119, 6, 0.45)' : '#ffaa00';
-      ctx.shadowBlur = isLight ? 6 : 10;
       for (let ri = 0; ri < nRunes.length; ri++) {
         ctx.fillText(nRunes[ri], wallW - 85, 55 + ri * 58);
       }
-      ctx.shadowBlur = 0;
 
       // Warm light pulsing from behind gate
       const gateTop = this.height * 0.30;
       const gateH   = this.height * 0.40;
       const gateX   = 150;
       const gateW2  = 80;
-      const gateLightGrad = ctx.createRadialGradient(
-        gateX + gateW2 / 2, gateTop + gateH * 0.6, 0,
-        gateX + gateW2 / 2, gateTop + gateH * 0.6, gateW2 * 0.7
-      );
-      gateLightGrad.addColorStop(0, `rgba(255,180,40,${0.30 + Math.sin(time * 1.8) * 0.08})`);
-      gateLightGrad.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = gateLightGrad;
-      ctx.beginPath();
-      ctx.arc(gateX + gateW2 / 2, gateTop + gateH * 0.6, gateW2 * 0.7, 0, Math.PI * 2);
-      ctx.fill();
+      const gateGlowSprite = this.getRadialHaloSprite('forge-gate', 'rgba(255, 180, 40, 0.38)', 'rgba(255, 140, 20, 0.14)', 0.5);
+      const gr = gateW2 * 0.7;
+      ctx.globalAlpha = 0.8 + Math.sin(time * 1.8) * 0.2;
+      ctx.drawImage(gateGlowSprite, gateX + gateW2 / 2 - gr, gateTop + gateH * 0.6 - gr, gr * 2, gr * 2);
+      ctx.globalAlpha = 1;
 
       // Forge smoke wisps rising along the wall top
       ctx.save();
@@ -4510,10 +4360,8 @@ export class Game {
           ctx.fillStyle = isLight
             ? `rgba(2, 132, 199, ${0.75 + Math.sin(time * 2 + r) * 0.25})`
             : `rgba(180,220,255,${0.6 + Math.sin(time * 2 + r) * 0.3})`;
-          ctx.shadowColor = isLight ? '#38bdf8' : '#80bfff'; ctx.shadowBlur = 5;
           ctx.font = 'bold 12px serif'; ctx.textAlign = 'center';
           ctx.fillText('ᛏ', 0, -5);
-          ctx.shadowBlur = 0;
           
           ctx.fillStyle = isLight ? '#0284c7' : '#a0d0ff';
           ctx.beginPath();
@@ -4528,10 +4376,11 @@ export class Game {
       }
       ctx.restore();
     } else if (this.realm !== 'svartalfheim') {
-      // Dynamic Odin Spear Pose on Command
+      // Dynamic Odin Spear Pose on Command (soft radial halo, zero shadowBlur)
       const balW = Math.min(145, Math.max(90, wallW - 24));
       const balX = (wallW - 8 - balW) / 2;
       const odinShift = (balX + balW / 2) - 245;
+      const spearHalo = this.getRadialHaloSprite('odin-spear', 'rgba(0, 229, 255, 0.48)', 'rgba(56, 189, 248, 0.16)', 0.5);
 
       ctx.save();
       ctx.translate(odinShift, 0);
@@ -4541,22 +4390,233 @@ export class Game {
       ctx.beginPath();
       if (this.odinCommandTimer > 0) {
         ctx.moveTo(255, 330); ctx.lineTo(295, 190); ctx.stroke();
-        ctx.fillStyle = isLight ? '#0284c7' : '#e0f7fa'; 
-        ctx.shadowBlur = 25; ctx.shadowColor = isLight ? '#38bdf8' : '#00e5ff';
+        ctx.drawImage(spearHalo, 300 - 30, 185 - 30, 60, 60);
+        ctx.fillStyle = isLight ? '#0284c7' : '#e0f7fa';
         ctx.beginPath(); ctx.moveTo(290, 200); ctx.lineTo(310, 150); ctx.lineTo(300, 210); ctx.fill();
         ctx.strokeStyle = '#ffca28'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(250, 290); ctx.lineTo(275, 260); ctx.stroke();
       } else {
         ctx.moveTo(262, 250); ctx.lineTo(262, 410); ctx.stroke();
-        ctx.fillStyle = isLight ? '#0284c7' : '#e0f7fa'; 
-        ctx.shadowBlur = 15; ctx.shadowColor = isLight ? '#38bdf8' : '#00e5ff';
+        ctx.drawImage(spearHalo, 262 - 22, 225 - 22, 44, 44);
+        ctx.fillStyle = isLight ? '#0284c7' : '#e0f7fa';
         ctx.beginPath(); ctx.moveTo(256, 250); ctx.lineTo(262, 200); ctx.lineTo(268, 250); ctx.fill();
         ctx.strokeStyle = '#ffca28'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(250, 290); ctx.lineTo(262, 320); ctx.stroke();
       }
-      ctx.shadowBlur = 0;
       ctx.restore();
     }
 
     ctx.restore();
+  }
+
+  private getRadialHaloSprite(key: string, innerColor: string, midColor: string, midStop: number): HTMLCanvasElement {
+    let sprite = this.cachedGlowSprites.get(key);
+    if (sprite) return sprite;
+    sprite = document.createElement('canvas');
+    sprite.width = 64;
+    sprite.height = 64;
+    const sctx = sprite.getContext('2d')!;
+    const grad = sctx.createRadialGradient(32, 32, 1, 32, 32, 32);
+    grad.addColorStop(0, innerColor);
+    grad.addColorStop(midStop, midColor);
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    sctx.fillStyle = grad;
+    sctx.fillRect(0, 0, 64, 64);
+    this.cachedGlowSprites.set(key, sprite);
+    return sprite;
+  }
+
+  private getCanalStreamSprite(isLight: boolean, variant: number): HTMLCanvasElement {
+    const key = `${isLight ? 1 : 0}|${variant}`;
+    let sprite = this.cachedStreamSprites.get(key);
+    if (sprite) return sprite;
+    const w = 128;
+    const h = 16;
+    sprite = document.createElement('canvas');
+    sprite.width = w;
+    sprite.height = h;
+    const sctx = sprite.getContext('2d')!;
+    const wGrad = sctx.createLinearGradient(0, 0, w, 0);
+    wGrad.addColorStop(0, 'rgba(20, 184, 166, 0)');
+    wGrad.addColorStop(0.35, isLight ? 'rgba(13, 148, 136, 0.34)' : `rgba(45, 212, 191, ${0.30 + variant * 0.10})`);
+    wGrad.addColorStop(0.75, isLight ? 'rgba(2, 132, 199, 0.38)' : `rgba(94, 234, 212, ${0.42 + variant * 0.12})`);
+    wGrad.addColorStop(1, 'rgba(20, 184, 166, 0)');
+    sctx.strokeStyle = wGrad;
+    sctx.lineWidth = 1.6 + variant * 0.7;
+    sctx.lineCap = 'round';
+    sctx.beginPath();
+    sctx.moveTo(2, 8);
+    sctx.quadraticCurveTo(w * 0.5, variant === 1 ? 12 : 4, w - 2, 8);
+    sctx.stroke();
+    this.cachedStreamSprites.set(key, sprite);
+    return sprite;
+  }
+
+  private ensureRamLauncherSprites(dpr: number, isLight: boolean) {
+    const key = `${dpr}|${isLight ? 1 : 0}`;
+    if (this.cachedRamReadyCanvas && this.cachedRamSpentCanvas && this.cachedRamKey === key) return;
+
+    // 1. Armed Dwarven Hydraulic Ram Launcher sprite (logical 92x64, origin at (28, 32))
+    const readyCanvas = document.createElement('canvas');
+    readyCanvas.width = Math.ceil(92 * dpr);
+    readyCanvas.height = Math.ceil(64 * dpr);
+    const rctx = readyCanvas.getContext('2d')!;
+    rctx.scale(dpr, dpr);
+    rctx.translate(28, 32);
+
+    rctx.fillStyle = isLight ? '#ffffff' : '#11222b';
+    rctx.beginPath();
+    rctx.roundRect(-17, -12, 23, 24, 4);
+    rctx.fill();
+    rctx.strokeStyle = '#14b8a6';
+    rctx.lineWidth = 1.5;
+    rctx.stroke();
+
+    rctx.fillStyle = '#78350f';
+    rctx.beginPath();
+    rctx.moveTo(2, -14);
+    rctx.lineTo(10, -11);
+    rctx.lineTo(10, 11);
+    rctx.lineTo(2, 14);
+    rctx.closePath();
+    rctx.fill();
+    rctx.strokeStyle = '#f59e0b';
+    rctx.lineWidth = 1;
+    rctx.stroke();
+
+    // Turbine outer rim
+    rctx.strokeStyle = '#d97706';
+    rctx.lineWidth = 1.8;
+    rctx.beginPath();
+    rctx.arc(-6, 0, 7.5, 0, Math.PI * 2);
+    rctx.stroke();
+
+    // Twin Hydraulic Recoil Cylinders
+    rctx.fillStyle = '#b45309';
+    rctx.fillRect(-13, -16, 17, 4.5);
+    rctx.fillRect(-13, 11.5, 17, 4.5);
+    rctx.fillStyle = '#f59e0b';
+    rctx.fillRect(-11, -15, 13, 2.8);
+    rctx.fillRect(-11, 12.2, 13, 2.8);
+
+    // Main Burnished Bronze Cannon Barrel
+    const barrelGrad = rctx.createLinearGradient(0, -9, 0, 9);
+    barrelGrad.addColorStop(0, '#d97706');
+    barrelGrad.addColorStop(0.4, '#fbbf24');
+    barrelGrad.addColorStop(1, '#78350f');
+    rctx.fillStyle = barrelGrad;
+    rctx.beginPath();
+    rctx.roundRect(0, -8.5, 22, 17, 2);
+    rctx.fill();
+
+    rctx.fillStyle = '#0f766e';
+    rctx.fillRect(6, -9.5, 3.5, 19);
+    rctx.fillRect(14.5, -9.5, 3.5, 19);
+    rctx.fillStyle = '#2dd4bf';
+    rctx.fillRect(7, -8.5, 1.5, 17);
+    rctx.fillRect(15.5, -8.5, 1.5, 17);
+
+    rctx.fillStyle = '#b45309';
+    rctx.beginPath();
+    rctx.roundRect(20, -10.5, 6, 21, 2);
+    rctx.fill();
+    rctx.strokeStyle = '#fbbf24';
+    rctx.lineWidth = 1.2;
+    rctx.stroke();
+
+    // Dwarven Runic Harpoon / Canal Ram Prow
+    rctx.fillStyle = '#0f172a';
+    rctx.fillRect(18, -3, 20, 6);
+    const spearHeadX = 38;
+    rctx.beginPath();
+    rctx.moveTo(spearHeadX, -6.5);
+    rctx.lineTo(spearHeadX + 11, 0);
+    rctx.lineTo(spearHeadX, 6.5);
+    rctx.lineTo(spearHeadX + 3, 0);
+    rctx.closePath();
+    rctx.moveTo(spearHeadX - 4, -8.5);
+    rctx.lineTo(spearHeadX + 4, -4);
+    rctx.lineTo(spearHeadX - 2, -3);
+    rctx.closePath();
+    rctx.moveTo(spearHeadX - 4, 8.5);
+    rctx.lineTo(spearHeadX + 4, 4);
+    rctx.lineTo(spearHeadX - 2, 3);
+    rctx.closePath();
+    rctx.strokeStyle = 'rgba(20, 184, 166, 0.35)';
+    rctx.lineWidth = 4.5;
+    rctx.stroke();
+    rctx.fillStyle = '#2dd4bf';
+    rctx.fill();
+
+    const sFoam = rctx.createRadialGradient(26, 0, 1, 26, 0, 14);
+    sFoam.addColorStop(0, 'rgba(240, 253, 250, 0.9)');
+    sFoam.addColorStop(0.5, 'rgba(45, 212, 191, 0.6)');
+    sFoam.addColorStop(1, 'rgba(14, 165, 233, 0)');
+    rctx.fillStyle = sFoam;
+    rctx.beginPath();
+    rctx.ellipse(26, 0, 8, 14, 0, 0, Math.PI * 2);
+    rctx.fill();
+
+    // Gauge Dial Body
+    rctx.fillStyle = '#1c1917';
+    rctx.beginPath();
+    rctx.arc(-8, -18, 5, 0, Math.PI * 2);
+    rctx.fill();
+    rctx.strokeStyle = '#f59e0b';
+    rctx.lineWidth = 1.2;
+    rctx.stroke();
+
+    rctx.fillStyle = '#2dd4bf';
+    rctx.font = 'bold 9px serif';
+    rctx.textAlign = 'center';
+    rctx.textBaseline = 'middle';
+    rctx.fillText('ᛏ', -6, 0);
+
+    // 2. Discharged Launcher sprite (logical 56x56, origin at (28, 28))
+    const spentCanvas = document.createElement('canvas');
+    spentCanvas.width = Math.ceil(56 * dpr);
+    spentCanvas.height = Math.ceil(56 * dpr);
+    const sctx = spentCanvas.getContext('2d')!;
+    sctx.scale(dpr, dpr);
+    sctx.translate(28, 28);
+
+    sctx.fillStyle = isLight ? '#f1f5f9' : '#0f172a';
+    sctx.beginPath();
+    sctx.roundRect(-22, -9, 28, 18, 3);
+    sctx.fill();
+    sctx.strokeStyle = isLight ? '#cbd5e1' : '#334155';
+    sctx.lineWidth = 1.4;
+    sctx.stroke();
+
+    sctx.fillStyle = isLight ? '#cbd5e1' : '#020608';
+    sctx.beginPath();
+    sctx.ellipse(6, 0, 4, 7, 0, 0, Math.PI * 2);
+    sctx.fill();
+    sctx.strokeStyle = isLight ? '#94a3b8' : '#475569';
+    sctx.lineWidth = 1.5;
+    sctx.stroke();
+
+    sctx.fillStyle = isLight ? '#f1f5f9' : '#0f172a';
+    sctx.beginPath();
+    sctx.arc(-14, -14, 4.5, 0, Math.PI * 2);
+    sctx.fill();
+    sctx.strokeStyle = isLight ? '#cbd5e1' : '#475569';
+    sctx.lineWidth = 1;
+    sctx.stroke();
+    sctx.strokeStyle = '#ef4444';
+    sctx.lineWidth = 1;
+    sctx.beginPath();
+    sctx.moveTo(-14, -14);
+    sctx.lineTo(-17, -14);
+    sctx.stroke();
+
+    sctx.fillStyle = isLight ? '#94a3b8' : '#64748b';
+    sctx.font = 'bold 8px sans-serif';
+    sctx.textAlign = 'center';
+    sctx.textBaseline = 'middle';
+    sctx.fillText('✕', -8, 0);
+
+    this.cachedRamReadyCanvas = readyCanvas;
+    this.cachedRamSpentCanvas = spentCanvas;
+    this.cachedRamKey = key;
   }
 
   private drawWaterwayTowerDwarf(
@@ -5148,24 +5208,22 @@ export class Game {
     blur: number,
     isEllipse: boolean = false
   ): HTMLCanvasElement {
-    const dpr = getEffectiveDpr();
-    const key = `${dpr}|${fillColor}|${shadowColor}|${blur}|${isEllipse ? 1 : 0}`;
+    const key = `${fillColor}|${shadowColor}|${blur}|${isEllipse ? 1 : 0}`;
     const existing = this.cachedMoteSprites.get(key);
     if (existing) return existing;
 
-    const logicalSize = 36;
+    const logicalSize = Game.MOTE_SPRITE_LOGICAL;
     const half = logicalSize * 0.5;
     const c = document.createElement('canvas');
-    c.width = Math.ceil(logicalSize * dpr);
-    c.height = Math.ceil(logicalSize * dpr);
+    c.width = logicalSize;
+    c.height = logicalSize;
     const sctx = c.getContext('2d')!;
-    sctx.scale(dpr, dpr);
     sctx.fillStyle = fillColor;
     sctx.shadowColor = shadowColor;
-    sctx.shadowBlur = blur;
+    sctx.shadowBlur = Math.min(blur, 6);
     sctx.beginPath();
     if (isEllipse) {
-      sctx.ellipse(half, half, 6.4, 3.2, 0, 0, Math.PI * 2);
+      sctx.ellipse(half, half, 5.8, 2.9, 0, 0, Math.PI * 2);
     } else {
       sctx.arc(half, half, 4, 0, Math.PI * 2);
     }
@@ -6297,19 +6355,16 @@ export class Game {
       }
       ctx.stroke();
 
-      // Breathing ward-lantern halos on the 6 cutwater lock-piers (zero shadowBlur)
+      // Breathing ward-lantern halos on the 6 cutwater lock-piers (cached halo sprite, zero gradients)
+      const pierHalo = this.getRadialHaloSprite('pier-lantern', 'rgba(94, 234, 212, 0.42)', 'rgba(20, 184, 166, 0.16)', 0.55);
       for (let r = 0; r <= rows; r++) {
         const ly = Math.max(7, Math.min(h - 7, r * cellH));
         const pulse = 0.78 + Math.sin(time * 3.8 + r * 1.4) * 0.22;
-        const halo = ctx.createRadialGradient(gateWallX + 12, ly, 1, gateWallX + 12, ly, 16 * pulse);
-        halo.addColorStop(0, `rgba(94, 234, 212, ${(0.38 * pulse).toFixed(2)})`);
-        halo.addColorStop(0.55, `rgba(20, 184, 166, ${(0.14 * pulse).toFixed(2)})`);
-        halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        ctx.fillStyle = halo;
-        ctx.beginPath();
-        ctx.arc(gateWallX + 12, ly, 16 * pulse, 0, Math.PI * 2);
-        ctx.fill();
+        const hr = 16 * pulse;
+        ctx.globalAlpha = pulse;
+        ctx.drawImage(pierHalo, gateWallX + 12 - hr, ly - hr, hr * 2, hr * 2);
       }
+      ctx.globalAlpha = 1;
     } else {
       const rWallW = 56;
       const rWallX = w - rWallW;
@@ -6346,18 +6401,15 @@ export class Game {
       ctx.stroke();
 
       const rLanternYs = [Math.max(44, h * 0.19), Math.min(h - 36, rGateTop + rGateH + 34)];
+      const rHaloSprite = this.getRadialHaloSprite('teal-lantern', 'rgba(45, 212, 191, 0.42)', 'rgba(13, 148, 136, 0.15)', 0.5);
       for (let li = 0; li < rLanternYs.length; li++) {
         const lx = rWallX + 18;
         const ly = rLanternYs[li];
         const rFlicker = Math.sin(time * 6.4 + li * 2.3 + 1.0) * 0.18 + 0.82;
-        const rHalo = ctx.createRadialGradient(lx + 1, ly - 13, 1, lx + 1, ly - 13, 30 * rFlicker);
-        rHalo.addColorStop(0, `rgba(45, 212, 191, ${0.42 * rFlicker})`);
-        rHalo.addColorStop(0.5, `rgba(13, 148, 136, ${0.15 * rFlicker})`);
-        rHalo.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        ctx.fillStyle = rHalo;
-        ctx.beginPath();
-        ctx.arc(lx + 1, ly - 13, 30 * rFlicker, 0, Math.PI * 2);
-        ctx.fill();
+        const hr = 30 * rFlicker;
+        ctx.globalAlpha = rFlicker;
+        ctx.drawImage(rHaloSprite, lx + 1 - hr, ly - 13 - hr, hr * 2, hr * 2);
+        ctx.globalAlpha = 1;
 
         ctx.fillStyle = `rgba(204, 251, 241, ${0.92 * rFlicker})`;
         ctx.beginPath();
@@ -6390,29 +6442,18 @@ export class Game {
       if (this.city === 'althjofs-wheel') {
         const { spanW, wheelR, wheelX, wheelY, pinionR, pinionX, pinionY } = this.getAlthjofMillLayout(w, h, gridX);
 
-        // 1. Flowing Canal Currents across ALL 5 Lanes (inward from Outer River Gates -> Mill Sluice)
-        ctx.save();
+        // 1. Flowing Canal Currents across ALL 5 Lanes (cached stream sprites — zero per-frame gradients!)
         for (let wi = 0; wi < 18; wi++) {
           const laneIdx = wi % this.grid.rows;
           const laneY = laneIdx * this.grid.cellHeight;
           const wy = laneY + 12 + ((wi * 29) % Math.max(16, this.grid.cellHeight - 24));
-          // Flow from right outer river gates leftward toward the mill sluice
           const streamT = 1 - ((time * (0.28 + (wi % 3) * 0.06) + wi * 0.19) % 1);
           const wxStart = gridX + streamT * Math.max(40, spanW - 90);
           const wLen = 65 + (wi % 4) * 28;
-          const wGrad = ctx.createLinearGradient(wxStart, wy, wxStart + wLen, wy);
-          wGrad.addColorStop(0, 'rgba(20, 184, 166, 0)');
-          wGrad.addColorStop(0.35, isLight ? 'rgba(13, 148, 136, 0.34)' : `rgba(45, 212, 191, ${0.30 + (wi % 3) * 0.10})`);
-          wGrad.addColorStop(0.75, isLight ? 'rgba(2, 132, 199, 0.38)' : `rgba(94, 234, 212, ${0.42 + (wi % 3) * 0.12})`);
-          wGrad.addColorStop(1, 'rgba(20, 184, 166, 0)');
-          ctx.strokeStyle = wGrad;
-          ctx.lineWidth = 1.6 + (wi % 3) * 0.7;
-          ctx.beginPath();
-          ctx.moveTo(wxStart, wy);
-          ctx.quadraticCurveTo(wxStart + wLen * 0.5, wy + Math.sin(time * 3.2 + wi) * 4, wxStart + wLen, wy);
-          ctx.stroke();
+          const streamSprite = this.getCanalStreamSprite(isLight, wi % 3);
+          const waveShift = Math.sin(time * 3.2 + wi) * 2.2;
+          ctx.drawImage(streamSprite, wxStart, wy - 8 + waveShift, wLen, 16);
         }
-        ctx.restore();
 
         // 2. Bioluminescent Crystal Tips along Vault Stalactites
         const crystalStalactites = [
@@ -6537,17 +6578,10 @@ export class Game {
           ctx.fill();
         }
 
-        // Churning Whitewater Tailrace Foam Pool & Twinkling Dredged Gold Sparkles
+        // Churning Whitewater Tailrace Foam Pool & Twinkling Dredged Gold Sparkles (cached halo sprite)
         const foamBaseY = wheelY + wheelR + 2;
-        const foamGrad = ctx.createRadialGradient(wheelX + 10, foamBaseY, 10, wheelX + 10, foamBaseY, wheelR * 0.88);
-        foamGrad.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
-        foamGrad.addColorStop(0.35, 'rgba(153, 246, 228, 0.74)');
-        foamGrad.addColorStop(0.7, 'rgba(20, 184, 166, 0.34)');
-        foamGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        ctx.fillStyle = foamGrad;
-        ctx.beginPath();
-        ctx.ellipse(wheelX + 10, foamBaseY, wheelR * 0.88, 22, 0, 0, Math.PI * 2);
-        ctx.fill();
+        const foamSprite = this.getRadialHaloSprite('tailrace-foam', 'rgba(255, 255, 255, 0.92)', 'rgba(153, 246, 228, 0.65)', 0.45);
+        ctx.drawImage(foamSprite, wheelX + 10 - wheelR * 0.88, foamBaseY - 22, wheelR * 1.76, 44);
 
         const sluiceX = wheelX - wheelR * 0.85;
         const sluiceW = wheelR * 1.65;
@@ -6565,32 +6599,40 @@ export class Game {
 
         ctx.restore(); // Exit wheel powerhouse layer
 
-        // 4. Cool Subterranean Canal Mist Banks
+        // 4. Cool Subterranean Canal Mist Banks (cached radial mist sprite — zero per-frame radial gradients)
+        const mistSprite = this.getRadialHaloSprite(
+          isLight ? 'canal-mist-light' : 'canal-mist-dark',
+          isLight ? 'rgba(20, 184, 166, 0.08)' : 'rgba(45, 212, 191, 0.10)',
+          isLight ? 'rgba(14, 165, 233, 0.03)' : 'rgba(20, 184, 166, 0.04)',
+          0.55
+        );
         for (let f = 0; f < 3; f++) {
           const fX = gridX + ((time * 20 + f * 290) % spanW);
           const fY = h * (0.28 + f * 0.28);
-          const fogG = ctx.createRadialGradient(fX, fY, 0, fX, fY, 175);
-          fogG.addColorStop(0, isLight ? 'rgba(20, 184, 166, 0.08)' : 'rgba(45, 212, 191, 0.10)');
-          fogG.addColorStop(0.55, isLight ? 'rgba(14, 165, 233, 0.03)' : 'rgba(20, 184, 166, 0.04)');
-          fogG.addColorStop(1, 'rgba(0, 0, 0, 0)');
-          ctx.fillStyle = fogG;
-          ctx.fillRect(fX - 175, fY - 60, 350, 120);
+          ctx.drawImage(mistSprite, fX - 175, fY - 60, 350, 120);
         }
 
-        // 5. Dual-Tone Cave Motes: Aquamarine Water-Spray + Warm Nidavellir Aurum Sparks (0 shadowBlur)
+        // 5. Dual-Tone Cave Motes: grouped by sprite (0 texture swaps, tight 24px sprite, no lighter blend-switch)
         const spraySprite = this.getMoteSprite(isLight ? '#0d9488' : '#5eead4', '#14b8a6', 6);
         const goldSprite = this.getMoteSprite(isLight ? '#d97706' : '#fde047', '#f59e0b', 6);
-        ctx.globalCompositeOperation = isLight ? 'source-over' : 'lighter';
-        for (let i = 0; i < this.weatherParticles.length; i++) {
+        const moteScale = Game.MOTE_SPRITE_LOGICAL * 0.25;
+        const sprayAlphaScale = isLight ? 0.55 : 0.82;
+        const goldAlphaScale = isLight ? 0.55 : 0.78;
+        const wLen = this.weatherParticles.length;
+        for (let i = 0; i < wLen; i++) {
+          if (i % 5 === 0) continue;
           const p = this.weatherParticles[i];
-          const isGold = i % 5 === 0;
-          const sprite = isGold ? goldSprite : spraySprite;
-          ctx.globalAlpha = isLight ? p.alpha * 0.55 : (isGold ? p.alpha * 0.72 : p.alpha * 0.78);
-          const drawSz = 36 * (p.size / 4);
-          ctx.drawImage(sprite, p.x - drawSz * 0.5, p.y - drawSz * 0.5, drawSz, drawSz);
+          ctx.globalAlpha = p.alpha * sprayAlphaScale;
+          const drawSz = p.size * moteScale;
+          ctx.drawImage(spraySprite, p.x - drawSz * 0.5, p.y - drawSz * 0.5, drawSz, drawSz);
+        }
+        for (let i = 0; i < wLen; i += 5) {
+          const p = this.weatherParticles[i];
+          ctx.globalAlpha = p.alpha * goldAlphaScale;
+          const drawSz = p.size * moteScale;
+          ctx.drawImage(goldSprite, p.x - drawSz * 0.5, p.y - drawSz * 0.5, drawSz, drawSz);
         }
         ctx.globalAlpha = 1;
-        ctx.globalCompositeOperation = 'source-over';
 
         ctx.restore();
       } else {
@@ -6769,7 +6811,7 @@ export class Game {
           const isLarge = p.size > 2.6;
           const sprite = isLarge ? sprayLargeSprite : spraySmallSprite;
           ctx.globalAlpha = isLarge ? p.alpha * 0.65 : p.alpha * 0.85;
-          const drawSz = 36 * (p.size / 4);
+          const drawSz = Game.MOTE_SPRITE_LOGICAL * (p.size / 4);
           ctx.drawImage(sprite, p.x - drawSz * 0.5, p.y - drawSz * 0.5, drawSz, drawSz);
         }
         ctx.globalAlpha = 1;
@@ -7031,7 +7073,7 @@ export class Game {
         const p = this.weatherParticles[i];
         const sparkAlpha = p.alpha * (0.35 + Math.sin(time * 2.5 + p.x * 0.01) * 0.20);
         ctx.globalAlpha = isLight ? Math.min(0.9, sparkAlpha * 0.9) : Math.min(1, sparkAlpha * 0.5);
-        const drawSz = 36 * ((p.size * 0.7) / 4);
+        const drawSz = Game.MOTE_SPRITE_LOGICAL * ((p.size * 0.7) / 4);
         ctx.drawImage(emberSprite, p.x - drawSz * 0.5, p.y - drawSz * 0.5, drawSz, drawSz);
       }
       ctx.globalAlpha = 1;
@@ -7134,7 +7176,7 @@ export class Game {
         ctx.translate(p.x, p.y);
         ctx.rotate(p.angle);
         ctx.globalAlpha = isLight ? p.alpha * 0.7 : p.alpha;
-        const drawSz = 36 * (p.size / 4);
+        const drawSz = Game.MOTE_SPRITE_LOGICAL * (p.size / 4);
         ctx.drawImage(snowSprite, -drawSz * 0.5, -drawSz * 0.5, drawSz, drawSz);
         ctx.restore();
       }
@@ -7156,7 +7198,7 @@ export class Game {
       for (let i = 0; i < this.weatherParticles.length; i++) {
         const p = this.weatherParticles[i];
         ctx.globalAlpha = isLight ? p.alpha * 0.8 : p.alpha;
-        const drawSz = 36 * (p.size / 4);
+        const drawSz = Game.MOTE_SPRITE_LOGICAL * (p.size / 4);
         ctx.drawImage(asgardSprite, p.x - drawSz * 0.5, p.y - drawSz * 0.5, drawSz, drawSz);
       }
       ctx.restore();
@@ -7168,7 +7210,7 @@ export class Game {
       for (let i = 0; i < this.weatherParticles.length; i++) {
         const p = this.weatherParticles[i];
         ctx.globalAlpha = isLight ? p.alpha * 0.75 : p.alpha;
-        const drawSz = 36 * (p.size / 4);
+        const drawSz = Game.MOTE_SPRITE_LOGICAL * (p.size / 4);
         ctx.drawImage(helSprite, p.x - drawSz * 0.5, p.y - drawSz * 0.5, drawSz, drawSz);
       }
       ctx.restore();
@@ -7186,7 +7228,7 @@ export class Game {
       for (let i = 0; i < this.weatherParticles.length; i++) {
         const p = this.weatherParticles[i];
         ctx.globalAlpha = isLight ? p.alpha * 0.85 : p.alpha;
-        const drawSz = 36 * (p.size / 4);
+        const drawSz = Game.MOTE_SPRITE_LOGICAL * (p.size / 4);
         ctx.drawImage(sparkSprite, p.x - drawSz * 0.5, p.y - drawSz * 0.5, drawSz, drawSz);
       }
       ctx.restore();
@@ -7204,7 +7246,7 @@ export class Game {
       for (let i = 0; i < this.weatherParticles.length; i++) {
         const p = this.weatherParticles[i];
         ctx.globalAlpha = isLight ? p.alpha * 0.8 : p.alpha;
-        const drawSz = 36 * (p.size / 4);
+        const drawSz = Game.MOTE_SPRITE_LOGICAL * (p.size / 4);
         ctx.drawImage(sporeSprite, p.x - drawSz * 0.5, p.y - drawSz * 0.5, drawSz, drawSz);
       }
       ctx.restore();
@@ -7292,17 +7334,25 @@ export class Game {
     const cx = w / 2 + 100;
     const cy = h / 2 - 30;
 
-    // Glowing ornamental banner box
+    // Glowing ornamental banner box (layered soft glow, zero shadowBlur)
+    ctx.fillStyle = isLight ? 'rgba(15, 23, 42, 0.12)' : 'rgba(0, 0, 0, 0.45)';
+    ctx.beginPath();
+    ctx.roundRect(cx - 246, cy - 68, 492, 140, 18);
+    ctx.fill();
+
     ctx.fillStyle = isLight ? 'rgba(255, 255, 255, 0.94)' : 'rgba(10, 14, 20, 0.90)';
-    ctx.strokeStyle = accentColor;
-    ctx.lineWidth = 2.5;
-    ctx.shadowColor = isLight ? 'rgba(15, 23, 42, 0.22)' : accentColor;
-    ctx.shadowBlur = 25;
     ctx.beginPath();
     ctx.roundRect(cx - 240, cy - 65, 480, 130, 14);
     ctx.fill();
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha)) * (isLight ? 0.20 : 0.34);
+    ctx.strokeStyle = accentColor;
+    ctx.lineWidth = 10;
     ctx.stroke();
-    ctx.shadowBlur = 0;
+    ctx.restore();
+    ctx.strokeStyle = accentColor;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
 
     // Elder Futhark Runes
     ctx.fillStyle = accentColor;
@@ -7314,17 +7364,12 @@ export class Game {
     // Realm Title
     ctx.fillStyle = isLight ? '#0f172a' : '#ffffff';
     ctx.font = 'bold 30px "Outfit", "Inter", sans-serif';
-    if (!isLight) {
-      ctx.shadowColor = accentColor;
-      ctx.shadowBlur = 18;
-    }
     ctx.fillText(`✦ ${info.title} ✦`, cx, cy + 2);
 
     // Subtitle
     ctx.fillStyle = isLight ? '#475569' : 'rgba(220, 235, 250, 0.9)';
     ctx.font = '700 12px "Outfit", "Inter", sans-serif';
     ctx.letterSpacing = '2px';
-    ctx.shadowBlur = 0;
     ctx.fillText(info.subtitle, cx, cy + 36);
 
     ctx.restore();
@@ -7342,38 +7387,33 @@ export class Game {
     const occupant = this.defenders.find(d => d.row === row && d.col === col);
     const isOccupied = !!occupant;
     const now = performance.now() / 1000;
-    const isLight = typeof document !== 'undefined' && document.body?.dataset.activeTheme === 'light';
+    const isLight = this.isLightTheme;
 
     ctx.save();
 
     if (this.selectedUnit === 'shovel') {
       if (isOccupied) {
-        // Demolition reticle around defender
+        // Demolition reticle around defender (layered glow, zero shadowBlur)
+        ctx.strokeStyle = isLight ? 'rgba(220, 38, 38, 0.28)' : 'rgba(255, 23, 68, 0.32)';
+        ctx.lineWidth = 7.5;
+        ctx.strokeRect(cx + 8, cy + 8, cellW - 16, cellH - 16);
         ctx.strokeStyle = isLight ? '#dc2626' : '#ff3d00';
         ctx.lineWidth = 2.5;
-        ctx.shadowColor = isLight ? 'rgba(220, 38, 38, 0.5)' : '#ff1744';
-        ctx.shadowBlur = 15;
-        
         ctx.strokeRect(cx + 8, cy + 8, cellW - 16, cellH - 16);
         
         // Corner demolition notches
         const cornerSize = 14;
         ctx.fillStyle = isLight ? '#dc2626' : '#ff3d00';
-        // Top-left
         ctx.fillRect(cx + 4, cy + 4, cornerSize, 3);
         ctx.fillRect(cx + 4, cy + 4, 3, cornerSize);
-        // Top-right
         ctx.fillRect(cx + cellW - 4 - cornerSize, cy + 4, cornerSize, 3);
         ctx.fillRect(cx + cellW - 7, cy + 4, 3, cornerSize);
-        // Bottom-left
         ctx.fillRect(cx + 4, cy + cellH - 7, cornerSize, 3);
         ctx.fillRect(cx + 4, cy + cellH - 4 - cornerSize, 3, cornerSize);
-        // Bottom-right
         ctx.fillRect(cx + cellW - 4 - cornerSize, cy + cellH - 7, cornerSize, 3);
         ctx.fillRect(cx + cellW - 7, cy + cellH - 4 - cornerSize, 3, cornerSize);
 
         // DEMOLISH text badge
-        ctx.shadowBlur = 0;
         ctx.fillStyle = isLight ? 'rgba(254, 242, 242, 0.96)' : 'rgba(20, 10, 10, 0.9)';
         ctx.strokeStyle = isLight ? '#dc2626' : '#ff3d00';
         ctx.lineWidth = 1.2;
@@ -7389,15 +7429,16 @@ export class Game {
         ctx.fillText(`⛏️ ${t('remove') || 'Demolish'}`, cx + cellW / 2, cy - 3);
       }
     } else if (isOccupied) {
-      // Red Ward Barrier - Placement Blocked
+      // Red Ward Barrier - Placement Blocked (layered glow, zero shadowBlur)
       ctx.fillStyle = isLight ? 'rgba(254, 226, 226, 0.45)' : 'rgba(211, 47, 47, 0.2)';
-      ctx.strokeStyle = isLight ? 'rgba(220, 38, 38, 0.85)' : 'rgba(255, 82, 82, 0.8)';
-      ctx.lineWidth = 2;
-      ctx.shadowColor = '#d32f2f';
-      ctx.shadowBlur = isLight ? 8 : 12;
       ctx.beginPath();
       ctx.roundRect(cx + 6, cy + 6, cellW - 12, cellH - 12, 10);
       ctx.fill();
+      ctx.strokeStyle = 'rgba(211, 47, 47, 0.28)';
+      ctx.lineWidth = 6;
+      ctx.stroke();
+      ctx.strokeStyle = isLight ? 'rgba(220, 38, 38, 0.85)' : 'rgba(255, 82, 82, 0.8)';
+      ctx.lineWidth = 2;
       ctx.stroke();
 
       ctx.fillStyle = isLight ? '#b91c1c' : '#ff5252';
@@ -7406,7 +7447,7 @@ export class Game {
       ctx.textBaseline = 'middle';
       ctx.fillText(`⛔ ${t('occupied')}`, cx + cellW / 2, cy + cellH / 2);
     } else {
-      // Valid Placement: Glowing Norse Rune Circle (Cyan for Towers/Siege/Ordnance, Green for Plants)
+      // Valid Placement: Glowing Norse Rune Circle (layered glow, zero shadowBlur)
       const langKey = (typeof document !== 'undefined' && document.body?.dataset.lang) || 'en';
       const pKey = `${this.selectedUnit}|${this.realm}|${langKey}`;
       if (this.cachedPreviewKey !== pKey) {
@@ -7420,12 +7461,6 @@ export class Game {
       const ringColor = isTower
         ? (isLight ? `rgba(2, 132, 199, ${0.7 + pulse * 0.3})` : `rgba(56, 189, 248, ${0.6 + pulse * 0.4})`)
         : (isLight ? `rgba(22, 163, 74, ${0.7 + pulse * 0.3})` : `rgba(129, 199, 132, ${0.6 + pulse * 0.4})`);
-      const glowColor = isTower ? (isLight ? '#0284c7' : '#38bdf8') : (isLight ? '#16a34a' : '#81c784');
-
-      ctx.shadowColor = glowColor;
-      ctx.shadowBlur = 14 + pulse * 10;
-      ctx.strokeStyle = ringColor;
-      ctx.lineWidth = 2;
 
       // Outer tile highlight
       ctx.fillStyle = isTower
@@ -7434,8 +7469,14 @@ export class Game {
       ctx.beginPath();
       ctx.roundRect(cx + 6, cy + 6, cellW - 12, cellH - 12, 10);
       ctx.fill();
+      ctx.strokeStyle = isTower
+        ? `rgba(56, 189, 248, ${(0.20 + pulse * 0.16).toFixed(2)})`
+        : `rgba(74, 222, 128, ${(0.20 + pulse * 0.16).toFixed(2)})`;
+      ctx.lineWidth = 7 + pulse * 3;
       ctx.stroke();
-      ctx.shadowBlur = 0;
+      ctx.strokeStyle = ringColor;
+      ctx.lineWidth = 2;
+      ctx.stroke();
 
       // Rotating Runic Circle on Tile Floor
       const centerX = cx + cellW / 2;
@@ -7574,7 +7615,7 @@ export class Game {
       if (wispAlpha > 0.02) {
         const sprite = this.getMoteSprite(de.soulColor, de.soulColor, 10);
         const driftX = de.soulX + Math.sin(de.timer * 0.018) * 5;
-        const sz = 36 * (3.6 * (1 - p * 0.4)) / 4;
+        const sz = Game.MOTE_SPRITE_LOGICAL * (3.6 * (1 - p * 0.4)) / 4;
         ctx.save();
         ctx.globalAlpha = wispAlpha;
         ctx.drawImage(sprite, driftX - sz * 0.5, de.soulY - sz * 0.5, sz, sz);
@@ -7901,17 +7942,18 @@ export class Game {
         : (isLight ? '#d97706' : '#fbbf24');
 
       ctx.fillStyle = isLight ? 'rgba(255, 255, 255, 0.94)' : 'rgba(15, 23, 36, 0.92)';
-      ctx.strokeStyle = borderColor;
-      ctx.lineWidth = 2;
-      ctx.shadowColor = borderColor;
-      ctx.shadowBlur = 12 * pulse;
-
       ctx.beginPath();
       ctx.roundRect(bx - 20, cy - 14, 40, 28, 8);
       ctx.fill();
+      ctx.strokeStyle = warning.isHeavy
+        ? `rgba(239, 68, 68, ${(0.28 * pulse).toFixed(2)})`
+        : `rgba(245, 158, 11, ${(0.28 * pulse).toFixed(2)})`;
+      ctx.lineWidth = 6.5;
+      ctx.stroke();
+      ctx.strokeStyle = borderColor;
+      ctx.lineWidth = 2;
       ctx.stroke();
 
-      ctx.shadowBlur = 0;
       ctx.fillStyle = borderColor;
       ctx.font = 'bold 13px "Outfit", sans-serif';
       ctx.textAlign = 'center';
@@ -7938,33 +7980,36 @@ export class Game {
     const availableW = this.grid ? Math.max(300, w - this.grid.startX - 36) : Math.max(300, w - 36);
     const boxW = Math.min(540, availableW);
     const boxH = 64;
-    const isLight = typeof document !== 'undefined' && document.body?.dataset.activeTheme === 'light';
+    const isLight = this.isLightTheme;
 
     ctx.save();
     ctx.globalAlpha = alpha;
 
-    // Alert / Wave Call Tablet
-    if (isMajorOrFinal) {
-      ctx.fillStyle = isLight ? 'rgba(255, 241, 242, 0.96)' : 'rgba(25, 10, 10, 0.92)';
-      ctx.strokeStyle = isLight ? '#dc2626' : '#ff3d00';
-      ctx.shadowColor = isLight ? 'rgba(220, 38, 38, 0.35)' : '#ff1744';
-      ctx.shadowBlur = 28;
-    } else {
-      ctx.fillStyle = isLight ? 'rgba(255, 251, 235, 0.96)' : 'rgba(14, 22, 34, 0.92)';
-      ctx.strokeStyle = isLight ? '#d97706' : '#f59e0b';
-      ctx.shadowColor = isLight ? 'rgba(217, 119, 6, 0.28)' : 'rgba(245, 158, 11, 0.45)';
-      ctx.shadowBlur = 20;
-    }
-    ctx.lineWidth = isMajorOrFinal ? 3 : 2.2;
-
+    // Alert / Wave Call Tablet (layered outer glow, zero shadowBlur)
     ctx.beginPath();
     ctx.roundRect(cx - boxW / 2, cy - boxH / 2, boxW, boxH, 12);
-    ctx.fill();
-    ctx.stroke();
+    if (isMajorOrFinal) {
+      ctx.fillStyle = isLight ? 'rgba(255, 241, 242, 0.96)' : 'rgba(25, 10, 10, 0.92)';
+      ctx.fill();
+      ctx.strokeStyle = isLight ? 'rgba(220, 38, 38, 0.22)' : 'rgba(255, 23, 68, 0.34)';
+      ctx.lineWidth = 10;
+      ctx.stroke();
+      ctx.strokeStyle = isLight ? '#dc2626' : '#ff3d00';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = isLight ? 'rgba(255, 251, 235, 0.96)' : 'rgba(14, 22, 34, 0.92)';
+      ctx.fill();
+      ctx.strokeStyle = isLight ? 'rgba(217, 119, 6, 0.20)' : 'rgba(245, 158, 11, 0.28)';
+      ctx.lineWidth = 8.5;
+      ctx.stroke();
+      ctx.strokeStyle = isLight ? '#d97706' : '#f59e0b';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+    }
 
     // Runic wave counter header
     const headerText = this.waveBannerHeader || 'ᚱ ᚨ ᚷ ᚾ ᚨ ᚱ ᛟ ᚲ   ·   ᚹ ᚨ ᚱ ᚾ ᛁ ᚾ ᚷ';
-    ctx.shadowBlur = 0;
     ctx.fillStyle = isMajorOrFinal
       ? (isLight ? '#b91c1c' : '#ff6b6b')
       : (isLight ? '#b45309' : '#fbbf24');
@@ -7982,12 +8027,6 @@ export class Game {
     while (fontSize > 11.5 && ctx.measureText(this.waveBannerText).width > boxW - 36) {
       fontSize -= 0.5;
       ctx.font = `bold ${fontSize}px "Outfit", sans-serif`;
-    }
-    if (!isLight) {
-      ctx.shadowColor = isMajorOrFinal ? '#ff5722' : 'rgba(245, 158, 11, 0.55)';
-      ctx.shadowBlur = 10;
-    } else {
-      ctx.shadowBlur = 0;
     }
     ctx.fillText(this.waveBannerText, cx, cy + 11);
 
@@ -8185,6 +8224,25 @@ export class Game {
     ctx.restore();
   }
 
+  private getFrostVignetteSprite(): HTMLCanvasElement {
+    if (this.cachedFrostVignette) return this.cachedFrostVignette;
+    const s = 160;
+    const c = document.createElement('canvas');
+    c.width = s;
+    c.height = s;
+    const vctx = c.getContext('2d')!;
+    const half = s * 0.5;
+    // Inner radius 76px leaves the central 108x108 square 100% transparent so drawFimbulwinterFrost can skip blitting it!
+    const frostGrad = vctx.createRadialGradient(half, half, 76, half, half, Math.hypot(half, half));
+    frostGrad.addColorStop(0, 'rgba(186, 230, 253, 0)');
+    frostGrad.addColorStop(0.55, 'rgba(125, 211, 252, 0.14)');
+    frostGrad.addColorStop(1, 'rgba(14, 116, 144, 0.34)');
+    vctx.fillStyle = frostGrad;
+    vctx.fillRect(0, 0, s, s);
+    this.cachedFrostVignette = c;
+    return c;
+  }
+
   private drawFimbulwinterFrost(): void {
     const assessment = this.getResourceAssessment();
     const intensity = Math.min(1, Math.max(0, (assessment.empowerment - 0.75) / 4.5));
@@ -8193,20 +8251,25 @@ export class Game {
     const ctx = this.ctx;
     const w = this.width;
     const h = this.height;
-    const cx = w * 0.5;
-    const cy = h * 0.5;
 
     ctx.save();
 
-    // Creeping glacial rime vignette around the battlefield edges
-    const innerR = Math.min(w, h) * (0.48 - intensity * 0.14);
-    const outerR = Math.hypot(cx, cy);
-    const frostGrad = ctx.createRadialGradient(cx, cy, innerR, cx, cy, outerR);
-    frostGrad.addColorStop(0, 'rgba(186, 230, 253, 0)');
-    frostGrad.addColorStop(0.68, `rgba(125, 211, 252, ${(intensity * 0.13).toFixed(3)})`);
-    frostGrad.addColorStop(1, `rgba(14, 116, 144, ${(intensity * 0.34).toFixed(3)})`);
-    ctx.fillStyle = frostGrad;
-    ctx.fillRect(0, 0, w, h);
+    // Creeping glacial rime vignette: draw ONLY the 4 non-overlapping border slices (skipping the 100%-transparent center!)
+    const vig = this.getFrostVignetteSprite();
+    const s = 160;
+    const edgeSrc = 26; // inside [26..134]x[26..134], radial distance <= 76.3 -> alpha is 0
+    const midSrc = s - edgeSrc * 2;
+    const edgeW = Math.ceil((w * edgeSrc) / s);
+    const edgeH = Math.ceil((h * edgeSrc) / s);
+    const midH = Math.max(0, h - edgeH * 2);
+    ctx.globalAlpha = intensity;
+    ctx.drawImage(vig, 0, 0, s, edgeSrc, 0, 0, w, edgeH);
+    ctx.drawImage(vig, 0, s - edgeSrc, s, edgeSrc, 0, h - edgeH, w, edgeH);
+    if (midH > 0) {
+      ctx.drawImage(vig, 0, edgeSrc, edgeSrc, midSrc, 0, edgeH, edgeW, midH);
+      ctx.drawImage(vig, s - edgeSrc, edgeSrc, edgeSrc, midSrc, w - edgeW, edgeH, edgeW, midH);
+    }
+    ctx.globalAlpha = 1;
 
     // Driving leftward Fimbulwinter blizzard streaks as winter deepens
     if (intensity >= 0.18) {
@@ -8243,9 +8306,11 @@ export class Game {
       ctx.translate(shakeX, shakeY);
     }
 
-    // Dynamic realm base backdrop (cached)
-    ctx.fillStyle = this.getBgGradient(ctx);
-    ctx.fillRect(0, 0, this.width, this.height);
+    // Dynamic realm base backdrop (skipped when opaque atmosphere + castle already cover 100% of viewport)
+    if (this.shakeTimer > 0 || (!this.isDwarvenWaterwayCity() && !this.isDwarvenForgeCity())) {
+      ctx.fillStyle = this.getBgGradient(ctx);
+      ctx.fillRect(0, 0, this.width, this.height);
+    }
     
     // Draw living realm weather, mountains, and atmospheric lighting
     this.drawAtmosphere();
@@ -8402,6 +8467,10 @@ export class Game {
     this.cachedAtmosFrontCanvas = null;
     this.cachedWaterwheelCanvas = null;
     this.cachedPinionCanvas = null;
+    this.cachedRamReadyCanvas = null;
+    this.cachedRamSpentCanvas = null;
+    this.cachedRamKey = '';
+    EntitySpriteCache.clear();
   }
   
   stop() {
@@ -8422,9 +8491,16 @@ export class Game {
     this.cachedAtmosFrontCanvas = null;
     this.cachedWaterwheelCanvas = null;
     this.cachedPinionCanvas = null;
+    this.cachedRamReadyCanvas = null;
+    this.cachedRamSpentCanvas = null;
+    this.cachedRamKey = '';
+    this.cachedFrostVignette = null;
+    this.cachedGlowSprites.clear();
+    this.cachedStreamSprites.clear();
     this.cachedFloaterStamps.clear();
     this.cachedMoteSprites.clear();
     this.sidebarUnitCardEls = [];
+    EntitySpriteCache.clear();
     cancelAnimationFrame(this.animationId);
   }
 }

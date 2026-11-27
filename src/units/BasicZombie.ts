@@ -70,8 +70,11 @@ export class BasicZombie extends Attacker {
     c.restore();
   }
 
+  private static readonly SPRITE_BOUNDS = { padLeft: 30, padRight: 26, padTop: 44, padBottom: 14 };
+
   draw(ctx: CanvasRenderingContext2D) {
-    this.drawWithTransform(ctx, (c) => {
+    const stateKey = this.health / this.maxHealth < 0.6 ? 'd1' : 'd0';
+    this.drawCachedAttacker(ctx, stateKey, 150, BasicZombie.SPRITE_BOUNDS, (c) => {
       const cx = this.x + this.width / 2;
       const cy = this.y + this.height / 2;
       const animT = this.getAnimTime();

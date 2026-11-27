@@ -112,28 +112,26 @@ export class Valkyrie extends Entity {
         ctx.lineWidth = 1.8;
         ctx.stroke();
 
-        // Bronze Reinforcing Ribs & Rivets
+        // Bronze Reinforcing Ribs & Rivets (zero shadowBlur)
         ctx.fillStyle = '#0f766e';
         ctx.fillRect(cx - 16, cy - 12, 4, 24);
         ctx.fillRect(cx - 2, cy - 12, 4, 24);
-        ctx.fillStyle = '#14b8a6';
-        ctx.shadowColor = '#2dd4bf';
-        ctx.shadowBlur = 4;
+        ctx.fillStyle = '#2dd4bf';
         ctx.fillRect(cx - 15, cy - 9, 2, 2.5);
         ctx.fillRect(cx - 15, cy + 6.5, 2, 2.5);
         ctx.fillRect(cx - 1, cy - 9, 2, 2.5);
         ctx.fillRect(cx - 1, cy + 6.5, 2, 2.5);
-        ctx.shadowBlur = 0;
 
-        // Inscribed Glowing Canal Rune ᛏ (Tyr / Force)
+        // Inscribed Glowing Canal Rune ᛏ (Tyr / Force, soft halo, zero shadowBlur)
+        ctx.fillStyle = 'rgba(45, 212, 191, 0.35)';
+        ctx.beginPath();
+        ctx.arc(cx - 9, cy, 8, 0, Math.PI * 2);
+        ctx.fill();
         ctx.fillStyle = '#ccfbf1';
-        ctx.shadowColor = '#2dd4bf';
-        ctx.shadowBlur = 8;
         ctx.font = 'bold 11px serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText('ᛏ', cx - 9, cy);
-        ctx.shadowBlur = 0;
 
         // Heavy Iron Harpoon Base Collar
         ctx.fillStyle = '#1e293b';
@@ -144,33 +142,34 @@ export class Valkyrie extends Entity {
         ctx.closePath();
         ctx.fill();
 
-        // Massive Triple-Barbed Runic Trident Spearhead (Glowing Cyan)
-        ctx.fillStyle = '#2dd4bf';
-        ctx.shadowColor = '#14b8a6';
-        ctx.shadowBlur = 18;
-        // Central piercing spear
+        // Massive Triple-Barbed Runic Trident Spearhead (Glowing Cyan, layered glow, zero shadowBlur)
+        const tridentGrad = ctx.createRadialGradient(cx + 34, cy, 4, cx + 34, cy, 28);
+        tridentGrad.addColorStop(0, 'rgba(45, 212, 191, 0.55)');
+        tridentGrad.addColorStop(1, 'rgba(20, 184, 166, 0)');
+        ctx.fillStyle = tridentGrad;
         ctx.beginPath();
+        ctx.arc(cx + 34, cy, 28, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#2dd4bf';
+        ctx.beginPath();
+        // Central piercing spear
         ctx.moveTo(cx + 24, cy - 7);
         ctx.lineTo(cx + 52, cy);
         ctx.lineTo(cx + 24, cy + 7);
         ctx.lineTo(cx + 30, cy);
         ctx.closePath();
-        ctx.fill();
         // Top barb
-        ctx.beginPath();
         ctx.moveTo(cx + 16, cy - 16);
         ctx.lineTo(cx + 38, cy - 10);
         ctx.lineTo(cx + 28, cy - 6);
         ctx.closePath();
-        ctx.fill();
         // Bottom barb
-        ctx.beginPath();
         ctx.moveTo(cx + 16, cy + 16);
         ctx.lineTo(cx + 38, cy + 10);
         ctx.lineTo(cx + 28, cy + 6);
         ctx.closePath();
         ctx.fill();
-        ctx.shadowBlur = 0;
 
         // Pressurized Cavitation Shockwave Cone
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
@@ -206,10 +205,15 @@ export class Valkyrie extends Entity {
         ctx.fillRect(cx - 20, cy - 6, 8, 12);
         ctx.fillRect(cx + 5, cy - 6, 8, 12);
 
-        // Blazing Molten Arrowhead
+        // Blazing Molten Arrowhead (soft radial glow, zero shadowBlur)
+        const boltGlow = ctx.createRadialGradient(cx + 34, cy, 3, cx + 34, cy, 24);
+        boltGlow.addColorStop(0, 'rgba(255, 140, 0, 0.55)');
+        boltGlow.addColorStop(1, 'rgba(255, 61, 0, 0)');
+        ctx.fillStyle = boltGlow;
+        ctx.beginPath();
+        ctx.arc(cx + 34, cy, 24, 0, Math.PI * 2);
+        ctx.fill();
         ctx.fillStyle = '#ff3d00';
-        ctx.shadowColor = '#ff8c00';
-        ctx.shadowBlur = 18;
         ctx.beginPath();
         ctx.moveTo(cx + 18, cy - 14);
         ctx.lineTo(cx + 50, cy);
@@ -217,7 +221,6 @@ export class Valkyrie extends Entity {
         ctx.lineTo(cx + 26, cy);
         ctx.closePath();
         ctx.fill();
-        ctx.shadowBlur = 0;
         return;
       }
 
@@ -227,9 +230,14 @@ export class Valkyrie extends Entity {
       const wingBeat = Math.sin(t * 1.3) * 0.35;
       const capeWave = Math.sin(t * 2.0) * 6;
 
-      // Divine Celestial Aura
-      ctx.shadowBlur = 24;
-      ctx.shadowColor = '#38bdf8';
+      // Divine Celestial Aura (soft radial gradient, zero shadowBlur)
+      const divineGlow = ctx.createRadialGradient(cx, cy - 4, 8, cx, cy - 4, 46);
+      divineGlow.addColorStop(0, 'rgba(56, 189, 248, 0.36)');
+      divineGlow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = divineGlow;
+      ctx.beginPath();
+      ctx.arc(cx, cy - 4, 46, 0, Math.PI * 2);
+      ctx.fill();
 
       // Auroral Flowing Cloak (trailing behind to the left)
       const cloakGrad = ctx.createLinearGradient(cx - 50, cy, cx - 10, cy);
@@ -350,9 +358,14 @@ export class Valkyrie extends Entity {
       ctx.stroke();
       ctx.restore();
 
-      // Gungnir Spear (Divine spear pointing forward to right)
-      ctx.shadowBlur = 15;
-      ctx.shadowColor = '#fef08a';
+      // Gungnir Spear (Divine spear pointing forward to right, layered glow, zero shadowBlur)
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.35)';
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(cx - 20, cy + 22);
+      ctx.lineTo(cx + 50, cy - 14);
+      ctx.stroke();
+
       // Polished Shaft
       ctx.strokeStyle = '#78350f';
       ctx.lineWidth = 3.5;
@@ -371,12 +384,14 @@ export class Valkyrie extends Entity {
       ctx.fill();
 
       // Spear Energy Flare Tip
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.45)';
+      ctx.beginPath();
+      ctx.arc(cx + 62, cy - 19, 9, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
       ctx.arc(cx + 62, cy - 19, 3.5, 0, Math.PI * 2);
       ctx.fill();
-
-      ctx.shadowBlur = 0;
     });
   }
 }

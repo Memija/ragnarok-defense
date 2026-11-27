@@ -351,6 +351,7 @@ if (ctx && canvas.parentElement && menuCtx && mapCtx) {
     // Warm lazy chunks during idle time after first MainMenu paint so navigation is instantaneous
     requestAnimationFrame(() => {
       const warmChunks = () => {
+        SoundManager.getInstance().warmUp();
         void loadMapMenuModule();
         void loadRegistryModule();
         void getDefenderModal();

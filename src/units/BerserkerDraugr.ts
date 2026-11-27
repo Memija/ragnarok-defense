@@ -122,8 +122,11 @@ export class BerserkerDraugr extends Attacker {
     }
   }
 
+  private static readonly SPRITE_BOUNDS = { padLeft: 38, padRight: 30, padTop: 44, padBottom: 14 };
+
   draw(ctx: CanvasRenderingContext2D) {
-    this.drawWithTransform(ctx, (c) => {
+    const stateKey = this.enraged ? 'r1' : 'r0';
+    this.drawCachedAttacker(ctx, stateKey, this.enraged ? 96 : 128, BerserkerDraugr.SPRITE_BOUNDS, (c) => {
       const cx = this.x + this.width / 2;
       const cy = this.y + this.height / 2;
       const animT = this.getAnimTime();

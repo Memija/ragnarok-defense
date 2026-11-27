@@ -71,8 +71,12 @@ export class Troll extends Attacker {
     c.restore();
   }
 
+  private static readonly SPRITE_BOUNDS = { padLeft: 50, padRight: 40, padTop: 60, padBottom: 18 };
+
   draw(ctx: CanvasRenderingContext2D) {
-    this.drawWithTransform(ctx, (c) => {
+    const hp = this.health / this.maxHealth;
+    const stateKey = hp < 0.35 ? 'r2' : hp < 0.65 ? 'r1' : 'r0';
+    this.drawCachedAttacker(ctx, stateKey, 210, Troll.SPRITE_BOUNDS, (c) => {
       const cx = this.x + this.width / 2;
       const cy = this.y + this.height / 2;
       const animT = this.getAnimTime();

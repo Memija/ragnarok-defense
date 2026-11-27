@@ -184,8 +184,13 @@ export class ShieldwallDraugr extends Attacker {
     c.restore();
   }
 
+  private static readonly SPRITE_BOUNDS = { padLeft: 44, padRight: 30, padTop: 36, padBottom: 14 };
+
   draw(ctx: CanvasRenderingContext2D) {
-    this.drawWithTransform(ctx, (c) => {
+    const arm = this.hasArmor();
+    const ai = this.getArmorIntegrity();
+    const stateKey = arm ? (ai < 0.36 ? 'a2' : ai < 0.68 ? 'a1' : 'a0') : 'u';
+    this.drawCachedAttacker(ctx, stateKey, arm ? 162 : 118, ShieldwallDraugr.SPRITE_BOUNDS, (c) => {
       const cx = this.x + this.width / 2;
       const cy = this.y + this.height / 2;
       const animT = this.getAnimTime();

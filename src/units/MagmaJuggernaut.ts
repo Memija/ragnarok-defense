@@ -148,8 +148,12 @@ export class MagmaJuggernaut extends Attacker {
     c.restore();
   }
 
+  private static readonly SPRITE_BOUNDS = { padLeft: 54, padRight: 40, padTop: 58, padBottom: 18 };
+
   draw(ctx: CanvasRenderingContext2D) {
-    this.drawWithTransform(ctx, (c) => {
+    const hp = this.health / this.maxHealth;
+    const stateKey = hp < 0.35 ? 'm2' : hp < 0.68 ? 'm1' : 'm0';
+    this.drawCachedAttacker(ctx, stateKey, 235, MagmaJuggernaut.SPRITE_BOUNDS, (c) => {
       const cx = this.x + this.width / 2;
       const cy = this.y + this.height / 2;
       const animT = this.getAnimTime();

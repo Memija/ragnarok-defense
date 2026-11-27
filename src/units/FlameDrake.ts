@@ -171,8 +171,11 @@ export class FlameDrake extends Attacker {
     c.restore();
   }
 
+  private static readonly WALK_BOUNDS = { padLeft: 26, padRight: 26, padTop: 30, padBottom: 18 };
+  private static readonly ATTACK_BOUNDS = { padLeft: 96, padRight: 26, padTop: 30, padBottom: 18 };
+
   draw(ctx: CanvasRenderingContext2D) {
-    this.drawWithTransform(ctx, (c) => {
+    this.drawCachedAttacker(ctx, '0', 135, FlameDrake.WALK_BOUNDS, (c) => {
       const cx = this.x + this.width / 2;
       const cy = this.y + this.height / 2;
       const animT = this.getAnimTime();
@@ -454,7 +457,7 @@ export class FlameDrake extends Attacker {
 
       // ── 7. Near Wing (Foreground Sweep) ──
       this.drawDrakeWing(c, bodyX + 4, bodyY - 2, flap, false);
-    });
+    }, FlameDrake.ATTACK_BOUNDS);
   }
 }
 

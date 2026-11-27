@@ -1,4 +1,5 @@
 import { getEffectiveDpr } from '../engine/GameConfig';
+import { EntitySpriteCache, type SpriteBounds } from '../engine/EntitySpriteCache';
 
 export abstract class Entity {
   private static scratchCanvas: HTMLCanvasElement | null = null;
@@ -260,6 +261,69 @@ export abstract class Entity {
     ctx.restore();
 
     // Draw health bar on top
+    this.drawHealthBar(ctx);
+  }
+
+  /**
+   * High-performance cached sprite rendering path with smooth 60 FPS live
+   * transform (recoil, squash/stretch, tilt), frost tinting, and white damage flash.
+   */
+  drawCachedSprite(
+    ctx: CanvasRenderingContext2D,
+    cacheKey: string,
+    bounds: SpriteBounds,
+    frameCount: number,
+    frameIndex: number,
+    bakeFn: (c: CanvasRenderingContext2D, frameIdx: number) => void,
+    overlayFn?: (c: CanvasRenderingContext2D) => void
+  ) {
+    const isSlowed = Boolean((this as any).isSlowed);
+    const flashAlpha = this.flashTimer > 0 ? Math.min(1, this.flashTimer / 115) * 0.78 : 0;
+    const isIdentity =
+      this.offsetX === 0 &&
+      this.recoilX === 0 &&
+      this.offsetY === 0 &&
+      this.rotation === 0 &&
+      this.scaleX === 1 &&
+      this.scaleY === 1;
+
+    if (!isIdentity) {
+      ctx.save();
+      const pivotX = this.x + this.width * 0.5;
+      const pivotY = this.y + this.height * 0.5;
+      ctx.translate(pivotX + this.offsetX + this.recoilX, pivotY + this.offsetY);
+      if (this.rotation !== 0) ctx.rotate(this.rotation);
+      if (this.scaleX !== 1 || this.scaleY !== 1) ctx.scale(this.scaleX, this.scaleY);
+      ctx.translate(-pivotX, -pivotY);
+    }
+
+    const drawn = EntitySpriteCache.drawCached(
+      ctx,
+      cacheKey,
+      this.x,
+      this.y,
+      this.width,
+      this.height,
+      bounds,
+      frameCount,
+      frameIndex,
+      isSlowed,
+      flashAlpha,
+      bakeFn
+    );
+
+    if (!drawn) {
+      bakeFn(ctx, frameIndex);
+    }
+
+    if (overlayFn) {
+      overlayFn(ctx);
+    }
+
+    if (!isIdentity) {
+      ctx.restore();
+    }
+
     this.drawHealthBar(ctx);
   }
 

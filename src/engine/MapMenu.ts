@@ -60,6 +60,74 @@ export class MapMenu {
   bgLightLoaded: boolean = false;
   private wrapCache = new Map<string, string[][]>();
 
+  // Offscreen render caches (cleared on stop() or resize/theme/lang change)
+  private cachedBgDark: HTMLCanvasElement | null = null;
+  private cachedBgDarkKey = '';
+  private cachedBgLight: HTMLCanvasElement | null = null;
+  private cachedBgLightKey = '';
+  private cachedBanner: { canvas: HTMLCanvasElement; key: string; x: number; y: number; w: number; h: number; pad: number } | null = null;
+  private cachedCard: { canvas: HTMLCanvasElement; key: string; cardW: number; cardH: number; boxY: number; boxH: number; pad: number } | null = null;
+  private cachedPedestalSprites = new Map<string, { canvas: HTMLCanvasElement; w: number; h: number; ox: number; oy: number }>();
+  private cachedCrestBaseSprites = new Map<string, { canvas: HTMLCanvasElement; size: number; hasStaticInterior: boolean }>();
+  private cachedLockOverlaySprites = new Map<string, { canvas: HTMLCanvasElement; size: number }>();
+  private cachedBadgeSprites = new Map<string, { canvas: HTMLCanvasElement; w: number; h: number }>();
+  private cachedPlaqueSprites = new Map<string, { canvas: HTMLCanvasElement; plaqueW: number; plaqueH: number; pad: number }>();
+  private static glowSprites = new Map<string, HTMLCanvasElement>();
+
+  private clearRenderCaches() {
+    this.cachedBgDark = null;
+    this.cachedBgDarkKey = '';
+    this.cachedBgLight = null;
+    this.cachedBgLightKey = '';
+    this.cachedBanner = null;
+    this.cachedCard = null;
+    this.cachedPedestalSprites.clear();
+    this.cachedCrestBaseSprites.clear();
+    this.cachedLockOverlaySprites.clear();
+    this.cachedBadgeSprites.clear();
+    this.cachedPlaqueSprites.clear();
+  }
+
+  private static getSoftGlowSprite(key: string, c0: string, c1: string, stop1: number): HTMLCanvasElement {
+    let sprite = MapMenu.glowSprites.get(key);
+    if (sprite) return sprite;
+    sprite = document.createElement('canvas');
+    sprite.width = 128;
+    sprite.height = 128;
+    const sctx = sprite.getContext('2d')!;
+    const grad = sctx.createRadialGradient(64, 64, 4, 64, 64, 64);
+    grad.addColorStop(0, c0);
+    grad.addColorStop(stop1, c1);
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    sctx.fillStyle = grad;
+    sctx.fillRect(0, 0, 128, 128);
+    MapMenu.glowSprites.set(key, sprite);
+    return sprite;
+  }
+
+  private getScaledBgCanvas(mode: 'dark' | 'light', img: HTMLImageElement, w: number, h: number, dpr: number): HTMLCanvasElement {
+    const key = `${w}|${h}|${dpr}`;
+    if (mode === 'dark' && this.cachedBgDark && this.cachedBgDarkKey === key) return this.cachedBgDark;
+    if (mode === 'light' && this.cachedBgLight && this.cachedBgLightKey === key) return this.cachedBgLight;
+
+    const { dx, dy, dw, dh } = this.getMapTransform(w, h);
+    const off = document.createElement('canvas');
+    off.width = Math.max(1, Math.ceil(w * dpr));
+    off.height = Math.max(1, Math.ceil(h * dpr));
+    const octx = off.getContext('2d')!;
+    octx.scale(dpr, dpr);
+    octx.drawImage(img, dx, dy, dw, dh);
+
+    if (mode === 'dark') {
+      this.cachedBgDark = off;
+      this.cachedBgDarkKey = key;
+    } else {
+      this.cachedBgLight = off;
+      this.cachedBgLightKey = key;
+    }
+    return off;
+  }
+
   // Richly detailed locations ordered strictly by campaign difficulty (Level 1 to 7)
   locations: LocationNode[] = [
     {
@@ -692,6 +760,7 @@ export class MapMenu {
     cancelAnimationFrame(this.animationId);
     this.animationId = 0;
     this.unbindEvents();
+    this.clearRenderCaches();
   }
 
   loop = () => {
@@ -723,29 +792,30 @@ export class MapMenu {
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.scale(dpr, dpr);
-    ctx.clearRect(0, 0, w, h);
 
-    // ── 1. RENDER HIGH-RES ILLUSTRATED REALM MAP BACKGROUND WITH SMOOTH DISSOLVE ──
-    const { dx, dy, dw, dh } = this.getMapTransform(w, h);
+    // ── 1. RENDER HIGH-RES ILLUSTRATED REALM MAP BACKGROUND (PRE-SCALED TO VIEWPORT) ──
     let renderedAny = false;
     const hasDark = Boolean(this.bgDarkImg && this.bgDarkLoaded);
     const hasLight = Boolean(this.bgLightImg && this.bgLightLoaded);
 
     // Skip blitting the Dark map when Light map is fully opaque on top of it
     if (hasDark && (!hasLight || this.themeLightWeight < 0.999)) {
-      ctx.drawImage(this.bgDarkImg!, dx, dy, dw, dh);
+      const bgDarkCanvas = this.getScaledBgCanvas('dark', this.bgDarkImg!, w, h, dpr);
+      ctx.drawImage(bgDarkCanvas, 0, 0, w, h);
       renderedAny = true;
     }
 
     // Smoothly dissolve Light Realm Map on top based on themeLightWeight
     if (hasLight) {
       if (!hasDark || this.themeLightWeight >= 0.999) {
-        ctx.drawImage(this.bgLightImg!, dx, dy, dw, dh);
+        const bgLightCanvas = this.getScaledBgCanvas('light', this.bgLightImg!, w, h, dpr);
+        ctx.drawImage(bgLightCanvas, 0, 0, w, h);
         renderedAny = true;
       } else if (this.themeLightWeight > 0.005) {
+        const bgLightCanvas = this.getScaledBgCanvas('light', this.bgLightImg!, w, h, dpr);
         ctx.save();
         ctx.globalAlpha = this.themeLightWeight;
-        ctx.drawImage(this.bgLightImg!, dx, dy, dw, dh);
+        ctx.drawImage(bgLightCanvas, 0, 0, w, h);
         ctx.restore();
         renderedAny = true;
       } else {
@@ -754,6 +824,7 @@ export class MapMenu {
     }
 
     if (!renderedAny) {
+      ctx.clearRect(0, 0, w, h);
       // Fallback procedural cavern gradient while images load
       const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
       if (isLight) {
@@ -769,48 +840,38 @@ export class MapMenu {
       ctx.fillRect(0, 0, w, h);
     }
 
-    // ── 2. DYNAMIC AMBIENT LIGHTING OVERLAYS (ASPECT-LOCKED TO PAINTED LANDMARKS) ──
+    // ── 2. DYNAMIC AMBIENT LIGHTING OVERLAYS (PRE-BAKED GLOW SPRITES) ──
     ctx.save();
     // Warm forge ambient pulse at Sindri's Forge
     const forgePulse = Math.sin(time * 3.5) * 0.15 + 0.85;
     const forgePt = this.projectMapPoint(0.72, 0.68, w, h);
-    const forgeGlow = ctx.createRadialGradient(forgePt.x, forgePt.y, 10, forgePt.x, forgePt.y, 180);
-    forgeGlow.addColorStop(0, `rgba(255, 140, 20, ${(isLight ? 0.22 : 0.30) * forgePulse})`);
-    forgeGlow.addColorStop(0.5, `rgba(245, 158, 11, ${(isLight ? 0.08 : 0.12) * forgePulse})`);
-    forgeGlow.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = forgeGlow;
-    ctx.beginPath();
-    ctx.arc(forgePt.x, forgePt.y, 180, 0, Math.PI * 2);
-    ctx.fill();
+    const forgeSprite = MapMenu.getSoftGlowSprite('forge', 'rgba(255, 140, 20, 1)', 'rgba(245, 158, 11, 0.38)', 0.5);
+    ctx.globalAlpha = (isLight ? 0.22 : 0.30) * forgePulse;
+    ctx.drawImage(forgeSprite, forgePt.x - 180, forgePt.y - 180, 360, 360);
 
     // Cyan bioluminescent pulse at Andvari's Falls
     const waterPulse = Math.sin(time * 2.0) * 0.12 + 0.88;
     const waterPt = this.projectMapPoint(0.38, 0.82, w, h);
-    const waterGlow = ctx.createRadialGradient(waterPt.x, waterPt.y, 10, waterPt.x, waterPt.y, 165);
-    waterGlow.addColorStop(0, `rgba(56, 189, 248, ${(isLight ? 0.20 : 0.28) * waterPulse})`);
-    waterGlow.addColorStop(0.6, `rgba(14, 165, 233, ${(isLight ? 0.07 : 0.10) * waterPulse})`);
-    waterGlow.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = waterGlow;
-    ctx.beginPath();
-    ctx.arc(waterPt.x, waterPt.y, 165, 0, Math.PI * 2);
-    ctx.fill();
+    const waterSprite = MapMenu.getSoftGlowSprite('water', 'rgba(56, 189, 248, 1)', 'rgba(14, 165, 233, 0.36)', 0.6);
+    ctx.globalAlpha = (isLight ? 0.20 : 0.28) * waterPulse;
+    ctx.drawImage(waterSprite, waterPt.x - 165, waterPt.y - 165, 330, 330);
 
     // Royal Citadel gatehouse lantern glow at Nidavellir
     const gatePulse = Math.sin(time * 2.6 + 1.1) * 0.12 + 0.88;
     const gatePt = this.projectMapPoint(0.25, 0.35, w, h);
-    const gateGlow = ctx.createRadialGradient(gatePt.x, gatePt.y, 8, gatePt.x, gatePt.y, 150);
-    gateGlow.addColorStop(0, `rgba(251, 191, 36, ${(isLight ? 0.16 : 0.22) * gatePulse})`);
-    gateGlow.addColorStop(0.55, `rgba(217, 119, 6, ${(isLight ? 0.06 : 0.09) * gatePulse})`);
-    gateGlow.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = gateGlow;
-    ctx.beginPath();
-    ctx.arc(gatePt.x, gatePt.y, 150, 0, Math.PI * 2);
-    ctx.fill();
+    const gateSprite = MapMenu.getSoftGlowSprite('gate', 'rgba(251, 191, 36, 1)', 'rgba(217, 119, 6, 0.38)', 0.55);
+    ctx.globalAlpha = (isLight ? 0.16 : 0.22) * gatePulse;
+    ctx.drawImage(gateSprite, gatePt.x - 150, gatePt.y - 150, 300, 300);
     ctx.restore();
 
-    // ── 3. ANIMATED WATERFALL SPRAY PARTICLES ──
+    // ── 3. ANIMATED WATERFALL SPRAY PARTICLES (single-oval fast path, zero rgba() string allocs) ──
     ctx.save();
-    for (const p of this.waterSprayParticles) {
+    const { dx: mapDx, dy: mapDy, dw: mapDw, dh: mapDh } = this.getMapTransform(w, h);
+    const tau = Math.PI * 2;
+    ctx.fillStyle = isLight ? '#0ea5e9' : '#7dd3fc';
+    const sprayScale = isLight ? 0.65 : 1;
+    for (let i = 0; i < this.waterSprayParticles.length; i++) {
+      const p = this.waterSprayParticles[i];
       p.y += p.vy;
       p.x += p.vx + Math.sin(time * 2.2 + p.phase) * 0.00018;
       p.life -= 0.012;
@@ -819,13 +880,9 @@ export class MapMenu {
         p.y = 0.82 + Math.random() * 0.08;
         p.life = 0.75 + Math.random() * 0.25;
       }
-      const alpha = Math.max(0, Math.min(1, p.life * p.alpha));
-      const sprayPt = this.projectMapPoint(p.x, p.y, w, h);
-      ctx.fillStyle = isLight
-        ? `rgba(14, 165, 233, ${alpha * 0.65})`
-        : `rgba(125, 211, 252, ${alpha})`;
+      ctx.globalAlpha = Math.max(0, Math.min(1, p.life * p.alpha)) * sprayScale;
       ctx.beginPath();
-      ctx.arc(sprayPt.x, sprayPt.y, p.size, 0, Math.PI * 2);
+      ctx.arc(mapDx + p.x * mapDw, mapDy + p.y * mapDh, p.size, 0, tau);
       ctx.fill();
     }
 
@@ -838,28 +895,28 @@ export class MapMenu {
         emb.y = 0.70 + Math.random() * 0.05;
       }
       const pSin = Math.sin(time * 5 + emb.pulse) * 0.3 + 0.7;
-      const embPt = this.projectMapPoint(emb.x, emb.y, w, h);
+      const embX = mapDx + emb.x * mapDw;
+      const embY = mapDy + emb.y * mapDh;
       const embColor = isLight && emb.color === '#ffd54f' ? '#ea580c' : emb.color;
       const sprite = MapMenu.getEmberSprite(embColor);
       const drawR = emb.size * 3.125;
       ctx.globalAlpha = (isLight ? 0.88 : 0.82) * pSin;
-      ctx.drawImage(sprite, embPt.x - drawR, embPt.y - drawR, drawR * 2, drawR * 2);
+      ctx.drawImage(sprite, embX - drawR, embY - drawR, drawR * 2, drawR * 2);
     }
-    ctx.globalAlpha = 1;
 
-    // ── 5. AMBIENT DRIFTING CAVERN MOTES ──
-    for (const mote of this.ambientMotes) {
+    // ── 5. AMBIENT DRIFTING CAVERN MOTES (single-oval fast path, zero rgba() string allocs) ──
+    ctx.fillStyle = isLight ? '#b45309' : '#f59e0b';
+    const moteScale = isLight ? 0.55 : 0.8;
+    for (let i = 0; i < this.ambientMotes.length; i++) {
+      const mote = this.ambientMotes[i];
       mote.x += mote.vx;
       mote.y += mote.vy;
       if (mote.y < 0) mote.y = 1;
       if (mote.x < 0) mote.x = 1;
       if (mote.x > 1) mote.x = 0;
-      const mAlpha = mote.alpha * (Math.sin(time * 2 + mote.phase) * 0.25 + 0.75);
-      ctx.fillStyle = isLight
-        ? `rgba(180, 83, 9, ${mAlpha * 0.55})`
-        : `rgba(245, 158, 11, ${mAlpha * 0.8})`;
+      ctx.globalAlpha = mote.alpha * (Math.sin(time * 2 + mote.phase) * 0.25 + 0.75) * moteScale;
       ctx.beginPath();
-      ctx.arc(mote.x * w, mote.y * h, mote.size, 0, Math.PI * 2);
+      ctx.arc(mote.x * w, mote.y * h, mote.size, 0, tau);
       ctx.fill();
     }
     ctx.restore();
@@ -962,15 +1019,20 @@ export class MapMenu {
       ctx.stroke();
       ctx.restore();
 
-      // 2. Forged Dwarven Waypoint Dash Line
+      // 2. Forged Dwarven Waypoint Dash Line (layered soft glow, zero shadowBlur)
       ctx.save();
       if (isUnlockedPath) {
         ctx.setLineDash([8, 7]);
         ctx.lineDashOffset = -time * 16;
+        ctx.beginPath();
+        ctx.moveTo(p0.x, sy0);
+        ctx.quadraticCurveTo(p1.x, sy1, p2.x, sy2);
+        ctx.strokeStyle = isLight ? 'rgba(217, 119, 6, 0.30)' : 'rgba(251, 191, 36, 0.35)';
+        ctx.lineWidth = isLight ? 6.0 : 7.5;
+        ctx.stroke();
         ctx.strokeStyle = isLight ? '#b45309' : '#fbbf24';
         ctx.lineWidth = 2.5;
-        ctx.shadowColor = isLight ? 'rgba(217, 119, 6, 0.45)' : 'rgba(251, 191, 36, 0.75)';
-        ctx.shadowBlur = isLight ? 4 : 8;
+        ctx.stroke();
       } else if (isNextUnlockPath) {
         const nextPulse = Math.sin(time * 2.5) * 0.12 + 0.88;
         ctx.setLineDash([6, 9]);
@@ -979,34 +1041,31 @@ export class MapMenu {
           ? `rgba(180, 83, 9, ${(isEndpointHovered ? 0.72 : 0.48) * nextPulse})`
           : `rgba(251, 191, 36, ${(isEndpointHovered ? 0.65 : 0.40) * nextPulse})`;
         ctx.lineWidth = isEndpointHovered ? 2.2 : 1.8;
+        ctx.beginPath();
+        ctx.moveTo(p0.x, sy0);
+        ctx.quadraticCurveTo(p1.x, sy1, p2.x, sy2);
+        ctx.stroke();
       } else {
         ctx.setLineDash([4, 10]);
         ctx.strokeStyle = isLight
           ? `rgba(120, 53, 15, ${isEndpointHovered ? 0.52 : 0.28})`
           : `rgba(214, 199, 178, ${isEndpointHovered ? 0.45 : 0.22})`;
         ctx.lineWidth = isEndpointHovered ? 1.8 : 1.4;
+        ctx.beginPath();
+        ctx.moveTo(p0.x, sy0);
+        ctx.quadraticCurveTo(p1.x, sy1, p2.x, sy2);
+        ctx.stroke();
       }
-
-      ctx.beginPath();
-      ctx.moveTo(p0.x, sy0);
-      ctx.quadraticCurveTo(p1.x, sy1, p2.x, sy2);
-      ctx.stroke();
       ctx.restore();
 
-      // 3. Animated traveling forge-spark mote along unlocked campaign routes
+      // 3. Animated traveling forge-spark mote along unlocked campaign routes (pre-baked ember sprite)
       if (isUnlockedPath) {
         const sparkT = ((time * 0.38 + i * 0.27) % 1);
         const inv = 1 - sparkT;
         const sx = inv * inv * p0.x + 2 * inv * sparkT * p1.x + sparkT * sparkT * p2.x;
         const sy = inv * inv * sy0 + 2 * inv * sparkT * sy1 + sparkT * sparkT * sy2;
-        ctx.save();
-        ctx.fillStyle = isLight ? '#ea580c' : '#fef08a';
-        ctx.shadowColor = isLight ? '#d97706' : '#f59e0b';
-        ctx.shadowBlur = 8;
-        ctx.beginPath();
-        ctx.arc(sx, sy, 3.0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        const sparkSprite = MapMenu.getEmberSprite(isLight ? '#ea580c' : '#fef08a');
+        ctx.drawImage(sparkSprite, sx - 10, sy - 10, 20, 20);
       }
     }
 
@@ -1014,56 +1073,158 @@ export class MapMenu {
   }
 
   private drawRealmBanner(ctx: CanvasRenderingContext2D, w: number, isLight: boolean) {
-    ctx.save();
+    const dpr = getEffectiveDpr();
+    const realmSub = t('realm_svartalfheim');
+    const worldTitle = t('world_svartalfheim');
+    const key = `${w}|${dpr}|${isLight ? 1 : 0}|${this.returnBtnClearance}|${realmSub}|${worldTitle}`;
 
-    // Reserve safe horizontal clearance for #return-from-map-btn (left) and .top-action-buttons (right)
-    const leftSafe = this.returnBtnClearance;
-    const rightSafe = Math.max(leftSafe + 240, w - 144);
-    const maxSafeW = rightSafe - leftSafe;
-    const bannerW = Math.min(440, Math.max(240, Math.min(maxSafeW, w - 360)));
-    const bannerH = 46;
-    let bannerX = (w - bannerW) / 2;
-    if (bannerX < leftSafe) bannerX = leftSafe;
-    if (bannerX + bannerW > rightSafe) bannerX = Math.max(leftSafe, rightSafe - bannerW);
-    const bannerY = 14;
-    const centerX = bannerX + bannerW * 0.5;
+    if (!this.cachedBanner || this.cachedBanner.key !== key) {
+      // Reserve safe horizontal clearance for #return-from-map-btn (left) and .top-action-buttons (right)
+      const leftSafe = this.returnBtnClearance;
+      const rightSafe = Math.max(leftSafe + 240, w - 144);
+      const maxSafeW = rightSafe - leftSafe;
+      const bannerW = Math.min(440, Math.max(240, Math.min(maxSafeW, w - 360)));
+      const bannerH = 46;
+      let bannerX = (w - bannerW) / 2;
+      if (bannerX < leftSafe) bannerX = leftSafe;
+      if (bannerX + bannerW > rightSafe) bannerX = Math.max(leftSafe, rightSafe - bannerW);
+      const bannerY = 14;
+      const pad = 22;
 
-    // Banner drop shadow & slate backing
-    ctx.shadowColor = isLight ? 'rgba(120, 53, 15, 0.22)' : 'rgba(0, 0, 0, 0.75)';
-    ctx.shadowBlur = 14;
-    ctx.shadowOffsetY = 3;
-    ctx.fillStyle = isLight ? 'rgba(255, 251, 235, 0.96)' : 'rgba(18, 14, 11, 0.95)';
-    ctx.beginPath();
-    ctx.roundRect(bannerX, bannerY, bannerW, bannerH, 10);
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.shadowOffsetY = 0;
+      const off = document.createElement('canvas');
+      off.width = Math.max(1, Math.ceil((bannerW + pad * 2) * dpr));
+      off.height = Math.max(1, Math.ceil((bannerH + pad * 2) * dpr));
+      const bctx = off.getContext('2d')!;
+      bctx.scale(dpr, dpr);
 
-    // Gold / Bronze filigree border
-    ctx.strokeStyle = isLight ? '#b45309' : '#d4af37';
-    ctx.lineWidth = 1.8;
-    ctx.shadowColor = isLight ? 'rgba(180, 83, 9, 0.28)' : 'rgba(212, 175, 55, 0.55)';
-    ctx.shadowBlur = 8;
-    ctx.stroke();
-    ctx.shadowBlur = 0;
+      const bx = pad;
+      const by = pad;
+      const centerX = bx + bannerW * 0.5;
 
-    // Header Runic Text
-    ctx.textAlign = 'center';
-    ctx.fillStyle = isLight ? '#92400e' : '#f59e0b';
-    ctx.font = '700 9.5px "Segoe UI Historic", "Segoe UI Symbol", sans-serif';
-    ctx.fillText(
-      `ᚱ ᚨ ᚷ ᚾ ᚨ ᚱ ᛟ ᚲ · ${t('realm_svartalfheim')} · ᛊ ᚹ ᚨ ᚱ ᛏ ᚨ ᛚ ᚠ`,
-      centerX,
-      bannerY + 17,
-      bannerW - 24
-    );
+      // Banner drop shadow & slate backing (baked once with full shadowBlur fidelity)
+      bctx.shadowColor = isLight ? 'rgba(120, 53, 15, 0.22)' : 'rgba(0, 0, 0, 0.75)';
+      bctx.shadowBlur = 14;
+      bctx.shadowOffsetY = 3;
+      bctx.fillStyle = isLight ? 'rgba(255, 251, 235, 0.96)' : 'rgba(18, 14, 11, 0.95)';
+      bctx.beginPath();
+      bctx.roundRect(bx, by, bannerW, bannerH, 10);
+      bctx.fill();
+      bctx.shadowBlur = 0;
+      bctx.shadowOffsetY = 0;
 
-    // Realm Title
-    ctx.fillStyle = isLight ? '#1c1917' : '#fef08a';
-    ctx.font = 'bold 15px "Cinzel", "Outfit", "Inter", serif';
-    ctx.fillText(t('world_svartalfheim'), centerX, bannerY + 36, bannerW - 24);
+      // Gold / Bronze filigree border
+      bctx.strokeStyle = isLight ? '#b45309' : '#d4af37';
+      bctx.lineWidth = 1.8;
+      bctx.shadowColor = isLight ? 'rgba(180, 83, 9, 0.28)' : 'rgba(212, 175, 55, 0.55)';
+      bctx.shadowBlur = 8;
+      bctx.stroke();
+      bctx.shadowBlur = 0;
 
-    ctx.restore();
+      // Header Runic Text
+      bctx.textAlign = 'center';
+      bctx.fillStyle = isLight ? '#92400e' : '#f59e0b';
+      bctx.font = '700 9.5px "Segoe UI Historic", "Segoe UI Symbol", sans-serif';
+      bctx.fillText(
+        `ᚱ ᚨ ᚷ ᚾ ᚨ ᚱ ᛟ ᚲ · ${realmSub} · ᛊ ᚹ ᚨ ᚱ ᛏ ᚨ ᛚ ᚠ`,
+        centerX,
+        by + 17,
+        bannerW - 24
+      );
+
+      // Realm Title
+      bctx.fillStyle = isLight ? '#1c1917' : '#fef08a';
+      bctx.font = 'bold 15px "Cinzel", "Outfit", "Inter", serif';
+      bctx.fillText(worldTitle, centerX, by + 36, bannerW - 24);
+
+      this.cachedBanner = {
+        canvas: off,
+        key,
+        x: bannerX - pad,
+        y: bannerY - pad,
+        w: bannerW + pad * 2,
+        h: bannerH + pad * 2,
+        pad
+      };
+    }
+
+    const cb = this.cachedBanner;
+    ctx.drawImage(cb.canvas, cb.x, cb.y, cb.w, cb.h);
+  }
+
+  private getPedestalSprite(loc: LocationNode, r: number, isLight: boolean, dpr: number) {
+    const key = `${loc.id}|${loc.locked ? 1 : 0}|${r}|${isLight ? 1 : 0}|${dpr}`;
+    const existing = this.cachedPedestalSprites.get(key);
+    if (existing) return existing;
+
+    const activeGemColor = isLight ? (loc.lightGemColor || loc.gemColor) : loc.gemColor;
+    const w = Math.ceil(r * 3.2) + 16;
+    const h = Math.ceil(r * 1.6) + 32;
+    const ox = w * 0.5;
+    const oy = h * 0.5 - 4;
+    const off = document.createElement('canvas');
+    off.width = Math.max(1, Math.ceil(w * dpr));
+    off.height = Math.max(1, Math.ceil(h * dpr));
+    const pctx = off.getContext('2d')!;
+    pctx.scale(dpr, dpr);
+
+    // 1. Terrain Contact Shadow
+    pctx.beginPath();
+    pctx.ellipse(ox, oy + 14, r * 1.35, r * 0.44, 0, 0, Math.PI * 2);
+    const shadowGrad = pctx.createRadialGradient(ox, oy + 14, 2, ox, oy + 14, r * 1.35);
+    shadowGrad.addColorStop(0, isLight ? 'rgba(69, 26, 3, 0.48)' : 'rgba(0, 0, 0, 0.70)');
+    shadowGrad.addColorStop(0.6, isLight ? 'rgba(69, 26, 3, 0.22)' : 'rgba(0, 0, 0, 0.40)');
+    shadowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    pctx.fillStyle = shadowGrad;
+    pctx.fill();
+
+    // Subdued dormant boundary ring for locked locations
+    if (loc.locked) {
+      pctx.beginPath();
+      pctx.ellipse(ox, oy + 12, r * 1.15, r * 0.42, 0, 0, Math.PI * 2);
+      pctx.strokeStyle = isLight ? 'rgba(120, 53, 15, 0.35)' : 'rgba(120, 113, 108, 0.30)';
+      pctx.lineWidth = 1.2;
+      pctx.stroke();
+    }
+
+    // 3. Tiered Carved Dwarven Stone Plinth
+    const plinthW = r * 1.15;
+    const plinthH = r * 0.42;
+    const plinthDepth = 9;
+
+    pctx.beginPath();
+    pctx.ellipse(ox, oy + 12, plinthW, plinthH, 0, 0, Math.PI);
+    pctx.lineTo(ox - plinthW, oy + 12 - plinthDepth);
+    pctx.ellipse(ox, oy + 12 - plinthDepth, plinthW, plinthH, 0, Math.PI, 0, true);
+    pctx.closePath();
+    const rimGrad = pctx.createLinearGradient(ox, oy, ox, oy + 16);
+    rimGrad.addColorStop(0, isLight ? '#785f4e' : '#231812');
+    rimGrad.addColorStop(1, isLight ? '#45352b' : '#120d09');
+    pctx.fillStyle = rimGrad;
+    pctx.fill();
+    pctx.strokeStyle = '#b45309';
+    pctx.lineWidth = 1;
+    pctx.stroke();
+
+    pctx.beginPath();
+    pctx.ellipse(ox, oy + 12 - plinthDepth, plinthW, plinthH, 0, 0, Math.PI * 2);
+    const topGrad = pctx.createRadialGradient(ox, oy + 12 - plinthDepth, 2, ox, oy + 12 - plinthDepth, plinthW);
+    topGrad.addColorStop(0, isLight ? '#e7dac6' : '#3a2b22');
+    topGrad.addColorStop(1, isLight ? '#a88c72' : '#1e140e');
+    pctx.fillStyle = topGrad;
+    pctx.fill();
+    pctx.strokeStyle = isLight ? '#b45309' : '#d4af37';
+    pctx.lineWidth = 1.4;
+    pctx.stroke();
+
+    pctx.beginPath();
+    pctx.ellipse(ox, oy + 12 - plinthDepth, plinthW * 0.65, plinthH * 0.65, 0, 0, Math.PI * 2);
+    pctx.strokeStyle = activeGemColor;
+    pctx.lineWidth = 1.3;
+    pctx.stroke();
+
+    const entry = { canvas: off, w, h, ox, oy };
+    this.cachedPedestalSprites.set(key, entry);
+    return entry;
   }
 
   // ── GROUNDED ISOMETRIC STONE PEDESTAL ON TERRAIN ──
@@ -1076,80 +1237,229 @@ export class MapMenu {
     time: number,
     isLight: boolean
   ) {
-    ctx.save();
     const activeGemColor = isLight ? (loc.lightGemColor || loc.gemColor) : loc.gemColor;
+    const ped = this.getPedestalSprite(loc, r, isLight, getEffectiveDpr());
+    ctx.drawImage(ped.canvas, lx - ped.ox, ly - ped.oy, ped.w, ped.h);
 
-    // 1. Terrain Contact Shadow (soft diffuse ellipse directly on cavern floor)
-    ctx.beginPath();
-    ctx.ellipse(lx, ly + 14, r * 1.35 + loc.hover * 4, r * 0.44, 0, 0, Math.PI * 2);
-    const shadowGrad = ctx.createRadialGradient(lx, ly + 14, 2, lx, ly + 14, r * 1.35 + loc.hover * 4);
-    shadowGrad.addColorStop(0, isLight ? 'rgba(69, 26, 3, 0.48)' : 'rgba(0, 0, 0, 0.70)');
-    shadowGrad.addColorStop(0.6, isLight ? 'rgba(69, 26, 3, 0.22)' : 'rgba(0, 0, 0, 0.40)');
-    shadowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = shadowGrad;
-    ctx.fill();
-
-    // 2. Tactical Action-Inviting Ground Radar Pulse
+    // Tactical Action-Inviting Ground Radar Pulse (unlocked only)
     if (!loc.locked) {
       const pingPhase = ((time * 0.7 + loc.px * 6) % 1);
       const pingR = (r * 1.1) + pingPhase * (r * 0.9);
       const pingAlpha = (1 - pingPhase) * (0.40 + loc.hover * 0.45);
+      ctx.save();
       ctx.beginPath();
       ctx.ellipse(lx, ly + 12, pingR * 1.3, pingR * 0.46, 0, 0, Math.PI * 2);
       ctx.strokeStyle = activeGemColor;
       ctx.globalAlpha = pingAlpha;
       ctx.lineWidth = isLight ? 2.1 : 1.8;
       ctx.stroke();
-      ctx.globalAlpha = 1.0;
-    } else {
-      // Subdued dormant boundary ring
-      ctx.beginPath();
-      ctx.ellipse(lx, ly + 12, r * 1.15, r * 0.42, 0, 0, Math.PI * 2);
-      ctx.strokeStyle = isLight ? 'rgba(120, 53, 15, 0.35)' : 'rgba(120, 113, 108, 0.30)';
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  private getCrestBaseSprite(loc: LocationNode, r: number, isLight: boolean, isFrontier: boolean, dpr: number) {
+    const key = `${loc.id}|${loc.locked ? 1 : 0}|${isFrontier ? 1 : 0}|${r}|${isLight ? 1 : 0}|${dpr}`;
+    const existing = this.cachedCrestBaseSprites.get(key);
+    if (existing) return existing;
+
+    const activeGemColor = isLight ? (loc.lightGemColor || loc.gemColor) : loc.gemColor;
+    const pad = 20;
+    const size = Math.ceil((r + pad) * 2);
+    const half = size * 0.5;
+    const off = document.createElement('canvas');
+    off.width = Math.max(1, Math.ceil(size * dpr));
+    off.height = Math.max(1, Math.ceil(size * dpr));
+    const sctx = off.getContext('2d')!;
+    sctx.scale(dpr, dpr);
+
+    // 2. Outer Heavy Dwarven Brass Medallion Frame (with baked glow — zero per-frame shadowBlur)
+    sctx.beginPath();
+    sctx.arc(half, half, r + 4, 0, Math.PI * 2);
+    sctx.fillStyle = isLight ? '#e7d8bb' : '#1f1610';
+    sctx.fill();
+    sctx.strokeStyle = isLight ? '#b45309' : '#d4af37';
+    sctx.lineWidth = 2.4;
+    sctx.shadowColor = activeGemColor;
+    sctx.shadowBlur = isFrontier && !loc.locked ? 10 : 6;
+    sctx.stroke();
+    sctx.shadowBlur = 0;
+
+    // Decorative Dwarven Rivets / Corner Clamps at 8 points
+    sctx.fillStyle = isLight ? '#b45309' : '#f59e0b';
+    for (let rv = 0; rv < 8; rv++) {
+      const rva = (rv * Math.PI * 2) / 8;
+      const rvx = half + Math.cos(rva) * (r + 4);
+      const rvy = half + Math.sin(rva) * (r + 4);
+      sctx.beginPath();
+      sctx.arc(rvx, rvy, 1.8, 0, Math.PI * 2);
+      sctx.fill();
     }
 
-    // 3. Tiered Carved Dwarven Stone Plinth (isometric octagon / ellipse)
-    const plinthW = r * 1.15;
-    const plinthH = r * 0.42;
-    const plinthDepth = 9;
+    // 3. Inner Medallion Backing Disc with Element Gradient
+    sctx.beginPath();
+    sctx.arc(half, half, r, 0, Math.PI * 2);
+    const coreGrad = sctx.createRadialGradient(half, half - r * 0.3, 2, half, half, r);
+    if (loc.type === 'capital') {
+      coreGrad.addColorStop(0, isLight ? '#fef08a' : '#78350f');
+      coreGrad.addColorStop(1, isLight ? '#ca8a04' : '#2e1065');
+    } else if (loc.type === 'waterfall') {
+      coreGrad.addColorStop(0, isLight ? '#e0f2fe' : '#0369a1');
+      coreGrad.addColorStop(1, isLight ? '#38bdf8' : '#0c4a6e');
+    } else if (loc.id === 'sindris-forge') {
+      coreGrad.addColorStop(0, isLight ? '#fed7aa' : '#9a3412');
+      coreGrad.addColorStop(1, isLight ? '#ea580c' : '#18181b');
+    } else if (loc.id === 'ivaldis-workshop') {
+      coreGrad.addColorStop(0, isLight ? '#f3e8ff' : '#6b21a8');
+      coreGrad.addColorStop(1, isLight ? '#c084fc' : '#1e1b4b');
+    } else {
+      coreGrad.addColorStop(0, isLight ? '#fef3c7' : '#92400e');
+      coreGrad.addColorStop(1, isLight ? '#b45309' : '#1c1917');
+    }
+    sctx.fillStyle = coreGrad;
+    sctx.fill();
 
-    // Base tier 3D rim depth
-    ctx.beginPath();
-    ctx.ellipse(lx, ly + 12, plinthW, plinthH, 0, 0, Math.PI);
-    ctx.lineTo(lx - plinthW, ly + 12 - plinthDepth);
-    ctx.ellipse(lx, ly + 12 - plinthDepth, plinthW, plinthH, 0, Math.PI, 0, true);
-    ctx.closePath();
-    const rimGrad = ctx.createLinearGradient(lx, ly, lx, ly + 16);
-    rimGrad.addColorStop(0, isLight ? '#785f4e' : '#231812');
-    rimGrad.addColorStop(1, isLight ? '#45352b' : '#120d09');
-    ctx.fillStyle = rimGrad;
-    ctx.fill();
-    ctx.strokeStyle = '#b45309';
-    ctx.lineWidth = 1;
-    ctx.stroke();
+    // Bake static interior geometry of EVERY crest once inside the disc clip (eliminates all per-frame ctx.clip() & gradients!)
+    const hasStaticInterior = loc.id === 'nidavellir' || loc.id === 'jarnsmida-quarry';
+    sctx.save();
+    sctx.beginPath();
+    sctx.arc(half, half, r - 0.5, 0, Math.PI * 2);
+    sctx.clip();
+    if (loc.locked) sctx.globalAlpha = 0.82;
+    switch (loc.id) {
+      case 'nidavellir':
+        this.drawNidavellirCrest(sctx, half, half, r, 0, 0, isLight);
+        break;
+      case 'jarnsmida-quarry':
+        this.drawJarnsmidaQuarryCrest(sctx, half, half, r, 0, 0, isLight);
+        break;
+      case 'sindris-forge':
+        this.drawSindriForgeCrestStatic(sctx, half, half, r, isLight);
+        break;
+      case 'andvaris-falls':
+        this.drawAndvariFallsCrestStatic(sctx, half, half, r, isLight);
+        break;
+      case 'althjofs-wheel':
+        this.drawAlthjofsWheelCrestStatic(sctx, half, half, r, isLight);
+        break;
+      case 'dvalins-depths':
+        this.drawDvalinsDepthsCrestStatic(sctx, half, half, r, isLight);
+        break;
+      case 'ivaldis-workshop':
+        this.drawIvaldiWorkshopCrestStatic(sctx, half, half, r, isLight);
+        break;
+      default:
+        this.drawNidavellirCrest(sctx, half, half, r, 0, 0, isLight);
+        break;
+    }
+    sctx.restore();
 
-    // Upper Plinth Top Face
-    ctx.beginPath();
-    ctx.ellipse(lx, ly + 12 - plinthDepth, plinthW, plinthH, 0, 0, Math.PI * 2);
-    const topGrad = ctx.createRadialGradient(lx, ly + 12 - plinthDepth, 2, lx, ly + 12 - plinthDepth, plinthW);
-    topGrad.addColorStop(0, isLight ? '#e7dac6' : '#3a2b22');
-    topGrad.addColorStop(1, isLight ? '#a88c72' : '#1e140e');
-    ctx.fillStyle = topGrad;
-    ctx.fill();
-    ctx.strokeStyle = isLight ? '#b45309' : '#d4af37';
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
+    const entry = { canvas: off, size, hasStaticInterior };
+    this.cachedCrestBaseSprites.set(key, entry);
+    return entry;
+  }
 
-    // Inset glowing elemental runic vein on plinth surface
-    ctx.beginPath();
-    ctx.ellipse(lx, ly + 12 - plinthDepth, plinthW * 0.65, plinthH * 0.65, 0, 0, Math.PI * 2);
-    ctx.strokeStyle = activeGemColor;
-    ctx.lineWidth = 1.3;
-    ctx.stroke();
+  private getLockedOverlaySprite(r: number, isLight: boolean, dpr: number) {
+    const key = `${r}|${isLight ? 1 : 0}|${dpr}`;
+    const existing = this.cachedLockOverlaySprites.get(key);
+    if (existing) return existing;
 
-    ctx.restore();
+    const size = Math.ceil((r + 12) * 2);
+    const half = size * 0.5;
+    const off = document.createElement('canvas');
+    off.width = Math.max(1, Math.ceil(size * dpr));
+    off.height = Math.max(1, Math.ceil(size * dpr));
+    const lctx = off.getContext('2d')!;
+    lctx.scale(dpr, dpr);
+
+    // 1. Slender, semi-translucent forged mithril/gold chains baked once
+    lctx.save();
+    lctx.globalAlpha = isLight ? 0.72 : 0.55;
+    lctx.strokeStyle = isLight ? 'rgba(69, 26, 3, 0.55)' : 'rgba(20, 16, 12, 0.4)';
+    lctx.lineWidth = 2.6;
+    lctx.beginPath();
+    lctx.moveTo(half - r * 0.72, half - r * 0.55);
+    lctx.lineTo(half + r * 0.72, half + r * 0.55);
+    lctx.moveTo(half + r * 0.72, half - r * 0.55);
+    lctx.lineTo(half - r * 0.72, half + r * 0.55);
+    lctx.stroke();
+
+    lctx.strokeStyle = isLight ? '#d97706' : '#fef08a';
+    lctx.lineWidth = 1.6;
+    lctx.setLineDash([4, 4]);
+    lctx.beginPath();
+    lctx.moveTo(half - r * 0.72, half - r * 0.55);
+    lctx.lineTo(half + r * 0.72, half + r * 0.55);
+    lctx.moveTo(half + r * 0.72, half - r * 0.55);
+    lctx.lineTo(half - r * 0.72, half + r * 0.55);
+    lctx.stroke();
+    lctx.restore();
+
+    // 2. Padlock sprite baked together with chains
+    const padlockSprite = MapMenu.getPadlockSprite(isLight, dpr);
+    lctx.drawImage(padlockSprite, half - 26, half - 22, 52, 52);
+
+    const entry = { canvas: off, size };
+    this.cachedLockOverlaySprites.set(key, entry);
+    return entry;
+  }
+
+  private getWaypointBadgeSprite(text: string, locked: boolean, isLight: boolean, dpr: number) {
+    const key = `${text}|${locked ? 1 : 0}|${isLight ? 1 : 0}|${dpr}`;
+    const existing = this.cachedBadgeSprites.get(key);
+    if (existing) return existing;
+
+    this.ctx.save();
+    this.ctx.font = 'bold 8.5px sans-serif';
+    const badgeW = Math.max(48, Math.ceil(this.ctx.measureText(text).width + 12));
+    this.ctx.restore();
+
+    const badgeH = 16;
+    const pad = 10;
+    const w = badgeW + pad * 2;
+    const h = badgeH + pad * 2;
+    const off = document.createElement('canvas');
+    off.width = Math.max(1, Math.ceil(w * dpr));
+    off.height = Math.max(1, Math.ceil(h * dpr));
+    const bctx = off.getContext('2d')!;
+    bctx.scale(dpr, dpr);
+    bctx.translate(w * 0.5, h * 0.5);
+
+    if (locked) {
+      bctx.fillStyle = isLight ? 'rgba(255, 251, 235, 0.96)' : 'rgba(24, 18, 14, 0.94)';
+      bctx.beginPath();
+      bctx.roundRect(-badgeW * 0.5, -8, badgeW, 16, 4);
+      bctx.fill();
+      bctx.strokeStyle = isLight ? '#b45309' : '#d4af37';
+      bctx.lineWidth = 1.2;
+      bctx.shadowColor = isLight ? 'rgba(180, 83, 9, 0.25)' : 'rgba(212, 175, 55, 0.4)';
+      bctx.shadowBlur = 6;
+      bctx.stroke();
+      bctx.shadowBlur = 0;
+
+      bctx.font = 'bold 8.5px sans-serif';
+      bctx.textAlign = 'center';
+      bctx.textBaseline = 'middle';
+      bctx.fillStyle = isLight ? '#78350f' : '#fef08a';
+      bctx.fillText(text, 0, 0);
+    } else {
+      bctx.fillStyle = isLight ? 'rgba(236, 253, 245, 0.96)' : 'rgba(14, 30, 24, 0.94)';
+      bctx.beginPath();
+      bctx.roundRect(-badgeW * 0.5, -8, badgeW, 16, 4);
+      bctx.fill();
+      bctx.strokeStyle = isLight ? '#0f766e' : '#2dd4bf';
+      bctx.lineWidth = 1.2;
+      bctx.stroke();
+
+      bctx.font = 'bold 8.5px sans-serif';
+      bctx.textAlign = 'center';
+      bctx.textBaseline = 'middle';
+      bctx.fillStyle = isLight ? '#115e59' : '#99f6e4';
+      bctx.fillText(text, 0, 0);
+    }
+
+    const entry = { canvas: off, w, h };
+    this.cachedBadgeSprites.set(key, entry);
+    return entry;
   }
 
   // ── ELEVATED 3D CREST STANDARD WITH BESPOKE VECTOR ARTWORK ──
@@ -1164,6 +1474,7 @@ export class MapMenu {
     isFrontier: boolean = false
   ) {
     ctx.save();
+    const dpr = getEffectiveDpr();
     const activeGemColor = isLight ? (loc.lightGemColor || loc.gemColor) : loc.gemColor;
 
     // Vertical tactile floating lift on hover and idle
@@ -1176,8 +1487,17 @@ export class MapMenu {
     ctx.fillStyle = isLight ? 'rgba(69, 26, 3, 0.32)' : 'rgba(0, 0, 0, 0.42)';
     ctx.fill();
 
-    // 1. Rotating Elder Futhark Reticle on Hover
+    // 1. Rotating Elder Futhark Reticle on Hover + Soft Outer Hover Halo (zero shadowBlur)
     if (loc.hover > 0.05) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(lx, cy, r + 4, 0, Math.PI * 2);
+      ctx.strokeStyle = activeGemColor;
+      ctx.globalAlpha = loc.hover * 0.32;
+      ctx.lineWidth = 10 + loc.hover * 6;
+      ctx.stroke();
+      ctx.restore();
+
       ctx.save();
       ctx.translate(lx, cy);
       ctx.rotate(time * 0.65);
@@ -1209,100 +1529,45 @@ export class MapMenu {
       ctx.restore();
     }
 
-    // 2. Outer Heavy Dwarven Brass Medallion Frame
-    ctx.beginPath();
-    ctx.arc(lx, cy, r + 4, 0, Math.PI * 2);
-    ctx.fillStyle = isLight ? '#e7d8bb' : '#1f1610';
-    ctx.fill();
-    ctx.strokeStyle = isLight ? '#b45309' : '#d4af37';
-    ctx.lineWidth = 2.4;
-    ctx.shadowColor = activeGemColor;
-    ctx.shadowBlur = (isFrontier && !loc.locked ? 10 : 6) + loc.hover * 16;
-    ctx.stroke();
-    ctx.shadowBlur = 0;
+    // 2 & 3. Cached Outer Heavy Dwarven Brass Medallion Frame + Core Gradient (+ static interior)
+    const crestBase = this.getCrestBaseSprite(loc, r, isLight, isFrontier, dpr);
+    ctx.drawImage(crestBase.canvas, lx - crestBase.size * 0.5, cy - crestBase.size * 0.5, crestBase.size, crestBase.size);
 
-    // Decorative Dwarven Rivets / Corner Clamps at 8 points
-    ctx.fillStyle = isLight ? '#b45309' : '#f59e0b';
-    for (let rv = 0; rv < 8; rv++) {
-      const rva = (rv * Math.PI * 2) / 8;
-      const rvx = lx + Math.cos(rva) * (r + 4);
-      const rvy = cy + Math.sin(rva) * (r + 4);
-      ctx.beginPath();
-      ctx.arc(rvx, rvy, 1.8, 0, Math.PI * 2);
-      ctx.fill();
+    if (!crestBase.hasStaticInterior) {
+      // Dynamic accents stay strictly inside crest radius r — zero per-frame ctx.clip() needed!
+      if (loc.locked) {
+        ctx.globalAlpha = 0.82;
+      }
+
+      switch (loc.id) {
+        case 'sindris-forge':
+          this.drawSindriForgeCrest(ctx, lx, cy, r, time, loc.hover, isLight);
+          break;
+        case 'andvaris-falls':
+          this.drawAndvariFallsCrest(ctx, lx, cy, r, time, loc.hover, isLight);
+          break;
+        case 'althjofs-wheel':
+          this.drawAlthjofsWheelCrest(ctx, lx, cy, r, time, loc.hover, isLight);
+          break;
+        case 'dvalins-depths':
+          this.drawDvalinsDepthsCrest(ctx, lx, cy, r, time, loc.hover, isLight);
+          break;
+        case 'ivaldis-workshop':
+          this.drawIvaldiWorkshopCrest(ctx, lx, cy, r, time, loc.hover, isLight);
+          break;
+        default:
+          break;
+      }
+
+      if (loc.locked) {
+        ctx.globalAlpha = 1.0;
+      }
     }
 
-    // 3. Inner Medallion Backing Disc with Element Gradient
-    ctx.beginPath();
-    ctx.arc(lx, cy, r, 0, Math.PI * 2);
-    const coreGrad = ctx.createRadialGradient(lx, cy - r * 0.3, 2, lx, cy, r);
-    if (loc.type === 'capital') {
-      coreGrad.addColorStop(0, isLight ? '#fef08a' : '#78350f');
-      coreGrad.addColorStop(1, isLight ? '#ca8a04' : '#2e1065');
-    } else if (loc.type === 'waterfall') {
-      coreGrad.addColorStop(0, isLight ? '#e0f2fe' : '#0369a1');
-      coreGrad.addColorStop(1, isLight ? '#38bdf8' : '#0c4a6e');
-    } else if (loc.id === 'sindris-forge') {
-      coreGrad.addColorStop(0, isLight ? '#fed7aa' : '#9a3412');
-      coreGrad.addColorStop(1, isLight ? '#ea580c' : '#18181b');
-    } else if (loc.id === 'ivaldis-workshop') {
-      coreGrad.addColorStop(0, isLight ? '#f3e8ff' : '#6b21a8');
-      coreGrad.addColorStop(1, isLight ? '#c084fc' : '#1e1b4b');
-    } else {
-      coreGrad.addColorStop(0, isLight ? '#fef3c7' : '#92400e');
-      coreGrad.addColorStop(1, isLight ? '#b45309' : '#1c1917');
-    }
-    ctx.fillStyle = coreGrad;
-    ctx.fill();
-
-    // Clip within crest disc for crisp interior rendering
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(lx, cy, r - 0.5, 0, Math.PI * 2);
-    ctx.clip();
-
+    // If locked, draw cached crossed chains + padlock sprite and pulsing keyhole
     if (loc.locked) {
-      ctx.globalAlpha = 0.82;
+      this.drawDwarvenLock(ctx, lx, cy, r, time, isLight, dpr);
     }
-
-    // Dispatch to bespoke handcrafted vector renderer
-    switch (loc.id) {
-      case 'nidavellir':
-        this.drawNidavellirCrest(ctx, lx, cy, r, time, loc.hover, isLight);
-        break;
-      case 'sindris-forge':
-        this.drawSindriForgeCrest(ctx, lx, cy, r, time, loc.hover, isLight);
-        break;
-      case 'andvaris-falls':
-        this.drawAndvariFallsCrest(ctx, lx, cy, r, time, loc.hover, isLight);
-        break;
-      case 'althjofs-wheel':
-        this.drawAlthjofsWheelCrest(ctx, lx, cy, r, time, loc.hover, isLight);
-        break;
-      case 'dvalins-depths':
-        this.drawDvalinsDepthsCrest(ctx, lx, cy, r, time, loc.hover, isLight);
-        break;
-      case 'jarnsmida-quarry':
-        this.drawJarnsmidaQuarryCrest(ctx, lx, cy, r, time, loc.hover, isLight);
-        break;
-      case 'ivaldis-workshop':
-        this.drawIvaldiWorkshopCrest(ctx, lx, cy, r, time, loc.hover, isLight);
-        break;
-      default:
-        this.drawNidavellirCrest(ctx, lx, cy, r, time, loc.hover, isLight);
-        break;
-    }
-
-    if (loc.locked) {
-      ctx.globalAlpha = 1.0;
-    }
-
-    // If locked, draw heavy crossed dwarven iron chains and padlock
-    if (loc.locked) {
-      this.drawDwarvenLock(ctx, lx, cy, r, time, isLight);
-    }
-
-    ctx.restore();
 
     // Inner gold hairline bezel ring
     ctx.beginPath();
@@ -1311,30 +1576,11 @@ export class MapMenu {
     ctx.lineWidth = 1.2;
     ctx.stroke();
 
-    // 4. Waypoint Beacon: Frontier diamond, Secured badge, or Padlock badge
+    // 4. Waypoint Beacon: Frontier diamond, Secured badge, or Padlock badge (cached sprites)
     if (loc.locked) {
       const lockY = cy - r - 13;
-      const lockBadgeText = `🔒 ${t('level_abbr')} ${loc.level}`;
-      ctx.save();
-      ctx.translate(lx, lockY);
-      ctx.font = 'bold 8.5px sans-serif';
-      const badgeW = Math.max(48, Math.ceil(ctx.measureText(lockBadgeText).width + 12));
-      ctx.fillStyle = isLight ? 'rgba(255, 251, 235, 0.96)' : 'rgba(24, 18, 14, 0.94)';
-      ctx.beginPath();
-      ctx.roundRect(-badgeW * 0.5, -8, badgeW, 16, 4);
-      ctx.fill();
-      ctx.strokeStyle = isLight ? '#b45309' : '#d4af37';
-      ctx.lineWidth = 1.2;
-      ctx.shadowColor = isLight ? 'rgba(180, 83, 9, 0.25)' : 'rgba(212, 175, 55, 0.4)';
-      ctx.shadowBlur = 6;
-      ctx.stroke();
-      ctx.shadowBlur = 0;
-
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = isLight ? '#78350f' : '#fef08a';
-      ctx.fillText(lockBadgeText, 0, 0);
-      ctx.restore();
+      const badge = this.getWaypointBadgeSprite(`🔒 ${t('level_abbr')} ${loc.level}`, true, isLight, dpr);
+      ctx.drawImage(badge.canvas, lx - badge.w * 0.5, lockY - badge.h * 0.5, badge.w, badge.h);
     } else if (isFrontier) {
       // Active Campaign Frontier Beacon: Pulsing Golden Battle Diamond
       const beaconY = cy - r - 14;
@@ -1379,69 +1625,21 @@ export class MapMenu {
     } else {
       // Previously Conquered / Replayable Stronghold Badge
       const badgeY = cy - r - 13;
-      const securedBadgeText = `✦ ${t('level_abbr')} ${loc.level}`;
-      ctx.save();
-      ctx.translate(lx, badgeY);
-      ctx.font = 'bold 8.5px sans-serif';
-      const badgeW = Math.max(48, Math.ceil(ctx.measureText(securedBadgeText).width + 12));
-      ctx.fillStyle = isLight ? 'rgba(236, 253, 245, 0.96)' : 'rgba(14, 30, 24, 0.94)';
-      ctx.beginPath();
-      ctx.roundRect(-badgeW * 0.5, -8, badgeW, 16, 4);
-      ctx.fill();
-      ctx.strokeStyle = isLight ? '#0f766e' : '#2dd4bf';
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = isLight ? '#115e59' : '#99f6e4';
-      ctx.fillText(securedBadgeText, 0, 0);
-      ctx.restore();
+      const badge = this.getWaypointBadgeSprite(`✦ ${t('level_abbr')} ${loc.level}`, false, isLight, dpr);
+      ctx.drawImage(badge.canvas, lx - badge.w * 0.5, badgeY - badge.h * 0.5, badge.w, badge.h);
     }
 
     ctx.restore();
   }
 
   // ── FORGED DWARVEN LOCK & HEAVY CHAINS (LOCKED MONUMENT OVERLAY) ──
-  private drawDwarvenLock(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, time: number, isLight: boolean = false) {
-    ctx.save();
-    
-    // 1. Slender, semi-translucent forged mithril/gold chains that reveal the crest art
-    ctx.save();
-    ctx.globalAlpha = isLight ? 0.72 : 0.55;
-
-    // Soft underlying contact line
-    ctx.strokeStyle = isLight ? 'rgba(69, 26, 3, 0.55)' : 'rgba(20, 16, 12, 0.4)';
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    ctx.moveTo(cx - r * 0.72, cy - r * 0.55);
-    ctx.lineTo(cx + r * 0.72, cy + r * 0.55);
-    ctx.moveTo(cx + r * 0.72, cy - r * 0.55);
-    ctx.lineTo(cx - r * 0.72, cy + r * 0.55);
-    ctx.stroke();
-
-    // Gleaming dwarven gold chain links
-    ctx.strokeStyle = isLight ? '#d97706' : '#fef08a';
-    ctx.lineWidth = 1.6;
-    ctx.setLineDash([4, 4]);
-    ctx.beginPath();
-    ctx.moveTo(cx - r * 0.72, cy - r * 0.55);
-    ctx.lineTo(cx + r * 0.72, cy + r * 0.55);
-    ctx.moveTo(cx + r * 0.72, cy - r * 0.55);
-    ctx.lineTo(cx - r * 0.72, cy + r * 0.55);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.restore();
-
-    // 2. Pre-baked Forged Dwarven Brass & Mithril Padlock + Pulsing Keyhole (zero per-frame shadowBlur)
-    const lockH = 15;
-    const lockY = cy + 2;
-    const padlockSprite = MapMenu.getPadlockSprite(isLight, getEffectiveDpr());
-    ctx.drawImage(padlockSprite, cx - 26, cy - 22, 52, 52);
+  private drawDwarvenLock(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, time: number, isLight: boolean = false, dpr: number = getEffectiveDpr()) {
+    const lockSprite = this.getLockedOverlaySprite(r, isLight, dpr);
+    ctx.drawImage(lockSprite.canvas, cx - lockSprite.size * 0.5, cy - lockSprite.size * 0.5, lockSprite.size, lockSprite.size);
 
     // Glowing Crimson/Amber Rune Keyhole (Ward of sealing)
     const keyholePulse = Math.sin(time * 3.5) * 0.25 + 0.75;
-    const khY = lockY + lockH * 0.42;
+    const khY = cy + 2 + 15 * 0.42;
     ctx.fillStyle = `rgba(239, 68, 68, ${0.32 * keyholePulse})`;
     ctx.beginPath();
     ctx.arc(cx, khY + 1.0, 5.2, 0, Math.PI * 2);
@@ -1451,8 +1649,6 @@ export class MapMenu {
     ctx.arc(cx, khY, 2.0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillRect(cx - 0.9, khY, 1.8, 3.2);
-
-    ctx.restore();
   }
 
   // ── 1. NIDAVELLIR: ROYAL DWARVEN CITADEL, KING'S HORNED CROWN & CROSSED WARAXES ──
@@ -1582,11 +1778,9 @@ export class MapMenu {
   }
 
   // ── 2. SINDRI'S FORGE: ROARING DRAGONFIRE, MASTERWORK ANVIL, STRIKING HAMMER & SPARKS ──
-  private drawSindriForgeCrest(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, time: number, hover: number, _isLight: boolean) {
+  private drawSindriForgeCrestStatic(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, _isLight: boolean) {
     ctx.save();
-    // 1. Roaring background forge fire flames
-    ctx.save();
-    const flamePulse = Math.sin(time * 6) * 2;
+    // 1. Roaring background forge fire flames (baked once)
     const flameGrad = ctx.createLinearGradient(cx, cy + r * 0.4, cx, cy - r * 0.8);
     flameGrad.addColorStop(0, 'rgba(239, 68, 68, 0.85)');
     flameGrad.addColorStop(0.5, 'rgba(245, 158, 11, 0.7)');
@@ -1594,12 +1788,11 @@ export class MapMenu {
     ctx.fillStyle = flameGrad;
     ctx.beginPath();
     ctx.moveTo(cx - r * 0.6, cy + r * 0.3);
-    ctx.quadraticCurveTo(cx - r * 0.4, cy - r * 0.5 + flamePulse, cx - r * 0.2, cy - r * 0.7);
-    ctx.quadraticCurveTo(cx, cy - r * 0.4, cx + r * 0.1, cy - r * 0.75 - flamePulse);
+    ctx.quadraticCurveTo(cx - r * 0.4, cy - r * 0.5, cx - r * 0.2, cy - r * 0.7);
+    ctx.quadraticCurveTo(cx, cy - r * 0.4, cx + r * 0.1, cy - r * 0.75);
     ctx.quadraticCurveTo(cx + r * 0.3, cy - r * 0.45, cx + r * 0.6, cy + r * 0.3);
     ctx.closePath();
     ctx.fill();
-    ctx.restore();
 
     // 2. Oak anvil stump block
     const stumpW = r * 0.75;
@@ -1608,7 +1801,6 @@ export class MapMenu {
     const stumpY = cy + r * 0.35;
     ctx.fillStyle = '#451a03';
     ctx.fillRect(stumpX, stumpY, stumpW, stumpH);
-    // Iron band on stump
     ctx.fillStyle = '#27272a';
     ctx.fillRect(stumpX - 1, stumpY + stumpH * 0.3, stumpW + 2, 4);
 
@@ -1619,18 +1811,12 @@ export class MapMenu {
     const ay = stumpY - anvilH;
 
     ctx.beginPath();
-    // Horn pointing left
     ctx.moveTo(ax - 2, ay + 3);
     ctx.quadraticCurveTo(ax + anvilW * 0.25, ay + 2, ax + anvilW * 0.28, ay);
-    // Anvil face (top flat)
     ctx.lineTo(ax + anvilW * 0.85, ay);
-    // Right heel
     ctx.lineTo(ax + anvilW * 0.88, ay + 7);
-    // Waist curve in
     ctx.quadraticCurveTo(ax + anvilW * 0.65, ay + anvilH * 0.55, ax + anvilW * 0.8, ay + anvilH);
-    // Base
     ctx.lineTo(ax + anvilW * 0.2, ay + anvilH);
-    // Left waist curve
     ctx.quadraticCurveTo(ax + anvilW * 0.35, ay + anvilH * 0.55, ax - 2, ay + 3);
     ctx.closePath();
 
@@ -1644,66 +1830,50 @@ export class MapMenu {
     ctx.lineWidth = 1.2;
     ctx.stroke();
 
-    // Molten red/orange glowing strike surface on anvil
     ctx.fillStyle = '#ff5722';
     ctx.fillRect(ax + anvilW * 0.35, ay, anvilW * 0.45, 2.5);
+    ctx.restore();
+  }
 
-    // 4. Striking Warhammer of Sindri
+  private drawSindriForgeCrest(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, time: number, hover: number, _isLight: boolean) {
+    const ay = cy + r * 0.35 - r * 0.45;
+    // Striking Warhammer of Sindri (fits inside crest disc — zero clip/gradients!)
     const strikePhase = Math.sin(time * 4);
     const hammerAngle = -0.45 + (hover > 0.05 ? strikePhase * 0.25 : strikePhase * 0.12);
     ctx.save();
     ctx.translate(cx + 4, ay);
     ctx.rotate(hammerAngle);
-    // Handle
     ctx.fillStyle = '#78350f';
-    ctx.fillRect(-2, -r * 0.75, 4, r * 0.75);
-    // Leather wrap grip
+    ctx.fillRect(-2, -r * 0.72, 4, r * 0.72);
     ctx.fillStyle = '#b45309';
-    ctx.fillRect(-2.5, -r * 0.65, 5, r * 0.35);
-    // Heavy Steel Hammer Head
+    ctx.fillRect(-2.5, -r * 0.62, 5, r * 0.34);
     ctx.fillStyle = '#3f3f46';
-    ctx.fillRect(-10, -r * 0.88, 20, 11);
+    ctx.fillRect(-10, -r * 0.82, 20, 11);
     ctx.strokeStyle = '#ffd700';
     ctx.lineWidth = 1;
-    ctx.strokeRect(-10, -r * 0.88, 20, 11);
-    // Runic engraving on hammer head
-    ctx.fillStyle = '#fbbf24';
-    ctx.font = 'bold 8px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('ᛊ', 0, -r * 0.88 + 5.5);
+    ctx.strokeRect(-10, -r * 0.82, 20, 11);
     ctx.restore();
 
-    // 5. Radiating Spark Bursts from Strike Point
+    // Radiating Spark Bursts from Strike Point (batched into 1 stroke call!)
     const sparkOriginX = cx + 8;
     const sparkOriginY = ay + 1;
     const numSparks = 6;
     ctx.strokeStyle = '#fef08a';
     ctx.lineWidth = 1.2;
+    ctx.beginPath();
     for (let s = 0; s < numSparks; s++) {
       const sparkAngle = -Math.PI * 0.15 - (s / numSparks) * Math.PI * 0.85 + Math.sin(time * 12 + s) * 0.2;
       const sparkDist = 6 + (Math.sin(time * 8 + s * 2) * 0.5 + 0.5) * 14;
-      ctx.beginPath();
       ctx.moveTo(sparkOriginX, sparkOriginY);
       ctx.lineTo(sparkOriginX + Math.cos(sparkAngle) * sparkDist, sparkOriginY + Math.sin(sparkAngle) * sparkDist);
-      ctx.stroke();
     }
-
-    ctx.restore();
+    ctx.stroke();
   }
 
   // ── 3. ANDVARI'S FALLS: CURSED GOLDEN RING (ANDVARANAUT) & MYSTICAL WATERFALL ──
-  private drawAndvariFallsCrest(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, time: number, _hover: number, isLight: boolean) {
+  private drawAndvariFallsCrestStatic(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, isLight: boolean) {
     ctx.save();
-    // 1. Cascading subterranean water torrents
-    ctx.save();
-    const waterGrad = ctx.createLinearGradient(cx, cy - r * 0.8, cx, cy + r * 0.8);
-    waterGrad.addColorStop(0, '#0284c7');
-    waterGrad.addColorStop(0.5, '#0ea5e9');
-    waterGrad.addColorStop(1, '#0369a1');
-    ctx.fillStyle = waterGrad;
-
-    // Waterfall streams
+    // 1. Cascading subterranean waterfall streams (baked once)
     for (let stream = -2; stream <= 2; stream++) {
       const sx = cx + stream * 8;
       ctx.strokeStyle = isLight
@@ -1712,65 +1882,59 @@ export class MapMenu {
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.moveTo(sx, cy - r * 0.75);
-      ctx.bezierCurveTo(sx + Math.sin(time * 3 + stream) * 2, cy, sx - 2, cy + r * 0.4, sx, cy + r * 0.7);
+      ctx.bezierCurveTo(sx + (stream % 2 === 0 ? 2 : -2), cy, sx - 2, cy + r * 0.4, sx, cy + r * 0.7);
       ctx.stroke();
     }
-    ctx.restore();
 
-    // 2. Foaming splash pool ripples at base
+    // 2. Foaming splash pool ripples at base (baked once)
     ctx.strokeStyle = isLight ? 'rgba(3, 105, 161, 0.72)' : 'rgba(224, 242, 254, 0.8)';
     ctx.lineWidth = 1.2;
     for (let rip = 1; rip <= 3; rip++) {
-      const ripR = (r * 0.3) + rip * 5 + Math.sin(time * 4 + rip) * 2;
+      const ripR = (r * 0.3) + rip * 5;
       ctx.beginPath();
       ctx.ellipse(cx, cy + r * 0.55, ripR, ripR * 0.32, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
+    ctx.restore();
+  }
 
-    // 3. The Cursed Gold Ring (Andvaranaut)
+  private drawAndvariFallsCrest(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, time: number, _hover: number, _isLight: boolean) {
+    // 3. The Cursed Gold Ring (Andvaranaut — strictly inside disc, zero clip/gradients!)
     const ringR = r * 0.42;
     ctx.save();
     ctx.translate(cx, cy - 2);
     ctx.rotate(time * 0.6);
 
-    // Outer gold ring band
     ctx.beginPath();
     ctx.arc(0, 0, ringR, 0, Math.PI * 2);
+    ctx.lineWidth = 8.5;
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.32)';
+    ctx.stroke();
     ctx.lineWidth = 4.5;
     ctx.strokeStyle = '#ffd700';
-    ctx.shadowColor = '#facc15';
-    ctx.shadowBlur = 8;
     ctx.stroke();
-    ctx.shadowBlur = 0;
 
-    // Inner ring bevel
     ctx.beginPath();
     ctx.arc(0, 0, ringR - 2.5, 0, Math.PI * 2);
     ctx.lineWidth = 1.2;
     ctx.strokeStyle = '#b45309';
     ctx.stroke();
 
-    // Serpent dragon head clasping tail
     ctx.fillStyle = '#f59e0b';
     ctx.beginPath();
     ctx.arc(ringR, 0, 3.8, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#ef4444'; // dragon eye
+    ctx.fillStyle = '#ef4444';
     ctx.fillRect(ringR - 1, -1, 1.5, 1.5);
     ctx.restore();
 
-    // 4. Central Cursed Aquamarine Jewel held in the ring center
+    // 4. Central Cursed Aquamarine Jewel held in ring center (soft layered circle, zero gradient!)
     const gemPulse = Math.sin(time * 3) * 0.15 + 0.85;
-    const gemGlow = ctx.createRadialGradient(cx, cy - 2, 1, cx, cy - 2, 10);
-    gemGlow.addColorStop(0, '#e0f2fe');
-    gemGlow.addColorStop(0.4, '#38bdf8');
-    gemGlow.addColorStop(1, 'rgba(2, 132, 199, 0)');
-    ctx.fillStyle = gemGlow;
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.38)';
     ctx.beginPath();
     ctx.arc(cx, cy - 2, 9 * gemPulse, 0, Math.PI * 2);
     ctx.fill();
 
-    // Faceted crystal diamond
     ctx.fillStyle = '#bae6fd';
     ctx.beginPath();
     ctx.moveTo(cx, cy - 8);
@@ -1782,14 +1946,11 @@ export class MapMenu {
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 0.8;
     ctx.stroke();
-
-    ctx.restore();
   }
 
   // ── 4. ALTHJOF'S WHEEL: ROTATING WATERWHEEL, TIMBER FLUME & DREDGED GOLD ──
-  private drawAlthjofsWheelCrest(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, time: number, _hover: number, _isLight: boolean) {
+  private drawAlthjofsWheelCrestStatic(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, _isLight: boolean) {
     ctx.save();
-    // 1. Churning turquoise water stream background
     const riverGrad = ctx.createLinearGradient(cx - r, cy, cx + r, cy);
     riverGrad.addColorStop(0, '#0f766e');
     riverGrad.addColorStop(0.5, '#14b8a6');
@@ -1797,7 +1958,6 @@ export class MapMenu {
     ctx.fillStyle = riverGrad;
     ctx.fillRect(cx - r * 0.7, cy + r * 0.25, r * 1.4, r * 0.45);
 
-    // 2. Timber Hydraulic Sluice Flume
     ctx.fillStyle = '#78350f';
     ctx.beginPath();
     ctx.moveTo(cx - r * 0.75, cy + r * 0.35);
@@ -1810,7 +1970,6 @@ export class MapMenu {
     ctx.lineWidth = 1.2;
     ctx.stroke();
 
-    // Dredged sparkling gold nuggets in the sluice
     const goldPositions = [[-12, 14], [0, 10], [14, 7]];
     for (const [gx, gy] of goldPositions) {
       ctx.fillStyle = '#ffd700';
@@ -1820,44 +1979,49 @@ export class MapMenu {
       ctx.strokeStyle = '#fef08a';
       ctx.stroke();
     }
+    ctx.restore();
+  }
 
-    // 3. Rotating 8-Spoke Dwarven Timber & Brass Waterwheel
+  private drawAlthjofsWheelCrest(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, time: number, _hover: number, _isLight: boolean) {
+    // Rotating 8-Spoke Dwarven Timber & Brass Waterwheel (strictly inside disc, batched spokes!)
     const wheelR = r * 0.52;
     const wheelY = cy - 3;
     ctx.save();
     ctx.translate(cx, wheelY);
     ctx.rotate(time * 1.4);
 
-    // Outer rim
     ctx.beginPath();
     ctx.arc(0, 0, wheelR, 0, Math.PI * 2);
     ctx.lineWidth = 3.5;
     ctx.strokeStyle = '#92400e';
     ctx.stroke();
 
-    // Brass inner binding ring
     ctx.beginPath();
     ctx.arc(0, 0, wheelR - 3, 0, Math.PI * 2);
     ctx.lineWidth = 1;
     ctx.strokeStyle = '#d97706';
     ctx.stroke();
 
-    // 8 Spokes and Paddles
+    // 4 full diameter spokes (= 8 radial spokes) in 1 stroke call
+    ctx.strokeStyle = '#78350f';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let sp = 0; sp < 4; sp++) {
+      const a = (sp * Math.PI) / 4;
+      const dx = Math.cos(a) * wheelR;
+      const dy = Math.sin(a) * wheelR;
+      ctx.moveTo(-dx, -dy);
+      ctx.lineTo(dx, dy);
+    }
+    ctx.stroke();
+
+    // 8 rim paddle scoops
+    ctx.fillStyle = '#b45309';
     for (let sp = 0; sp < 8; sp++) {
       ctx.rotate(Math.PI / 4);
-      // Spoke
-      ctx.strokeStyle = '#78350f';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(0, wheelR);
-      ctx.stroke();
-      // Angled Paddle Scoop on Rim
-      ctx.fillStyle = '#b45309';
       ctx.fillRect(-3.5, wheelR - 2, 7, 5);
     }
 
-    // Central Brass Axle Hub
     ctx.fillStyle = '#d4af37';
     ctx.beginPath();
     ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
@@ -1867,23 +2031,21 @@ export class MapMenu {
     ctx.stroke();
     ctx.restore();
 
-    // Water spray from paddle rotation
+    // Water spray dots (batched into 1 fill call!)
     ctx.fillStyle = 'rgba(204, 251, 241, 0.75)';
+    ctx.beginPath();
     for (let sp = 0; sp < 4; sp++) {
       const spx = cx - 14 + sp * 8 + Math.sin(time * 6 + sp) * 2;
       const spy = cy + 4 + Math.cos(time * 5 + sp) * 2;
-      ctx.beginPath();
+      ctx.moveTo(spx + 1.8, spy);
       ctx.arc(spx, spy, 1.8, 0, Math.PI * 2);
-      ctx.fill();
     }
-
-    ctx.restore();
+    ctx.fill();
   }
 
   // ── 5. DVALIN'S DEPTHS: PRIMORDIAL MINE HOIST, PULLEY CABLE & GLOWING GEODES ──
-  private drawDvalinsDepthsCrest(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, time: number, _hover: number, _isLight: boolean) {
+  private drawDvalinsDepthsCrestStatic(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, _isLight: boolean) {
     ctx.save();
-    // 1. Deep shaft abyss opening
     const shaftR = r * 0.38;
     const shaftY = cy + r * 0.32;
     ctx.beginPath();
@@ -1898,14 +2060,12 @@ export class MapMenu {
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // 2. Heavy Timber/Iron Mine Headframe A-Frame Derrick
     const topY = cy - r * 0.7;
     const baseW = r * 0.75;
     const leftX = cx - baseW * 0.5;
     const rightX = cx + baseW * 0.5;
     const baseY = shaftY;
 
-    // Left & Right derrick uprights
     ctx.strokeStyle = '#3f3f46';
     ctx.lineWidth = 3.2;
     ctx.beginPath();
@@ -1914,7 +2074,6 @@ export class MapMenu {
     ctx.lineTo(rightX, baseY);
     ctx.stroke();
 
-    // Cross-bracing trusses
     ctx.strokeStyle = '#71717a';
     ctx.lineWidth = 1.2;
     const midY = (topY + baseY) * 0.5;
@@ -1926,27 +2085,6 @@ export class MapMenu {
     ctx.lineTo(rightX - 2, baseY);
     ctx.stroke();
 
-    // 3. Spinning Mine Cable Sheave / Pulley Wheel at Apex
-    ctx.save();
-    ctx.translate(cx, topY + 4);
-    ctx.rotate(time * 2.2);
-    ctx.beginPath();
-    ctx.arc(0, 0, 7.5, 0, Math.PI * 2);
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = '#d4af37';
-    ctx.stroke();
-    for (let s = 0; s < 4; s++) {
-      ctx.rotate(Math.PI / 2);
-      ctx.strokeStyle = '#92400e';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(0, -7);
-      ctx.lineTo(0, 7);
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    // Lift cable descending from wheel into shaft
     ctx.strokeStyle = '#fbbf24';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
@@ -1954,19 +2092,16 @@ export class MapMenu {
     ctx.lineTo(cx - 3, shaftY);
     ctx.stroke();
 
-    // 4. Clusters of Glowing Amber Crystal Geodes flanking the shaft
     const geodeClusters = [
       { x: cx - shaftR * 1.1, y: shaftY - 4, scale: 0.9 },
       { x: cx + shaftR * 0.9, y: shaftY - 5, scale: 1.1 }
     ];
     for (const gc of geodeClusters) {
-      const pulse = Math.sin(time * 3 + gc.x) * 0.2 + 0.8;
-      ctx.fillStyle = `rgba(245, 158, 11, ${0.4 * pulse})`;
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.35)';
       ctx.beginPath();
       ctx.arc(gc.x, gc.y, 10 * gc.scale, 0, Math.PI * 2);
       ctx.fill();
 
-      // Sharp crystal shards
       ctx.fillStyle = '#fef08a';
       ctx.strokeStyle = '#d97706';
       ctx.lineWidth = 0.8;
@@ -1986,7 +2121,28 @@ export class MapMenu {
       ctx.fill();
       ctx.stroke();
     }
+    ctx.restore();
+  }
 
+  private drawDvalinsDepthsCrest(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, time: number, _hover: number, _isLight: boolean) {
+    // Spinning Mine Cable Sheave / Pulley Wheel at Apex (batched spokes, zero clip/gradients!)
+    const topY = cy - r * 0.7;
+    ctx.save();
+    ctx.translate(cx, topY + 4);
+    ctx.rotate(time * 2.2);
+    ctx.beginPath();
+    ctx.arc(0, 0, 7.5, 0, Math.PI * 2);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#d4af37';
+    ctx.stroke();
+    ctx.strokeStyle = '#92400e';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, -7);
+    ctx.lineTo(0, 7);
+    ctx.moveTo(-7, 0);
+    ctx.lineTo(7, 0);
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -2098,54 +2254,27 @@ export class MapMenu {
   }
 
   // ── 7. IVALDI'S WORKSHOP: SACRED SPEARHEAD OF GUNGNIR & ROTATING CELESTIAL ASTROLABE ──
-  private drawIvaldiWorkshopCrest(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, time: number, _hover: number, isLight: boolean) {
+  private drawIvaldiWorkshopCrestStatic(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, isLight: boolean) {
     ctx.save();
-    // 1. Concentric Rotating Celestial Astrolabe Rings
-    ctx.save();
-    ctx.translate(cx, cy);
-
-    // Outer ring (clockwise)
-    ctx.rotate(time * 0.35);
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 0.68, 0, Math.PI * 2);
-    ctx.lineWidth = 1.3;
-    ctx.strokeStyle = isLight ? '#7e22ce' : '#c084fc';
-    ctx.setLineDash([4, 8]);
-    ctx.stroke();
-
-    // Inner ring (counter-clockwise)
-    ctx.rotate(-time * 0.7);
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 0.48, 0, Math.PI * 2);
-    ctx.lineWidth = 1.4;
-    ctx.strokeStyle = isLight ? '#581c87' : '#e9d5ff';
-    ctx.setLineDash([3, 6]);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.restore();
-
-    // 2. Ethereal Violet Energy Aura in Center
-    const auraPulse = Math.sin(time * 3) * 0.15 + 0.85;
+    // Ethereal Violet Energy Aura in Center (baked once)
     const auraGrad = ctx.createRadialGradient(cx, cy, 2, cx, cy, r * 0.65);
-    auraGrad.addColorStop(0, isLight ? `rgba(147, 51, 234, ${0.32 * auraPulse})` : `rgba(233, 213, 255, ${0.45 * auraPulse})`);
-    auraGrad.addColorStop(0.5, `rgba(168, 85, 247, ${0.22 * auraPulse})`);
+    auraGrad.addColorStop(0, isLight ? 'rgba(147, 51, 234, 0.30)' : 'rgba(233, 213, 255, 0.42)');
+    auraGrad.addColorStop(0.5, 'rgba(168, 85, 247, 0.20)');
     auraGrad.addColorStop(1, 'rgba(59, 7, 100, 0)');
     ctx.fillStyle = auraGrad;
     ctx.beginPath();
     ctx.arc(cx, cy, r * 0.65, 0, Math.PI * 2);
     ctx.fill();
 
-    // 3. The Sacred Spearhead of Gungnir (Divine spear crafted by Sons of Ivaldi)
+    // The Sacred Spearhead of Gungnir (baked once)
     const spearH = r * 0.95;
     const spearW = r * 0.36;
     const tipY = cy - spearH * 0.52;
     const baseY = cy + spearH * 0.48;
 
-    // Ash spear shaft
     ctx.fillStyle = '#78350f';
     ctx.fillRect(cx - 2, baseY - 8, 4, 14);
 
-    // Damascus steel spearhead with flared barbs
     ctx.beginPath();
     ctx.moveTo(cx, tipY);
     ctx.bezierCurveTo(cx + spearW * 0.45, tipY + spearH * 0.3, cx + spearW * 0.6, tipY + spearH * 0.55, cx + spearW * 0.5, tipY + spearH * 0.68);
@@ -2168,29 +2297,51 @@ export class MapMenu {
     ctx.lineWidth = 1.2;
     ctx.stroke();
 
-    // Central Glowing Runic Fuller Line (Odin's divine mark)
-    ctx.strokeStyle = isLight ? '#0284c7' : '#38bdf8';
-    ctx.lineWidth = 1.5;
-    ctx.shadowColor = '#38bdf8';
-    ctx.shadowBlur = 6;
     ctx.beginPath();
     ctx.moveTo(cx, tipY + 4);
     ctx.lineTo(cx, tipY + spearH * 0.58);
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+    ctx.lineWidth = 4.8;
     ctx.stroke();
-    ctx.shadowBlur = 0;
+    ctx.strokeStyle = isLight ? '#0284c7' : '#38bdf8';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.restore();
+  }
 
-    // 4. Orbiting Arcane Rune Glints
+  private drawIvaldiWorkshopCrest(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, time: number, _hover: number, isLight: boolean) {
+    // Rotating Celestial Astrolabe Rings + 3 Orbiting Glints (strictly inside disc, zero clip/gradients!)
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    ctx.rotate(time * 0.35);
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.68, 0, Math.PI * 2);
+    ctx.lineWidth = 1.3;
+    ctx.strokeStyle = isLight ? '#7e22ce' : '#c084fc';
+    ctx.setLineDash([4, 8]);
+    ctx.stroke();
+
+    ctx.rotate(-time * 0.7);
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.48, 0, Math.PI * 2);
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = isLight ? '#581c87' : '#e9d5ff';
+    ctx.setLineDash([3, 6]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    ctx.fillStyle = isLight ? '#6b21a8' : '#ffffff';
+    ctx.beginPath();
     for (let g = 0; g < 3; g++) {
       const glintAngle = time * 1.8 + (g * Math.PI * 2) / 3;
       const gx = cx + Math.cos(glintAngle) * (r * 0.48);
       const gy = cy + Math.sin(glintAngle) * (r * 0.48);
-      ctx.fillStyle = isLight ? '#6b21a8' : '#ffffff';
-      ctx.beginPath();
+      ctx.moveTo(gx + 1.8, gy);
       ctx.arc(gx, gy, 1.8, 0, Math.PI * 2);
-      ctx.fill();
     }
-
-    ctx.restore();
+    ctx.fill();
   }
 
   // ── LOCALIZATION HELPERS FOR MAP NODES & INTEL ──
@@ -2234,43 +2385,41 @@ export class MapMenu {
     return val !== key ? val : loc.threat;
   }
 
-  // ── INTEGRATED DWARVEN STONE NAME PLAQUE (EDGE-CLAMPED) ──
-  private drawNamePlaque(
-    ctx: CanvasRenderingContext2D,
-    lx: number,
-    ly: number,
-    _r: number,
-    loc: LocationNode,
-    isLight: boolean,
-    canvasW: number = 1280,
-    canvasH: number = 768
-  ) {
-    ctx.save();
+  private getNamePlaqueSprite(loc: LocationNode, locName: string, subText: string, isLight: boolean, dpr: number) {
+    const key = `${loc.id}|${loc.locked ? 1 : 0}|${locName}|${subText}|${isLight ? 1 : 0}|${dpr}`;
+    const existing = this.cachedPlaqueSprites.get(key);
+    if (existing) return existing;
 
-    const locName = this.getLocalizedLocName(loc);
-    ctx.font = `bold ${12.5 + loc.hover * 0.8}px "Outfit", "Inter", sans-serif`;
-    const nameW = ctx.measureText(locName).width;
-    const subText = loc.locked
-      ? `[ ${loc.rune} ] 🔒 ${t('level')} ${loc.level} · ${t('locked')}`
-      : `[ ${loc.rune} ] ✦ ${t('level')} ${loc.level} · ${t('unlocked')} ✦`;
-    ctx.font = `bold 9.5px "Segoe UI Historic", "Segoe UI Symbol", sans-serif`;
-    const subW = ctx.measureText(subText).width;
-    const plaqueW = Math.max(140, Math.max(nameW, subW) + 28);
+    this.ctx.save();
+    this.ctx.font = 'bold 12.5px "Outfit", "Inter", sans-serif';
+    const nameW = this.ctx.measureText(locName).width;
+    this.ctx.font = 'bold 9.5px "Segoe UI Historic", "Segoe UI Symbol", sans-serif';
+    const subW = this.ctx.measureText(subText).width;
+    this.ctx.restore();
+
+    const plaqueW = Math.max(140, Math.ceil(Math.max(nameW, subW) + 28));
     const plaqueH = 32;
-    const px = Math.max(12, Math.min(canvasW - plaqueW - 12, lx - plaqueW * 0.5));
-    const py = Math.max(12, Math.min(canvasH - plaqueH - 10, ly + 25));
+    const pad = 6;
+    const off = document.createElement('canvas');
+    off.width = Math.max(1, Math.ceil((plaqueW + pad * 2) * dpr));
+    off.height = Math.max(1, Math.ceil((plaqueH + pad * 2) * dpr));
+    const pctx = off.getContext('2d')!;
+    pctx.scale(dpr, dpr);
+
+    const px = pad;
+    const py = pad;
     const centerX = px + plaqueW * 0.5;
 
     // Plaque Drop Shadow
-    ctx.fillStyle = isLight ? 'rgba(120, 53, 15, 0.24)' : 'rgba(0, 0, 0, 0.65)';
-    ctx.beginPath();
-    ctx.roundRect(px + 2, py + 2, plaqueW, plaqueH, 5);
-    ctx.fill();
+    pctx.fillStyle = isLight ? 'rgba(120, 53, 15, 0.24)' : 'rgba(0, 0, 0, 0.65)';
+    pctx.beginPath();
+    pctx.roundRect(px + 2, py + 2, plaqueW, plaqueH, 5);
+    pctx.fill();
 
-    // Plaque Backing Slate: Deep carved dwarven obsidian granite (dark) or Sunlit Parchment & Brass (light)
-    ctx.beginPath();
-    ctx.roundRect(px, py, plaqueW, plaqueH, 5);
-    const pGrad = ctx.createLinearGradient(px, py, px, py + plaqueH);
+    // Plaque Backing Slate
+    pctx.beginPath();
+    pctx.roundRect(px, py, plaqueW, plaqueH, 5);
+    const pGrad = pctx.createLinearGradient(px, py, px, py + plaqueH);
     if (isLight) {
       if (loc.locked) {
         pGrad.addColorStop(0, 'rgba(254, 252, 232, 0.95)');
@@ -2286,84 +2435,313 @@ export class MapMenu {
       pGrad.addColorStop(0.5, 'rgba(20, 14, 10, 0.96)');
       pGrad.addColorStop(1, 'rgba(12, 8, 6, 0.98)');
     }
-    ctx.fillStyle = pGrad;
-    ctx.fill();
+    pctx.fillStyle = pGrad;
+    pctx.fill();
 
-    // Gold / Bronze Filigree Border
-    ctx.strokeStyle = isLight
-      ? (loc.locked ? '#ca8a04' : (loc.hover > 0.1 ? '#b45309' : '#d97706'))
-      : (loc.locked ? '#854d0e' : (loc.hover > 0.1 ? '#fde047' : '#d4af37'));
-    ctx.lineWidth = loc.hover > 0.1 ? 1.8 : 1.3;
-    if (!loc.locked && loc.hover > 0.1) {
-      ctx.shadowColor = isLight ? 'rgba(217, 119, 6, 0.45)' : '#d4af37';
-      ctx.shadowBlur = 8;
-    }
-    ctx.stroke();
-    ctx.shadowBlur = 0;
+    pctx.strokeStyle = isLight
+      ? (loc.locked ? '#ca8a04' : '#d97706')
+      : (loc.locked ? '#854d0e' : '#d4af37');
+    pctx.lineWidth = 1.3;
+    pctx.stroke();
 
-    // Corner Rivet Dots
-    ctx.fillStyle = isLight
+    pctx.fillStyle = isLight
       ? (loc.locked ? '#a16207' : '#b45309')
       : (loc.locked ? '#b45309' : '#f59e0b');
-    for (const cx of [px + 5, px + plaqueW - 5]) {
-      for (const cy of [py + 5, py + plaqueH - 5]) {
-        ctx.beginPath();
-        ctx.arc(cx, cy, 1.2, 0, Math.PI * 2);
-        ctx.fill();
+    for (const rx of [px + 5, px + plaqueW - 5]) {
+      for (const ry of [py + 5, py + plaqueH - 5]) {
+        pctx.beginPath();
+        pctx.arc(rx, ry, 1.2, 0, Math.PI * 2);
+        pctx.fill();
       }
     }
 
-    // Location Name (Bold, High Contrast Norse Serif)
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = isLight
+    pctx.textAlign = 'center';
+    pctx.textBaseline = 'middle';
+    pctx.fillStyle = isLight
       ? (loc.locked ? '#78350f' : '#451a03')
       : (loc.locked ? '#fef3c7' : '#fef08a');
-    ctx.font = `bold ${12.5 + loc.hover * 0.8}px "Outfit", "Inter", sans-serif`;
+    pctx.font = 'bold 12.5px "Outfit", "Inter", sans-serif';
     if (!isLight) {
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.95)';
-      ctx.shadowBlur = 4;
+      pctx.shadowColor = 'rgba(0, 0, 0, 0.95)';
+      pctx.shadowBlur = 4;
     }
-    ctx.fillText(locName, centerX, py + 11);
+    pctx.fillText(locName, centerX, py + 11);
 
-    // Rune Tag + Role Subtitle / Status
-    ctx.fillStyle = isLight
+    pctx.fillStyle = isLight
       ? (loc.locked ? '#92400e' : '#b45309')
       : (loc.locked ? '#fbbf24' : '#fde047');
-    ctx.font = `bold 9.5px "Segoe UI Historic", "Segoe UI Symbol", sans-serif`;
-    ctx.shadowBlur = 0;
-    ctx.fillText(subText, centerX, py + 23);
+    pctx.font = 'bold 9.5px "Segoe UI Historic", "Segoe UI Symbol", sans-serif';
+    pctx.shadowBlur = 0;
+    pctx.fillText(subText, centerX, py + 23);
 
+    const entry = { canvas: off, plaqueW, plaqueH, pad };
+    this.cachedPlaqueSprites.set(key, entry);
+    return entry;
+  }
+
+  // ── INTEGRATED DWARVEN STONE NAME PLAQUE (EDGE-CLAMPED, CACHED WHEN IDLE) ──
+  private drawNamePlaque(
+    ctx: CanvasRenderingContext2D,
+    lx: number,
+    ly: number,
+    _r: number,
+    loc: LocationNode,
+    isLight: boolean,
+    canvasW: number = 1280,
+    canvasH: number = 768
+  ) {
+    const locName = this.getLocalizedLocName(loc);
+    const subText = loc.locked
+      ? `[ ${loc.rune} ] 🔒 ${t('level')} ${loc.level} · ${t('locked')}`
+      : `[ ${loc.rune} ] ✦ ${t('level')} ${loc.level} · ${t('unlocked')} ✦`;
+    const sprite = this.getNamePlaqueSprite(loc, locName, subText, isLight, getEffectiveDpr());
+    const plaqueW = sprite.plaqueW;
+    const plaqueH = sprite.plaqueH;
+    const px = Math.max(12, Math.min(canvasW - plaqueW - 12, lx - plaqueW * 0.5));
+    const py = Math.max(12, Math.min(canvasH - plaqueH - 10, ly + 25));
+
+    if (loc.hover <= 0.05) {
+      ctx.drawImage(sprite.canvas, px - sprite.pad, py - sprite.pad, plaqueW + sprite.pad * 2, plaqueH + sprite.pad * 2);
+      return;
+    }
+
+    // Smooth scale + luminous gold hover outline (zero shadowBlur)
+    ctx.save();
+    const centerX = px + plaqueW * 0.5;
+    const centerY = py + plaqueH * 0.5;
+    const scale = 1 + loc.hover * 0.045;
+    ctx.translate(centerX, centerY);
+    ctx.scale(scale, scale);
+    ctx.drawImage(sprite.canvas, -plaqueW * 0.5 - sprite.pad, -plaqueH * 0.5 - sprite.pad, plaqueW + sprite.pad * 2, plaqueH + sprite.pad * 2);
+    if (!loc.locked) {
+      ctx.beginPath();
+      ctx.roundRect(-plaqueW * 0.5, -plaqueH * 0.5, plaqueW, plaqueH, 5);
+      ctx.strokeStyle = isLight ? `rgba(217, 119, 6, ${0.35 * loc.hover})` : `rgba(212, 175, 55, ${0.42 * loc.hover})`;
+      ctx.lineWidth = 5.5;
+      ctx.stroke();
+      ctx.strokeStyle = isLight ? '#b45309' : '#fde047';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
-  // ── IMMERSIVE STORY CHAPTER BRIEFING CARD (UNLOCKED LEVELS ONLY) ──
+  // ── IMMERSIVE STORY CHAPTER BRIEFING CARD (UNLOCKED LEVELS ONLY, CACHED BODY) ──
   drawMissionIntelCard(ctx: CanvasRenderingContext2D, loc: LocationNode, w: number, h: number, isLight: boolean, time: number) {
     if (loc.locked) {
       this.activeCardRect = null;
       return;
     }
-    ctx.save();
-    const cardW = Math.min(450, Math.max(320, Math.min(w * 0.34, w - 40)));
-    const activeGemColor = isLight ? (loc.lightGemColor || '#b45309') : loc.gemColor;
-
+    const dpr = getEffectiveDpr();
+    const cardW = Math.round(Math.min(450, Math.max(320, Math.min(w * 0.34, w - 40))));
     const locName = this.getLocalizedLocName(loc);
     const locChapter = this.getLocalizedChapter(loc);
     const locDesc = this.getLocalizedDesc(loc);
     const locObjective = this.getLocalizedObjective(loc);
+    const locSubtitle = this.getLocalizedSubtitle(loc);
+    const locThreat = this.getLocalizedThreat(loc);
+    const mandateTitle = t('defense_mandate');
+    const levelLabel = t('level');
 
-    // Measure narrative text height upfront to compute dynamic card height with guaranteed clearance
-    ctx.font = '12px "Outfit", "Inter", sans-serif';
-    const textH = this.measureWrappedTextHeight(ctx, locDesc, cardW - 44, 16.5, 6);
+    const cardKey = `${loc.id}|${cardW}|${dpr}|${isLight ? 1 : 0}|${locName}|${locChapter}|${locDesc}|${locObjective}|${locSubtitle}|${locThreat}|${mandateTitle}|${levelLabel}`;
+    if (!this.cachedCard || this.cachedCard.key !== cardKey) {
+      const activeGemColor = isLight ? (loc.lightGemColor || '#b45309') : loc.gemColor;
+      const pad = 34;
 
-    // Measure mandate objective height dynamically (handles 1 or 2 lines cleanly across all languages)
-    ctx.font = '500 11px "Outfit", "Inter", sans-serif';
-    const objH = this.measureWrappedTextHeight(ctx, locObjective, cardW - 60, 15, 0);
-    const boxH = Math.max(44, 25 + objH);
-    const btnH = 36;
-    const headerTopOffset = 78;
+      ctx.save();
+      ctx.font = '12px "Outfit", "Inter", sans-serif';
+      const textH = this.measureWrappedTextHeight(ctx, locDesc, cardW - 44, 16.5, 6);
+      ctx.font = '500 11px "Outfit", "Inter", sans-serif';
+      const objH = this.measureWrappedTextHeight(ctx, locObjective, cardW - 60, 15, 0);
+      ctx.restore();
 
-    const cardH = Math.max(274, headerTopOffset + textH + 10 + boxH + 12 + btnH + 16);
+      const boxH = Math.max(44, 25 + objH);
+      const btnH = 36;
+      const headerTopOffset = 78;
+      const cardH = Math.ceil(Math.max(274, headerTopOffset + textH + 10 + boxH + 12 + btnH + 16));
+
+      const off = document.createElement('canvas');
+      off.width = Math.max(1, Math.ceil((cardW + pad * 2) * dpr));
+      off.height = Math.max(1, Math.ceil((cardH + pad * 2) * dpr));
+      const cctx = off.getContext('2d')!;
+      cctx.scale(dpr, dpr);
+
+      const cx = pad;
+      const cy = pad;
+
+      // 1. Deep Atmospheric Drop Shadow (baked once with full shadowBlur = 24 fidelity!)
+      cctx.shadowColor = isLight ? 'rgba(120, 53, 15, 0.32)' : 'rgba(0, 0, 0, 0.92)';
+      cctx.shadowBlur = 24;
+      cctx.shadowOffsetX = 0;
+      cctx.shadowOffsetY = 6;
+      cctx.fillStyle = isLight ? '#fefce8' : 'rgba(10, 8, 7, 0.96)';
+      cctx.beginPath();
+      cctx.roundRect(cx, cy, cardW, cardH, 12);
+      cctx.fill();
+      cctx.shadowBlur = 0;
+      cctx.shadowOffsetY = 0;
+
+      // 2. Card Background Slab: Multi-stop Obsidian Granite or Antique Parchment
+      const cardGrad = cctx.createLinearGradient(cx, cy, cx, cy + cardH);
+      if (isLight) {
+        cardGrad.addColorStop(0, '#fffef5');
+        cardGrad.addColorStop(0.35, '#fef3c7');
+        cardGrad.addColorStop(0.75, '#fde68a');
+        cardGrad.addColorStop(1, '#fed7aa');
+      } else {
+        cardGrad.addColorStop(0, '#1c1511');
+        cardGrad.addColorStop(0.25, '#16110e');
+        cardGrad.addColorStop(0.65, '#110d0a');
+        cardGrad.addColorStop(1, '#0c0907');
+      }
+      cctx.fillStyle = cardGrad;
+      cctx.beginPath();
+      cctx.roundRect(cx, cy, cardW, cardH, 12);
+      cctx.fill();
+
+      // 2B. Subtle Cavern Vignette overlay inside card
+      const vignette = cctx.createRadialGradient(
+        cx + cardW * 0.5, cy + cardH * 0.45, cardW * 0.15,
+        cx + cardW * 0.5, cy + cardH * 0.45, cardW * 0.75
+      );
+      vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      vignette.addColorStop(1, isLight ? 'rgba(180, 83, 9, 0.07)' : 'rgba(0, 0, 0, 0.55)');
+      cctx.fillStyle = vignette;
+      cctx.beginPath();
+      cctx.roundRect(cx, cy, cardW, cardH, 12);
+      cctx.fill();
+
+      // 3. Ornate Double Gold Border with Nordic Runic Knotwork Glow
+      const borderColor = isLight ? '#b45309' : '#d4af37';
+      cctx.lineWidth = 2;
+      cctx.strokeStyle = borderColor;
+      cctx.shadowColor = activeGemColor || borderColor;
+      cctx.shadowBlur = 10;
+      cctx.stroke();
+      cctx.shadowBlur = 0;
+
+      // Inner fine filigree hairline border
+      cctx.lineWidth = 0.8;
+      cctx.strokeStyle = isLight ? 'rgba(180, 83, 9, 0.35)' : 'rgba(212, 175, 55, 0.35)';
+      cctx.strokeRect(cx + 6, cy + 6, cardW - 12, cardH - 12);
+
+      // Corner Runic Rivets & Nordic Brackets (ᛟ at four corners)
+      cctx.fillStyle = isLight ? '#92400e' : '#f59e0b';
+      cctx.font = '700 9px "Segoe UI Historic", "Segoe UI Symbol", sans-serif';
+      cctx.textAlign = 'center';
+      cctx.textBaseline = 'middle';
+      cctx.fillText('ᛟ', cx + 13, cy + 13);
+      cctx.fillText('ᛟ', cx + cardW - 13, cy + 13);
+      cctx.fillText('ᛟ', cx + 13, cy + cardH - 13);
+      cctx.fillText('ᛟ', cx + cardW - 13, cy + cardH - 13);
+
+      // 4A. Top Eyebrow Row
+      cctx.textAlign = 'left';
+      cctx.textBaseline = 'middle';
+      cctx.fillStyle = isLight ? '#92400e' : '#f59e0b';
+      cctx.font = 'bold 10px "Cinzel", "Outfit", sans-serif';
+      cctx.fillText(`✦ ${locChapter} ✦`, cx + 22, cy + 19);
+
+      const threatColors: Record<LocationNode['threat'], { dark: string; light: string }> = {
+        Normal:    { dark: '#2dd4bf', light: '#0f766e' },
+        Hard:      { dark: '#fbbf24', light: '#b45309' },
+        Extreme:   { dark: '#fb923c', light: '#c2410c' },
+        Nightmare: { dark: '#f87171', light: '#b91c1c' }
+      };
+      const threatTint = threatColors[loc.threat] || threatColors.Normal;
+      const pillLabel = `${levelLabel} ${loc.level} · ${locThreat}`;
+      cctx.font = 'bold 9.5px "Outfit", "Inter", sans-serif';
+      const pillW = cctx.measureText(pillLabel).width + 16;
+      const pillX = cx + cardW - 22 - pillW;
+      const pillY = cy + 11;
+      cctx.fillStyle = isLight ? 'rgba(255, 255, 255, 0.72)' : 'rgba(255, 255, 255, 0.07)';
+      cctx.beginPath();
+      cctx.roundRect(pillX, pillY, pillW, 16, 4);
+      cctx.fill();
+      cctx.strokeStyle = isLight ? threatTint.light : threatTint.dark;
+      cctx.lineWidth = 0.9;
+      cctx.stroke();
+      cctx.textAlign = 'center';
+      cctx.fillStyle = isLight ? threatTint.light : threatTint.dark;
+      cctx.fillText(pillLabel, pillX + pillW * 0.5, pillY + 8.5);
+
+      // 4B. Stronghold Title Row
+      cctx.textAlign = 'left';
+      cctx.textBaseline = 'alphabetic';
+      const maxTitleW = cardW - 44;
+      let titleFontSize = 20;
+      cctx.font = `bold ${titleFontSize}px "Cinzel", "Outfit", "Inter", serif`;
+      while (titleFontSize > 14 && cctx.measureText(locName).width > maxTitleW) {
+        titleFontSize -= 0.5;
+        cctx.font = `bold ${titleFontSize}px "Cinzel", "Outfit", "Inter", serif`;
+      }
+      cctx.fillStyle = isLight ? '#1c1917' : '#ffffff';
+      cctx.shadowColor = isLight ? 'rgba(0,0,0,0.08)' : 'rgba(0, 0, 0, 0.9)';
+      cctx.shadowBlur = 4;
+      cctx.fillText(locName, cx + 22, cy + 43);
+      cctx.shadowBlur = 0;
+
+      // 4C. Subtitle & Tactical Role Line
+      cctx.fillStyle = isLight ? '#78350f' : 'rgba(253, 230, 138, 0.78)';
+      cctx.font = '600 10.5px "Outfit", "Inter", sans-serif';
+      cctx.fillText(`${locSubtitle}  ·  [ ${loc.rune} ]`, cx + 22, cy + 57);
+
+      // 5. Clean Gold Divider Line
+      const divY = cy + 65;
+      const divGrad = cctx.createLinearGradient(cx + 22, divY, cx + cardW - 22, divY);
+      divGrad.addColorStop(0, 'rgba(212, 175, 55, 0.1)');
+      divGrad.addColorStop(0.5, isLight ? 'rgba(180, 83, 9, 0.65)' : 'rgba(212, 175, 55, 0.75)');
+      divGrad.addColorStop(1, 'rgba(212, 175, 55, 0.1)');
+      cctx.strokeStyle = divGrad;
+      cctx.lineWidth = 1;
+      cctx.beginPath();
+      cctx.moveTo(cx + 22, divY);
+      cctx.lineTo(cx + cardW - 22, divY);
+      cctx.stroke();
+
+      // 6. Immersive Lore Narrative
+      cctx.textAlign = 'left';
+      cctx.fillStyle = isLight ? '#451a03' : '#fef3c7';
+      cctx.font = '12px "Outfit", "Inter", sans-serif';
+      const textEndY = this.drawWrappedText(cctx, locDesc, cx + 22, cy + headerTopOffset, cardW - 44, 16.5, 6);
+
+      // 7. Carved Dwarven Mandate Plaque
+      const boxW = cardW - 36;
+      const boxX = cx + 18;
+      const boxRelY = (textEndY - cy) + 10;
+      const boxY = cy + boxRelY;
+
+      cctx.fillStyle = isLight ? 'rgba(217, 119, 6, 0.14)' : 'rgba(245, 158, 11, 0.09)';
+      cctx.beginPath();
+      cctx.roundRect(boxX, boxY, boxW, boxH, 6);
+      cctx.fill();
+
+      cctx.strokeStyle = isLight ? 'rgba(180, 83, 9, 0.45)' : 'rgba(245, 158, 11, 0.35)';
+      cctx.lineWidth = 1;
+      cctx.stroke();
+
+      cctx.fillStyle = isLight ? '#b45309' : '#f59e0b';
+      for (const rx of [boxX + 5, boxX + boxW - 5]) {
+        for (const ry of [boxY + 5, boxY + boxH - 5]) {
+          cctx.beginPath();
+          cctx.arc(rx, ry, 1.2, 0, Math.PI * 2);
+          cctx.fill();
+        }
+      }
+
+      cctx.fillStyle = isLight ? '#92400e' : '#fde047';
+      cctx.font = 'bold 10px "Cinzel", "Outfit", sans-serif';
+      cctx.fillText(`ᛏ ${mandateTitle}`, boxX + 12, boxY + 16);
+
+      cctx.fillStyle = isLight ? '#292524' : '#e2e8f0';
+      cctx.font = '500 11px "Outfit", "Inter", sans-serif';
+      this.drawWrappedText(cctx, locObjective, boxX + 12, boxY + 31, boxW - 24, 14, 0);
+
+      this.cachedCard = { canvas: off, key: cardKey, cardW, cardH, boxY: boxRelY, boxH, pad };
+    }
+
+    const cc = this.cachedCard;
+    const cardH = cc.cardH;
 
     // Position card relative to aspect-projected node coordinates so it never occludes the active node
     const nodePos = this.getNodeScreenPos(loc, w, h);
@@ -2379,246 +2757,50 @@ export class MapMenu {
     // Save hit test bounds for clicking / hovering the card
     this.activeCardRect = { x: cardX, y: cardY, w: cardW, h: cardH, loc };
 
-    // 1. Deep Atmospheric Drop Shadow
-    ctx.shadowColor = isLight ? 'rgba(120, 53, 15, 0.32)' : 'rgba(0, 0, 0, 0.92)';
-    ctx.shadowBlur = 24;
-    ctx.shadowOffsetX = 0;
-    ctx.shadowOffsetY = 6;
-    ctx.fillStyle = isLight ? '#fefce8' : 'rgba(10, 8, 7, 0.96)';
-    ctx.beginPath();
-    ctx.roundRect(cardX, cardY, cardW, cardH, 12);
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.shadowOffsetY = 0;
+    // Blit pre-baked card body (steps 1-7) in a single drawImage call!
+    ctx.drawImage(cc.canvas, cardX - cc.pad, cardY - cc.pad, cardW + cc.pad * 2, cardH + cc.pad * 2);
 
-    // 2. Card Background Slab: Multi-stop Obsidian Granite or Antique Parchment
-    const cardGrad = ctx.createLinearGradient(cardX, cardY, cardX, cardY + cardH);
-    if (isLight) {
-      cardGrad.addColorStop(0, '#fffef5');
-      cardGrad.addColorStop(0.35, '#fef3c7');
-      cardGrad.addColorStop(0.75, '#fde68a');
-      cardGrad.addColorStop(1, '#fed7aa');
-    } else {
-      cardGrad.addColorStop(0, '#1c1511');
-      cardGrad.addColorStop(0.25, '#16110e');
-      cardGrad.addColorStop(0.65, '#110d0a');
-      cardGrad.addColorStop(1, '#0c0907');
-    }
-    ctx.fillStyle = cardGrad;
-    ctx.beginPath();
-    ctx.roundRect(cardX, cardY, cardW, cardH, 12);
-    ctx.fill();
-
-    // 2B. Subtle Cavern Vignette overlay inside card
-    const vignette = ctx.createRadialGradient(
-      cardX + cardW * 0.5, cardY + cardH * 0.45, cardW * 0.15,
-      cardX + cardW * 0.5, cardY + cardH * 0.45, cardW * 0.75
-    );
-    vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
-    vignette.addColorStop(1, isLight ? 'rgba(180, 83, 9, 0.07)' : 'rgba(0, 0, 0, 0.55)');
-    ctx.fillStyle = vignette;
-    ctx.beginPath();
-    ctx.roundRect(cardX, cardY, cardW, cardH, 12);
-    ctx.fill();
-
-    // 3. Ornate Double Gold Border with Nordic Runic Knotwork Glow
-    const borderColor = loc.locked
-      ? (isLight ? '#a16207' : '#854d0e')
-      : (isLight ? '#b45309' : '#d4af37');
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = borderColor;
-    ctx.shadowColor = loc.locked ? borderColor : (activeGemColor || borderColor);
-    ctx.shadowBlur = loc.locked ? 4 : 10;
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-
-    // Inner fine filigree hairline border
-    ctx.lineWidth = 0.8;
-    ctx.strokeStyle = isLight ? 'rgba(180, 83, 9, 0.35)' : 'rgba(212, 175, 55, 0.35)';
-    ctx.strokeRect(cardX + 6, cardY + 6, cardW - 12, cardH - 12);
-
-    // Corner Runic Rivets & Nordic Brackets (ᛟ at four corners)
-    ctx.fillStyle = isLight ? '#92400e' : '#f59e0b';
-    ctx.font = '700 9px "Segoe UI Historic", "Segoe UI Symbol", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('ᛟ', cardX + 13, cardY + 13);
-    ctx.fillText('ᛟ', cardX + cardW - 13, cardY + 13);
-    ctx.fillText('ᛟ', cardX + 13, cardY + cardH - 13);
-    ctx.fillText('ᛟ', cardX + cardW - 13, cardY + cardH - 13);
-
-    // 4A. Top Eyebrow Row: Chapter Tag (Left) + Level & Threat Pill (Right) — zero collision!
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = isLight ? '#92400e' : '#f59e0b';
-    ctx.font = 'bold 10px "Cinzel", "Outfit", sans-serif';
-    ctx.fillText(`✦ ${locChapter} ✦`, cardX + 22, cardY + 19);
-
-    const threatColors: Record<LocationNode['threat'], { dark: string; light: string }> = {
-      Normal:    { dark: '#2dd4bf', light: '#0f766e' },
-      Hard:      { dark: '#fbbf24', light: '#b45309' },
-      Extreme:   { dark: '#fb923c', light: '#c2410c' },
-      Nightmare: { dark: '#f87171', light: '#b91c1c' }
-    };
-    const threatTint = threatColors[loc.threat] || threatColors.Normal;
-    const locThreat = this.getLocalizedThreat(loc);
-    const pillLabel = `${t('level')} ${loc.level} · ${locThreat}`;
-    ctx.font = 'bold 9.5px "Outfit", "Inter", sans-serif';
-    const pillW = ctx.measureText(pillLabel).width + 16;
-    const pillX = cardX + cardW - 22 - pillW;
-    const pillY = cardY + 11;
-    ctx.fillStyle = isLight ? 'rgba(255, 255, 255, 0.72)' : 'rgba(255, 255, 255, 0.07)';
-    ctx.beginPath();
-    ctx.roundRect(pillX, pillY, pillW, 16, 4);
-    ctx.fill();
-    ctx.strokeStyle = isLight ? threatTint.light : threatTint.dark;
-    ctx.lineWidth = 0.9;
-    ctx.stroke();
-    ctx.textAlign = 'center';
-    ctx.fillStyle = isLight ? threatTint.light : threatTint.dark;
-    ctx.fillText(pillLabel, pillX + pillW * 0.5, pillY + 8.5);
-
-    // 4B. Stronghold Title Row (Auto-fitted to card width across all languages)
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
-    const maxTitleW = cardW - 44;
-    let titleFontSize = 20;
-    ctx.font = `bold ${titleFontSize}px "Cinzel", "Outfit", "Inter", serif`;
-    while (titleFontSize > 14 && ctx.measureText(locName).width > maxTitleW) {
-      titleFontSize -= 0.5;
-      ctx.font = `bold ${titleFontSize}px "Cinzel", "Outfit", "Inter", serif`;
-    }
-    ctx.fillStyle = isLight ? '#1c1917' : '#ffffff';
-    ctx.shadowColor = isLight ? 'rgba(0,0,0,0.08)' : 'rgba(0, 0, 0, 0.9)';
-    ctx.shadowBlur = 4;
-    ctx.fillText(locName, cardX + 22, cardY + 43);
-    ctx.shadowBlur = 0;
-
-    // 4C. Subtitle & Tactical Role Line
-    const locSubtitle = this.getLocalizedSubtitle(loc);
-    ctx.fillStyle = isLight ? '#78350f' : 'rgba(253, 230, 138, 0.78)';
-    ctx.font = '600 10.5px "Outfit", "Inter", sans-serif';
-    ctx.fillText(`${locSubtitle}  ·  [ ${loc.rune} ]`, cardX + 22, cardY + 57);
-
-    // 5. Clean Gold Divider Line
-    const divY = cardY + 65;
-    const divGrad = ctx.createLinearGradient(cardX + 22, divY, cardX + cardW - 22, divY);
-    divGrad.addColorStop(0, 'rgba(212, 175, 55, 0.1)');
-    divGrad.addColorStop(0.5, isLight ? 'rgba(180, 83, 9, 0.65)' : 'rgba(212, 175, 55, 0.75)');
-    divGrad.addColorStop(1, 'rgba(212, 175, 55, 0.1)');
-    ctx.strokeStyle = divGrad;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(cardX + 22, divY);
-    ctx.lineTo(cardX + cardW - 22, divY);
-    ctx.stroke();
-
-    // 6. Immersive Lore Narrative
-    ctx.textAlign = 'left';
-    ctx.fillStyle = isLight ? '#451a03' : '#fef3c7';
-    ctx.font = '12px "Outfit", "Inter", sans-serif';
-    const textEndY = this.drawWrappedText(ctx, locDesc, cardX + 22, cardY + headerTopOffset, cardW - 44, 16.5, 6);
-
-    // 7. Carved Dwarven Mandate Plaque (Positioned strictly below narrative text)
-    const boxW = cardW - 36;
-    const boxX = cardX + 18;
-    const boxY = textEndY + 10;
-
-    ctx.fillStyle = isLight ? 'rgba(217, 119, 6, 0.14)' : 'rgba(245, 158, 11, 0.09)';
-    ctx.beginPath();
-    ctx.roundRect(boxX, boxY, boxW, boxH, 6);
-    ctx.fill();
-
-    ctx.strokeStyle = isLight ? 'rgba(180, 83, 9, 0.45)' : 'rgba(245, 158, 11, 0.35)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-
-    ctx.fillStyle = isLight ? '#b45309' : '#f59e0b';
-    for (const rx of [boxX + 5, boxX + boxW - 5]) {
-      for (const ry of [boxY + 5, boxY + boxH - 5]) {
-        ctx.beginPath();
-        ctx.arc(rx, ry, 1.2, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-
-    ctx.fillStyle = isLight ? '#92400e' : '#fde047';
-    ctx.font = 'bold 10px "Cinzel", "Outfit", sans-serif';
-    ctx.fillText(`ᛏ ${t('defense_mandate')}`, boxX + 12, boxY + 16);
-
-    ctx.fillStyle = isLight ? '#292524' : '#e2e8f0';
-    ctx.font = '500 11px "Outfit", "Inter", sans-serif';
-    this.drawWrappedText(ctx, locObjective, boxX + 12, boxY + 31, boxW - 24, 14, 0);
-
-    // 8. Action Footer: Call-to-Arms Button (Unlocked) OR Sealed Prerequisite Banner (Locked)
+    // 8. Action Footer: Pulsing Call-to-Arms Button (layered glow, zero shadowBlur)
+    ctx.save();
     const btnW = cardW - 36;
+    const btnH = 36;
     const btnX = cardX + 18;
-    const btnY = boxY + boxH + 12;
+    const btnY = cardY + cc.boxY + cc.boxH + 12;
 
-    if (loc.locked) {
-      const lockMsg = `🔒 ${t('locked')}`;
+    const pulse = Math.sin(time * 3.5) * 0.25 + 0.75;
+    const isBtnHovered = this.hoveredCard;
 
-      const lockGrad = ctx.createLinearGradient(btnX, btnY, btnX, btnY + btnH);
-      if (isLight) {
-        lockGrad.addColorStop(0, 'rgba(120, 53, 15, 0.14)');
-        lockGrad.addColorStop(1, 'rgba(69, 26, 3, 0.22)');
-      } else {
-        lockGrad.addColorStop(0, 'rgba(39, 39, 42, 0.85)');
-        lockGrad.addColorStop(1, 'rgba(24, 24, 27, 0.92)');
-      }
-      ctx.fillStyle = lockGrad;
-      ctx.beginPath();
-      ctx.roundRect(btnX, btnY, btnW, btnH, 6);
-      ctx.fill();
-
-      ctx.strokeStyle = isLight ? 'rgba(146, 64, 14, 0.55)' : 'rgba(161, 98, 7, 0.65)';
-      ctx.lineWidth = 1.3;
-      ctx.stroke();
-
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = isLight ? '#78350f' : '#fcd34d';
-      let lockFont = 11.5;
-      ctx.font = `bold ${lockFont}px "Outfit", "Inter", sans-serif`;
-      while (lockFont > 9 && ctx.measureText(lockMsg).width > btnW - 20) {
-        lockFont -= 0.5;
-        ctx.font = `bold ${lockFont}px "Outfit", "Inter", sans-serif`;
-      }
-      ctx.fillText(lockMsg, btnX + btnW * 0.5, btnY + btnH * 0.5);
+    const btnGrad = ctx.createLinearGradient(btnX, btnY, btnX, btnY + btnH);
+    if (isLight) {
+      btnGrad.addColorStop(0, isBtnHovered ? '#f59e0b' : '#d97706');
+      btnGrad.addColorStop(1, isBtnHovered ? '#b45309' : '#92400e');
     } else {
-      const pulse = Math.sin(time * 3.5) * 0.25 + 0.75;
-      const isBtnHovered = this.hoveredCard;
-
-      const btnGrad = ctx.createLinearGradient(btnX, btnY, btnX, btnY + btnH);
-      if (isLight) {
-        btnGrad.addColorStop(0, isBtnHovered ? '#f59e0b' : '#d97706');
-        btnGrad.addColorStop(1, isBtnHovered ? '#b45309' : '#92400e');
-      } else {
-        btnGrad.addColorStop(0, isBtnHovered ? 'rgba(217, 119, 6, 0.75)' : `rgba(180, 83, 9, ${0.34 + pulse * 0.12})`);
-        btnGrad.addColorStop(1, isBtnHovered ? 'rgba(120, 53, 15, 0.85)' : `rgba(69, 26, 3, ${0.44 + pulse * 0.14})`);
-      }
-      ctx.fillStyle = btnGrad;
-      ctx.beginPath();
-      ctx.roundRect(btnX, btnY, btnW, btnH, 6);
-      ctx.fill();
-
-      ctx.strokeStyle = isLight
-        ? (isBtnHovered ? '#78350f' : '#92400e')
-        : (isBtnHovered ? '#fef08a' : '#d4af37');
-      ctx.lineWidth = isBtnHovered ? 2.0 : 1.4;
-      ctx.shadowColor = isLight
-        ? 'rgba(180, 83, 9, 0.35)'
-        : (isBtnHovered ? '#fde047' : '#d4af37');
-      ctx.shadowBlur = isBtnHovered ? 12 : 5 * pulse;
-      ctx.stroke();
-      ctx.shadowBlur = 0;
-
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = isLight ? '#ffffff' : (isBtnHovered ? '#ffffff' : '#fef08a');
-      ctx.font = 'bold 12.5px "Cinzel", "Outfit", sans-serif';
-      ctx.fillText(t('commence_defense'), btnX + btnW * 0.5, btnY + btnH * 0.5 + 0.5);
+      btnGrad.addColorStop(0, isBtnHovered ? 'rgba(217, 119, 6, 0.75)' : `rgba(180, 83, 9, ${0.34 + pulse * 0.12})`);
+      btnGrad.addColorStop(1, isBtnHovered ? 'rgba(120, 53, 15, 0.85)' : `rgba(69, 26, 3, ${0.44 + pulse * 0.14})`);
     }
+    ctx.fillStyle = btnGrad;
+    ctx.beginPath();
+    ctx.roundRect(btnX, btnY, btnW, btnH, 6);
+    ctx.fill();
+
+    // Soft outer border glow halo (replaces shadowBlur)
+    ctx.strokeStyle = isLight
+      ? `rgba(180, 83, 9, ${isBtnHovered ? 0.34 : 0.18 * pulse})`
+      : (isBtnHovered ? 'rgba(253, 224, 71, 0.42)' : `rgba(212, 175, 55, ${0.26 * pulse})`);
+    ctx.lineWidth = isBtnHovered ? 7.0 : 4.5;
+    ctx.stroke();
+
+    ctx.strokeStyle = isLight
+      ? (isBtnHovered ? '#78350f' : '#92400e')
+      : (isBtnHovered ? '#fef08a' : '#d4af37');
+    ctx.lineWidth = isBtnHovered ? 2.0 : 1.4;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = isLight ? '#ffffff' : (isBtnHovered ? '#ffffff' : '#fef08a');
+    ctx.font = 'bold 12.5px "Cinzel", "Outfit", sans-serif';
+    ctx.fillText(t('commence_defense'), btnX + btnW * 0.5, btnY + btnH * 0.5 + 0.5);
 
     ctx.restore();
   }

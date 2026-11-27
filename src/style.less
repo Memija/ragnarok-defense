@@ -66,7 +66,7 @@
 
   /* Modal & Defender Card Theming (Dark Celestial Frost & Obsidian) */
   --modal-backdrop-bg: rgba(4, 7, 14, 0.88);
-  --modal-backdrop-blur: blur(14px);
+  --modal-backdrop-blur: none;
   --modal-title-color: #f0f9ff;
   --modal-sub-color: #94a3b8;
   --modal-runic-color: var(--frost-rune-color);
@@ -211,8 +211,8 @@ body[data-active-theme="light"] {
   --frost-modal-shadow: 0 25px 60px rgba(15, 23, 42, 0.18), 0 0 30px rgba(56, 189, 248, 0.25);
 
   /* Modal & Defender Card Theming (Light Mode - Celestial Frost & Marble) */
-  --modal-backdrop-bg: rgba(15, 23, 42, 0.45);
-  --modal-backdrop-blur: blur(12px);
+  --modal-backdrop-bg: rgba(15, 23, 42, 0.54);
+  --modal-backdrop-blur: none;
   --modal-title-color: #0c4a6e;
   --modal-sub-color: #475569;
   --modal-runic-color: #0284c7;
@@ -366,9 +366,7 @@ body[data-active-theme="light"] {
   /* Settings Modal (Light Mode Frost & Celestial Ice) */
   #app-layout #settings-modal {
     .settings-modal-backdrop {
-      background: rgba(15, 23, 42, 0.5);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
+      background: rgba(15, 23, 42, 0.56);
     }
 
     .settings-modal-content {
@@ -1135,9 +1133,7 @@ body[data-active-theme="light"] {
   /* Incomplete Squad Warning Modal (Light Mode Contrast) */
   #app-layout #squad-warning-modal {
     .squad-warning-backdrop {
-      background: rgba(30, 24, 16, 0.55);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
+      background: rgba(30, 24, 16, 0.62);
     }
 
     .squad-warning-content {
@@ -2713,15 +2709,15 @@ body[data-active-theme="light"].theme-muspelheim {
     .settings-modal-backdrop {
       position: absolute;
       top: 0; left: 0; right: 0; bottom: 0;
-      background: rgba(4, 8, 16, 0.82);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
+      background: rgba(4, 8, 16, 0.86);
     }
 
     .settings-modal-content {
       position: relative;
       z-index: 10;
       box-sizing: border-box;
+      will-change: transform;
+      contain: layout style paint;
       background: var(--frost-bg-panel);
       border: 2px solid var(--frost-ice-border);
       border-radius: 20px;
@@ -4032,12 +4028,12 @@ body[data-active-theme="light"].theme-muspelheim {
       position: absolute;
       inset: 0;
       background: var(--modal-backdrop-bg);
-      backdrop-filter: var(--modal-backdrop-blur);
-      -webkit-backdrop-filter: var(--modal-backdrop-blur);
     }
 
     .defender-modal-content {
       position: relative;
+      will-change: transform;
+      contain: layout style paint;
       width: 96vw;
       max-width: 1180px;
       height: 95vh;
@@ -4574,6 +4570,7 @@ body[data-active-theme="light"].theme-muspelheim {
         min-height: 0;
         overflow-y: auto;
         overflow-x: hidden;
+        will-change: scroll-position;
         padding: 4px 8px 12px 4px;
         display: flex;
         flex-direction: column;
@@ -5643,9 +5640,7 @@ body[data-active-theme="light"].theme-muspelheim {
     .squad-warning-backdrop {
       position: absolute;
       inset: 0;
-      background: rgba(3, 5, 8, 0.82);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
+      background: rgba(3, 5, 8, 0.86);
     }
 
     .squad-warning-content {
@@ -7146,12 +7141,12 @@ body[data-active-theme="light"].theme-muspelheim {
     position: absolute;
     inset: 0;
     background: var(--modal-backdrop-bg);
-    backdrop-filter: var(--modal-backdrop-blur);
-    -webkit-backdrop-filter: var(--modal-backdrop-blur);
   }
 
   .foreign-worlds-content {
     position: relative;
+    will-change: transform;
+    contain: layout style paint;
     width: 95%;
     max-width: 760px;
     max-height: 88vh;

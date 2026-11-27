@@ -78,7 +78,32 @@ export class MainMenu {
   isPaused = false;
   isActive = false;
   private cachedWoodCanvas: HTMLCanvasElement | null = null;
+  private cachedWoodBounds = { x: 0, y: 0, w: 0, h: 0 };
   private cachedWoodKey = '';
+  private cachedSapLayers: HTMLCanvasElement[] = [];
+  private cachedCanopyLayers: HTMLCanvasElement[] = [];
+  private cachedCanopyBounds = { x: 0, y: 0, w: 0, h: 0 };
+  private cachedCanopyKey = '';
+  private cachedMedallionSprites = new Map<string, HTMLCanvasElement>();
+  private cachedPillSprites = new Map<string, { canvas: HTMLCanvasElement; w: number; h: number }>();
+  private cachedSkyGrad: CanvasGradient | null = null;
+  private cachedSkyKey = '';
+  private cachedWaterGrad: CanvasGradient | null = null;
+  private cachedWaterKey = '';
+
+  private clearRenderCaches() {
+    this.cachedWoodCanvas = null;
+    this.cachedWoodKey = '';
+    this.cachedSapLayers = [];
+    this.cachedCanopyLayers = [];
+    this.cachedCanopyKey = '';
+    this.cachedMedallionSprites.clear();
+    this.cachedPillSprites.clear();
+    this.cachedSkyGrad = null;
+    this.cachedSkyKey = '';
+    this.cachedWaterGrad = null;
+    this.cachedWaterKey = '';
+  }
 
   // Ratatoskr (The Celestial Messenger Spirit Squirrel of Yggdrasil)
   ratatoskr = {
@@ -522,24 +547,29 @@ export class MainMenu {
   drawAtmosphericSky(w: number, h: number, time: number, isLight: boolean) {
     const ctx = this.ctx;
 
-    // Sky Gradient (Fimbulwinter Polar Skies)
-    const sky = ctx.createLinearGradient(0, 0, 0, h);
-    if (isLight) {
-      // Sub-zero arctic winter morning sky with pale sun glow
-      sky.addColorStop(0.0, '#cffafe');
-      sky.addColorStop(0.35, '#e0f2fe');
-      sky.addColorStop(0.70, '#f0f9ff');
-      sky.addColorStop(0.90, '#fef3c7');
-      sky.addColorStop(1.0, '#fffbeb');
-    } else {
-      // Deep polar winter cosmic sky
-      sky.addColorStop(0.0, '#02050f');
-      sky.addColorStop(0.30, '#05122e');
-      sky.addColorStop(0.65, '#081e3a');
-      sky.addColorStop(0.85, '#031020');
-      sky.addColorStop(1.0, '#01050d');
+    // Sky Gradient (Fimbulwinter Polar Skies — cached per size & theme)
+    const skyKey = `${h}|${isLight ? 1 : 0}`;
+    if (!this.cachedSkyGrad || this.cachedSkyKey !== skyKey) {
+      const sky = ctx.createLinearGradient(0, 0, 0, h);
+      if (isLight) {
+        // Sub-zero arctic winter morning sky with pale sun glow
+        sky.addColorStop(0.0, '#cffafe');
+        sky.addColorStop(0.35, '#e0f2fe');
+        sky.addColorStop(0.70, '#f0f9ff');
+        sky.addColorStop(0.90, '#fef3c7');
+        sky.addColorStop(1.0, '#fffbeb');
+      } else {
+        // Deep polar winter cosmic sky
+        sky.addColorStop(0.0, '#02050f');
+        sky.addColorStop(0.30, '#05122e');
+        sky.addColorStop(0.65, '#081e3a');
+        sky.addColorStop(0.85, '#031020');
+        sky.addColorStop(1.0, '#01050d');
+      }
+      this.cachedSkyGrad = sky;
+      this.cachedSkyKey = skyKey;
     }
-    ctx.fillStyle = sky;
+    ctx.fillStyle = this.cachedSkyGrad;
     ctx.fillRect(0, 0, w, h);
 
     // Flowing Glacial Aurora Curtains
@@ -566,28 +596,112 @@ export class MainMenu {
     }
     ctx.restore();
 
-    // Twinkling Stars / Morning Glimmers
+    // Twinkling Stars / Morning Glimmers (avoid per-star color string allocations)
+    ctx.save();
+    ctx.fillStyle = isLight ? '#b45309' : '#e0f2fe';
+    const alphaScale = isLight ? 0.5 : 1.0;
     for (let i = 0; i < 70; i++) {
       const sx = (sr(i * 19) * w + this.parallaxX * 0.25 + w) % w;
       const sy = (sr(i * 29) * h * 0.8 + this.parallaxY * 0.25 + h) % h;
       const twinkle = 0.2 + 0.35 * Math.sin(time * 2.2 + i * 1.7);
-      ctx.fillStyle = isLight ? `rgba(180, 83, 9, ${twinkle * 0.5})` : `rgba(224, 242, 254, ${twinkle})`;
+      ctx.globalAlpha = twinkle * alphaScale;
       ctx.fillRect(sx, sy, 1.4, 1.4);
     }
+    ctx.restore();
   }
 
-  // Draw volumetric canopy clouds for soft depth
-  drawCanopyClouds(time: number, isLight: boolean) {
-    const ctx = this.ctx;
-    ctx.save();
-    for (const cc of this.canopyClouds) {
-      const sway = Math.sin(time * 1.2 + cc.seed) * 3;
-      ctx.beginPath();
-      ctx.ellipse(cc.x + sway, cc.y, cc.rx, cc.ry, 0, 0, Math.PI * 2);
-      ctx.fillStyle = isLight ? cc.colorLight : cc.colorDark;
-      ctx.fill();
+  private ensureCanopyCache(w: number, h: number, isLight: boolean) {
+    const dpr = getEffectiveDpr();
+    const key = `${dpr}|${w}|${h}|${isLight ? 1 : 0}`;
+    if (this.cachedCanopyLayers.length === 2 && this.cachedCanopyKey === key) return;
+
+    let minX = w, minY = h, maxX = 0, maxY = 0;
+    for (let i = 0; i < this.canopyClouds.length; i++) {
+      const cc = this.canopyClouds[i];
+      if (cc.x - cc.rx < minX) minX = cc.x - cc.rx;
+      if (cc.y - cc.ry < minY) minY = cc.y - cc.ry;
+      if (cc.x + cc.rx > maxX) maxX = cc.x + cc.rx;
+      if (cc.y + cc.ry > maxY) maxY = cc.y + cc.ry;
     }
-    ctx.restore();
+    for (let bi = 0; bi < this.leafBatches.length; bi++) {
+      const leaves = this.leafBatches[bi].leaves;
+      for (let li = 0; li < leaves.length; li++) {
+        const lf = leaves[li];
+        const pad = Math.max(lf.rx, lf.ry) + 2;
+        if (lf.x - pad < minX) minX = lf.x - pad;
+        if (lf.y - pad < minY) minY = lf.y - pad;
+        if (lf.x + pad > maxX) maxX = lf.x + pad;
+        if (lf.y + pad > maxY) maxY = lf.y + pad;
+      }
+    }
+
+    minX = Math.max(0, Math.floor(minX - 6));
+    minY = Math.max(0, Math.floor(minY - 6));
+    maxX = Math.min(w, Math.ceil(maxX + 6));
+    maxY = Math.min(h, Math.ceil(maxY + 6));
+    const bw = Math.max(1, maxX - minX);
+    const bh = Math.max(1, maxY - minY);
+    this.cachedCanopyBounds = { x: minX, y: minY, w: bw, h: bh };
+
+    const layers: HTMLCanvasElement[] = [];
+    const ctxs: CanvasRenderingContext2D[] = [];
+    for (let l = 0; l < 2; l++) {
+      const off = document.createElement('canvas');
+      off.width = Math.max(1, Math.ceil(bw * dpr));
+      off.height = Math.max(1, Math.ceil(bh * dpr));
+      const octx = off.getContext('2d')!;
+      octx.scale(dpr, dpr);
+      octx.translate(-minX, -minY);
+      layers.push(off);
+      ctxs.push(octx);
+    }
+
+    // Bake volumetric canopy clouds into the back sway layer
+    const cloudCtx = ctxs[0];
+    const tau = Math.PI * 2;
+    for (let i = 0; i < this.canopyClouds.length; i++) {
+      const cc = this.canopyClouds[i];
+      cloudCtx.beginPath();
+      cloudCtx.ellipse(cc.x, cc.y, cc.rx, cc.ry, 0, 0, tau);
+      cloudCtx.fillStyle = isLight ? cc.colorLight : cc.colorDark;
+      cloudCtx.fill();
+    }
+
+    // Bake 3,200+ leaves across 2 gentle counter-swaying depth layers
+    const leafAlpha = isLight ? 0.92 : 0.88;
+    for (let l = 0; l < 2; l++) {
+      ctxs[l].globalAlpha = leafAlpha;
+    }
+    for (let bi = 0; bi < this.leafBatches.length; bi++) {
+      const batch = this.leafBatches[bi];
+      const fill = isLight ? batch.colorLight : batch.colorDark;
+      const leaves = batch.leaves;
+      for (let l = 0; l < 2; l++) {
+        const octx = ctxs[l];
+        octx.fillStyle = fill;
+        octx.beginPath();
+        for (let li = l; li < leaves.length; li += 2) {
+          const lf = leaves[li];
+          octx.moveTo(lf.x + Math.cos(lf.rot) * lf.rx, lf.y + Math.sin(lf.rot) * lf.rx);
+          octx.ellipse(lf.x, lf.y, lf.rx, lf.ry, lf.rot, 0, tau);
+        }
+        octx.fill();
+      }
+    }
+
+    this.cachedCanopyLayers = layers;
+    this.cachedCanopyKey = key;
+  }
+
+  // Draw pre-baked volumetric canopy clouds & lush leaves (2 blits instead of 3,278 ellipses/frame)
+  drawCanopyAndLeaves(w: number, h: number, time: number, isLight: boolean) {
+    this.ensureCanopyCache(w, h, isLight);
+    const ctx = this.ctx;
+    const b = this.cachedCanopyBounds;
+    const sway0 = Math.sin(time * 1.5) * 2.5;
+    const sway1 = Math.sin(time * 1.8 + 2.4) * 2.5;
+    ctx.drawImage(this.cachedCanopyLayers[0], b.x + sway0, b.y, b.w, b.h);
+    ctx.drawImage(this.cachedCanopyLayers[1], b.x + sway1, b.y, b.w, b.h);
   }
 
   // Draw ancient gnarled wood with bioluminescent Norse runic grain (Theme-Aware)
@@ -600,13 +714,35 @@ export class MainMenu {
     const dpr = getEffectiveDpr();
     const woodKey = `${dpr}|${w}|${h}|${isLight ? 1 : 0}`;
 
-    // 1. Deep Ancient Cold Ash Bark Silhouette (Cached to Offscreen Canvas)
-    if (!this.cachedWoodCanvas || this.cachedWoodKey !== woodKey) {
+    // 1. Deep Ancient Cold Ash Bark + Ambient Sap Vein Layers (Cached to Tight-BBox Offscreen Canvases)
+    if (!this.cachedWoodCanvas || this.cachedSapLayers.length !== 2 || this.cachedWoodKey !== woodKey) {
+      let minX = w, minY = h, maxX = 0, maxY = 0;
+      for (let i = 0; i < branches.length; i++) {
+        const br = branches[i];
+        const pad = Math.max(br.w1, br.w2) * 0.7 + 4;
+        const xMin = Math.min(br.x1, br.cx, br.x2) - pad;
+        const xMax = Math.max(br.x1, br.cx, br.x2) + pad;
+        const yMin = Math.min(br.y1, br.cy, br.y2) - pad;
+        const yMax = Math.max(br.y1, br.cy, br.y2) + pad;
+        if (xMin < minX) minX = xMin;
+        if (yMin < minY) minY = yMin;
+        if (xMax > maxX) maxX = xMax;
+        if (yMax > maxY) maxY = yMax;
+      }
+      minX = Math.max(0, Math.floor(minX));
+      minY = Math.max(0, Math.floor(minY));
+      maxX = Math.min(w, Math.ceil(maxX));
+      maxY = Math.min(h, Math.ceil(maxY));
+      const bw = Math.max(1, maxX - minX);
+      const bh = Math.max(1, maxY - minY);
+      this.cachedWoodBounds = { x: minX, y: minY, w: bw, h: bh };
+
       const off = document.createElement('canvas');
-      off.width = Math.max(1, Math.ceil(w * dpr));
-      off.height = Math.max(1, Math.ceil(h * dpr));
+      off.width = Math.max(1, Math.ceil(bw * dpr));
+      off.height = Math.max(1, Math.ceil(bh * dpr));
       const octx = off.getContext('2d')!;
       octx.scale(dpr, dpr);
+      octx.translate(-minX, -minY);
       octx.lineCap = 'round';
       octx.lineJoin = 'round';
 
@@ -648,41 +784,85 @@ export class MainMenu {
           octx.stroke();
         }
       }
+
+      // Bake ambient celestial sap veins into 2 alternating pulse layers (replaces ~330 strokes/frame)
+      const sapLayers: HTMLCanvasElement[] = [];
+      const outerSapColor = isLight ? '#0284c7' : '#38bdf8';
+      const innerSapColor = isLight ? '#fef08a' : '#e0f2fe';
+      for (let layerIdx = 0; layerIdx < 2; layerIdx++) {
+        const sapCanvas = document.createElement('canvas');
+        sapCanvas.width = Math.max(1, Math.ceil(bw * dpr));
+        sapCanvas.height = Math.max(1, Math.ceil(bh * dpr));
+        const sctx = sapCanvas.getContext('2d')!;
+        sctx.scale(dpr, dpr);
+        sctx.translate(-minX, -minY);
+        sctx.lineCap = 'round';
+        sctx.lineJoin = 'round';
+        if (!isLight) {
+          sctx.globalCompositeOperation = 'lighter';
+        }
+        for (let i = 0; i < branches.length; i++) {
+          const br = branches[i];
+          if ((Math.floor(br.seed) & 1) !== layerIdx) continue;
+          sctx.beginPath();
+          sctx.moveTo(br.x1, br.y1);
+          sctx.quadraticCurveTo(br.cx, br.cy, br.x2, br.y2);
+          sctx.lineWidth = Math.max(1.3, br.w1 * 0.08);
+          sctx.strokeStyle = outerSapColor;
+          sctx.globalAlpha = 1.0;
+          sctx.stroke();
+
+          sctx.lineWidth = Math.max(0.6, br.w1 * 0.03);
+          sctx.strokeStyle = innerSapColor;
+          sctx.globalAlpha = isLight ? 0.75 : 0.85;
+          sctx.stroke();
+        }
+        sapLayers.push(sapCanvas);
+      }
+
       this.cachedWoodCanvas = off;
+      this.cachedSapLayers = sapLayers;
       this.cachedWoodKey = woodKey;
     }
 
-    ctx.drawImage(this.cachedWoodCanvas, 0, 0, w, h);
+    const wb = this.cachedWoodBounds;
+    ctx.drawImage(this.cachedWoodCanvas, wb.x, wb.y, wb.w, wb.h);
 
-    // 2. Living Defiant Celestial Sap Veins (Resisting Fimbulwinter's Frozen Grasp)
+    // 2. Living Defiant Celestial Sap Veins (2 blits for ambient pulse + dynamic strokes ONLY for hovered branches)
     ctx.save();
     ctx.globalCompositeOperation = isLight ? 'source-over' : 'lighter';
-    for (const br of branches) {
-      const h = br.hover;
-      const pulse = 0.28 + 0.22 * Math.sin(time * 2.0 + br.seed) + h * 0.6;
+    const pulseA = Math.min(1, (0.28 + 0.22 * Math.sin(time * 2.0)) * (isLight ? 1.15 : 1.0));
+    const pulseB = Math.min(1, (0.28 + 0.22 * Math.sin(time * 2.0 + Math.PI)) * (isLight ? 1.15 : 1.0));
+    ctx.globalAlpha = pulseA;
+    ctx.drawImage(this.cachedSapLayers[0], wb.x, wb.y, wb.w, wb.h);
+    ctx.globalAlpha = pulseB;
+    ctx.drawImage(this.cachedSapLayers[1], wb.x, wb.y, wb.w, wb.h);
+    ctx.globalAlpha = 1.0;
+
+    for (let i = 0; i < branches.length; i++) {
+      const br = branches[i];
+      const bh = br.hover;
+      if (bh <= 0.01) continue;
+      const pulse = 0.28 + 0.22 * Math.sin(time * 2.0 + br.seed) + bh * 0.6;
 
       ctx.beginPath();
       ctx.moveTo(br.x1, br.y1);
       ctx.quadraticCurveTo(br.cx, br.cy, br.x2, br.y2);
-      ctx.lineWidth = Math.max(1.3, br.w1 * 0.08) + h * 3.5;
+      ctx.lineWidth = Math.max(1.3, br.w1 * 0.08) + bh * 3.5;
       ctx.strokeStyle = isLight
         ? `rgba(2, 132, 199, ${Math.min(1, pulse * 1.2)})`
         : `rgba(56, 189, 248, ${Math.min(1, pulse)})`;
       ctx.stroke();
 
-      // Core celestial pulse
-      ctx.beginPath();
-      ctx.moveTo(br.x1, br.y1);
-      ctx.quadraticCurveTo(br.cx, br.cy, br.x2, br.y2);
-      ctx.lineWidth = Math.max(0.6, br.w1 * 0.03) + h * 1.5;
+      ctx.lineWidth = Math.max(0.6, br.w1 * 0.03) + bh * 1.5;
       ctx.strokeStyle = isLight
         ? `rgba(254, 240, 138, ${Math.min(1, pulse * 0.9)})`
         : `rgba(224, 242, 254, ${Math.min(1, pulse * 0.85)})`;
       ctx.stroke();
 
-      if (h > 0.1) {
-        ctx.lineWidth = Math.max(0.8, br.w1 * 0.03) + h * 1.8;
-        ctx.strokeStyle = `rgba(255, 255, 255, ${0.4 + h * 0.55})`;
+      if (bh > 0.1) {
+        ctx.lineWidth = Math.max(0.8, br.w1 * 0.03) + bh * 1.8;
+        ctx.strokeStyle = `rgba(255, 255, 255, ${0.4 + bh * 0.55})`;
         ctx.stroke();
       }
     }
@@ -701,32 +881,6 @@ export class MainMenu {
       ctx.font = `bold ${18 + (i % 3) * 3}px serif`;
       ctx.fillStyle = isLight ? `rgba(2, 132, 199, ${alpha})` : `rgba(125, 211, 252, ${alpha})`;
       ctx.fillText(runes[i], rx, ry);
-    }
-    ctx.restore();
-  }
-
-  // Draw natural lush leaves along twigs (True Single-Color-Set Batched Fills: 5 fills instead of 3,160)
-  drawLushLeaves(time: number, isLight: boolean) {
-    const ctx = this.ctx;
-    ctx.save();
-    ctx.globalAlpha = isLight ? 0.92 : 0.88;
-
-    const branches = this.branches;
-    const bLen = branches.length;
-    const tau = Math.PI * 2;
-    for (let bi = 0; bi < this.leafBatches.length; bi++) {
-      const batch = this.leafBatches[bi];
-      ctx.fillStyle = isLight ? batch.colorLight : batch.colorDark;
-      ctx.beginPath();
-      const leaves = batch.leaves;
-      for (let li = 0; li < leaves.length; li++) {
-        const lf = leaves[li];
-        const ph = lf.branchIdx >= 0 && lf.branchIdx < bLen ? branches[lf.branchIdx].hover : 0;
-        const lx = lf.x + Math.sin(time * 1.8 + lf.x) * 2.5 + ph * 4;
-        ctx.moveTo(lx + Math.cos(lf.rot) * lf.rx, lf.y + Math.sin(lf.rot) * lf.rx);
-        ctx.ellipse(lx, lf.y, lf.rx, lf.ry, lf.rot, 0, tau);
-      }
-      ctx.fill();
     }
     ctx.restore();
   }
@@ -756,14 +910,166 @@ export class MainMenu {
     ctx.restore();
   }
 
-  // Draw Masterpiece Realm Medallions (Theme-Aware)
-  drawRealmMedallion(r: any, rx: number, ry: number, oR: number, time: number, isLight: boolean) {
+  private getMedallionCoreSprite(r: any, baseR: number, isLight: boolean, dpr: number): HTMLCanvasElement {
+    const roundedR = Math.round(baseR * 2) / 2;
+    const key = `${r.id}|${r.locked ? 1 : 0}|${roundedR}|${isLight ? 1 : 0}|${dpr}`;
+    const existing = this.cachedMedallionSprites.get(key);
+    if (existing) return existing;
+
+    const pad = 16;
+    const size = Math.ceil((roundedR + pad) * 2);
+    const half = size * 0.5;
+    const off = document.createElement('canvas');
+    off.width = Math.max(1, Math.ceil(size * dpr));
+    off.height = Math.max(1, Math.ceil(size * dpr));
+    const sctx = off.getContext('2d')!;
+    sctx.scale(dpr, dpr);
+
+    // 3-5. Metallic Beveled Rim + Elemental Core Sphere + Central Rune
+    sctx.save();
+    if (r.locked) sctx.globalAlpha = 0.82;
+
+    const rimGrad = sctx.createLinearGradient(half - roundedR, half - roundedR, half + roundedR, half + roundedR);
+    rimGrad.addColorStop(0, '#fef08a');
+    rimGrad.addColorStop(0.5, '#ca8a04');
+    rimGrad.addColorStop(1, '#582d09');
+    sctx.beginPath();
+    sctx.arc(half, half, Math.max(1, roundedR + 2), 0, Math.PI * 2);
+    sctx.fillStyle = rimGrad;
+    sctx.fill();
+
+    const safeRadius = Math.max(1, roundedR);
+    const coreGrad = sctx.createRadialGradient(half - roundedR * 0.3, half - roundedR * 0.3, 0, half, half, safeRadius);
+    coreGrad.addColorStop(0, '#ffffff');
+    coreGrad.addColorStop(0.38, r.color);
+    coreGrad.addColorStop(0.85, isLight ? '#1e293b' : '#0f172a');
+    coreGrad.addColorStop(1, isLight ? '#0f172a' : '#020617');
+    sctx.beginPath();
+    sctx.arc(half, half, Math.max(0.5, roundedR - 1), 0, Math.PI * 2);
+    sctx.fillStyle = coreGrad;
+    sctx.fill();
+
+    sctx.font = `bold ${Math.round(roundedR * 0.95)}px serif`;
+    sctx.textAlign = 'center';
+    sctx.textBaseline = 'middle';
+    sctx.lineWidth = 2.5;
+    sctx.strokeStyle = 'rgba(15, 23, 42, 0.72)';
+    sctx.strokeText(r.rune, half, half);
+    sctx.fillStyle = '#ffffff';
+    sctx.fillText(r.rune, half, half);
+    sctx.restore();
+
+    // Locked padlock badge (glow baked once — zero per-frame shadowBlur)
+    if (r.locked) {
+      const lockY = half + roundedR * 0.34;
+      const lR = Math.max(7, Math.round(roundedR * 0.26));
+      sctx.save();
+      sctx.fillStyle = isLight ? 'rgba(15, 23, 42, 0.78)' : 'rgba(15, 23, 42, 0.85)';
+      sctx.beginPath();
+      sctx.roundRect(half - lR * 1.25, lockY - lR * 1.15, lR * 2.5, lR * 2.3, lR * 0.5);
+      sctx.fill();
+      sctx.strokeStyle = '#ffd700';
+      sctx.lineWidth = 1.2;
+      sctx.shadowColor = 'rgba(253, 224, 71, 0.6)';
+      sctx.shadowBlur = 6;
+      sctx.stroke();
+      sctx.shadowBlur = 0;
+
+      sctx.beginPath();
+      sctx.arc(half, lockY - lR * 0.35, lR * 0.45, Math.PI, 0);
+      sctx.strokeStyle = '#ffffff';
+      sctx.lineWidth = 2.2;
+      sctx.stroke();
+
+      const lGrad = sctx.createLinearGradient(half - lR * 0.7, lockY - lR * 0.25, half + lR * 0.7, lockY + lR * 0.75);
+      lGrad.addColorStop(0, '#ffffff');
+      lGrad.addColorStop(0.3, '#fef08a');
+      lGrad.addColorStop(0.7, '#f59e0b');
+      lGrad.addColorStop(1, '#b45309');
+      sctx.fillStyle = lGrad;
+      sctx.beginPath();
+      sctx.roundRect(half - lR * 0.7, lockY - lR * 0.25, lR * 1.4, lR * 1.0, 2.5);
+      sctx.fill();
+      sctx.strokeStyle = '#ffd700';
+      sctx.lineWidth = 1.0;
+      sctx.stroke();
+
+      sctx.fillStyle = '#78350f';
+      sctx.beginPath();
+      sctx.arc(half, lockY + lR * 0.15, 1.4, 0, Math.PI * 2);
+      sctx.fill();
+      sctx.fillRect(half - 0.7, lockY + lR * 0.15, 1.4, 2.2);
+      sctx.restore();
+    }
+
+    this.cachedMedallionSprites.set(key, off);
+    return off;
+  }
+
+  private getRealmPillSprite(r: any, labelText: string, isHovered: boolean, isLight: boolean, dpr: number) {
+    const key = `${r.id}|${labelText}|${r.locked ? 1 : 0}|${isHovered ? 1 : 0}|${isLight ? 1 : 0}|${dpr}`;
+    const existing = this.cachedPillSprites.get(key);
+    if (existing) return existing;
+
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.font = 'bold 13px "Outfit", "Inter", sans-serif';
+    const labelW = ctx.measureText(labelText).width;
+    ctx.restore();
+
+    const pillW = Math.max(88, Math.ceil(labelW + 20));
+    const pillH = 22;
+    const pad = 4;
+    const cw = pillW + pad * 2;
+    const ch = pillH + pad * 2;
+    const off = document.createElement('canvas');
+    off.width = Math.max(1, Math.ceil(cw * dpr));
+    off.height = Math.max(1, Math.ceil(ch * dpr));
+    const pctx = off.getContext('2d')!;
+    pctx.scale(dpr, dpr);
+
+    pctx.beginPath();
+    pctx.roundRect(pad, pad, pillW, pillH, 11);
+    if (isLight) {
+      pctx.fillStyle = r.locked
+        ? 'rgba(248, 250, 252, 0.90)'
+        : (isHovered ? 'rgba(255, 251, 235, 0.98)' : 'rgba(255, 255, 255, 0.92)');
+      pctx.strokeStyle = r.locked
+        ? 'rgba(148, 163, 184, 0.75)'
+        : (isHovered ? '#d97706' : 'rgba(217, 119, 6, 0.65)');
+    } else {
+      pctx.fillStyle = r.locked
+        ? 'rgba(8, 13, 23, 0.80)'
+        : (isHovered ? 'rgba(24, 15, 8, 0.95)' : 'rgba(8, 13, 23, 0.88)');
+      pctx.strokeStyle = r.locked
+        ? 'rgba(148, 163, 184, 0.38)'
+        : (isHovered ? '#fbbf24' : 'rgba(249, 115, 22, 0.65)');
+    }
+    pctx.lineWidth = isHovered ? 1.6 : 1.2;
+    pctx.fill();
+    pctx.stroke();
+
+    pctx.font = 'bold 13px "Outfit", "Inter", sans-serif';
+    pctx.textAlign = 'center';
+    pctx.textBaseline = 'middle';
+    pctx.fillStyle = r.locked
+      ? (isLight ? '#334155' : 'rgba(226, 232, 240, 0.92)')
+      : (isHovered ? (isLight ? '#78350f' : '#fef08a') : (isLight ? '#9a3412' : r.color));
+    pctx.fillText(labelText, cw * 0.5, pad + pillH * 0.5 + 0.5);
+
+    const entry = { canvas: off, w: cw, h: ch };
+    this.cachedPillSprites.set(key, entry);
+    return entry;
+  }
+
+  // Draw Masterpiece Realm Medallions (Theme-Aware, Cached Core & Label Sprites)
+  drawRealmMedallion(r: any, rx: number, ry: number, bR: number, oR: number, time: number, isLight: boolean) {
     const ctx = this.ctx;
     const isHovered = this.hoveredRealm === r;
     const p = r.pulse;
+    const dpr = getEffectiveDpr();
 
     ctx.save();
-
     if (r.locked) {
       ctx.globalAlpha = 0.82;
     }
@@ -791,148 +1097,43 @@ export class MainMenu {
     ctx.setLineDash([6, 8]);
     ctx.stroke();
 
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
     for (let k = 0; k < 4; k++) {
       const ka = (k * Math.PI) / 2;
       const kx = Math.cos(ka) * (oR + 6);
       const ky = Math.sin(ka) * (oR + 6);
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
+      ctx.moveTo(kx + 2.2, ky);
       ctx.arc(kx, ky, 2.2, 0, Math.PI * 2);
-      ctx.fill();
     }
+    ctx.fill();
+    ctx.restore();
     ctx.restore();
 
-    // 3. Metallic Bronze/Gold Beveled Rim
-    const rimGrad = ctx.createLinearGradient(rx - oR, ry - oR, rx + oR, ry + oR);
-    rimGrad.addColorStop(0, '#fef08a');
-    rimGrad.addColorStop(0.5, '#ca8a04');
-    rimGrad.addColorStop(1, '#582d09');
-    ctx.beginPath();
-    ctx.arc(rx, ry, Math.max(1, oR + 2), 0, Math.PI * 2);
-    ctx.fillStyle = rimGrad;
-    ctx.fill();
+    // 3-5 & Lock Badge: Single cached sprite scaled smoothly on hover
+    const baseR = Math.round(bR * 2) / 2;
+    const sprite = this.getMedallionCoreSprite(r, baseR, isLight, dpr);
+    const spriteLogicalSize = Math.ceil((baseR + 16) * 2);
+    const scale = baseR > 0 ? oR / baseR : 1;
+    const drawSize = spriteLogicalSize * scale;
+    ctx.drawImage(sprite, rx - drawSize * 0.5, ry - drawSize * 0.5, drawSize, drawSize);
 
-    // 4. Inner Elemental Core Sphere
-    const safeRadius = Math.max(1, oR);
-    const coreGrad = ctx.createRadialGradient(rx - oR * 0.3, ry - oR * 0.3, 0, rx, ry, safeRadius);
-    coreGrad.addColorStop(0, '#ffffff');
-    coreGrad.addColorStop(0.38, r.color);
-    coreGrad.addColorStop(0.85, isLight ? '#1e293b' : '#0f172a');
-    coreGrad.addColorStop(1, isLight ? '#0f172a' : '#020617');
-    ctx.beginPath();
-    ctx.arc(rx, ry, Math.max(0.5, oR - 1), 0, Math.PI * 2);
-    ctx.fillStyle = coreGrad;
-    ctx.fill();
-
-    // 5. Central Glowing Rune (with crisp contrast shadow so it pops on bright cores)
-    ctx.save();
-    ctx.font = `bold ${Math.round(oR * 0.95)}px serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.lineWidth = 2.5;
-    ctx.strokeStyle = 'rgba(15, 23, 42, 0.72)';
-    ctx.strokeText(r.rune, rx, ry);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(r.rune, rx, ry);
-    ctx.restore();
-
-    ctx.restore(); // Restore filter
-
-    if (r.locked) {
-      const lockY = ry + oR * 0.34;
-      const lR = Math.max(7, Math.round(oR * 0.26));
-      ctx.save();
-      // Backing pill glow
-      ctx.fillStyle = isLight ? 'rgba(15, 23, 42, 0.78)' : 'rgba(15, 23, 42, 0.85)';
-      ctx.beginPath();
-      ctx.roundRect(rx - lR * 1.25, lockY - lR * 1.15, lR * 2.5, lR * 2.3, lR * 0.5);
-      ctx.fill();
-      ctx.strokeStyle = '#ffd700';
-      ctx.lineWidth = 1.2;
-      ctx.shadowColor = 'rgba(253, 224, 71, 0.6)';
-      ctx.shadowBlur = 6;
-      ctx.stroke();
-      ctx.shadowBlur = 0;
-
-      // Shackle
-      ctx.beginPath();
-      ctx.arc(rx, lockY - lR * 0.35, lR * 0.45, Math.PI, 0);
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2.2;
-      ctx.stroke();
-
-      // Lock body (lighter gleaming gold/mithril)
-      const lGrad = ctx.createLinearGradient(rx - lR * 0.7, lockY - lR * 0.25, rx + lR * 0.7, lockY + lR * 0.75);
-      lGrad.addColorStop(0, '#ffffff');
-      lGrad.addColorStop(0.3, '#fef08a');
-      lGrad.addColorStop(0.7, '#f59e0b');
-      lGrad.addColorStop(1, '#b45309');
-      ctx.fillStyle = lGrad;
-      ctx.beginPath();
-      ctx.roundRect(rx - lR * 0.7, lockY - lR * 0.25, lR * 1.4, lR * 1.0, 2.5);
-      ctx.fill();
-      ctx.strokeStyle = '#ffd700';
-      ctx.lineWidth = 1.0;
-      ctx.stroke();
-
-      // Keyhole
-      ctx.fillStyle = '#78350f';
-      ctx.beginPath();
-      ctx.arc(rx, lockY + lR * 0.15, 1.4, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillRect(rx - 0.7, lockY + lR * 0.15, 1.4, 2.2);
-
-      ctx.restore();
-    }
-
-    // Realm Label & Subtitle Badge (High Contrast Plaque in both themes)
-    ctx.save();
-    const rawWorldName = t('world_' + r.id) || r.name;
-    const labelText = rawWorldName;
-    ctx.font = 'bold 13px "Outfit", "Inter", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-
-    const labelW = ctx.measureText(labelText).width;
-    const pillW = Math.max(88, labelW + 20);
-    const pillH = 22;
-    const pillX = rx - pillW * 0.5;
+    // Realm Label Pill (Cached Sprite) & Hover Subtitle
+    const labelText = t('world_' + r.id) || r.name;
+    const pill = this.getRealmPillSprite(r, labelText, isHovered, isLight, dpr);
     const pillY = ry + oR + 9;
-
-    // Backing Runic Pill
-    ctx.beginPath();
-    ctx.roundRect(pillX, pillY, pillW, pillH, 11);
-    if (isLight) {
-      ctx.fillStyle = r.locked
-        ? 'rgba(248, 250, 252, 0.90)'
-        : (isHovered ? 'rgba(255, 251, 235, 0.98)' : 'rgba(255, 255, 255, 0.92)');
-      ctx.strokeStyle = r.locked
-        ? 'rgba(148, 163, 184, 0.75)'
-        : (isHovered ? '#d97706' : 'rgba(217, 119, 6, 0.65)');
-    } else {
-      ctx.fillStyle = r.locked
-        ? 'rgba(8, 13, 23, 0.80)'
-        : (isHovered ? 'rgba(24, 15, 8, 0.95)' : 'rgba(8, 13, 23, 0.88)');
-      ctx.strokeStyle = r.locked
-        ? 'rgba(148, 163, 184, 0.38)'
-        : (isHovered ? '#fbbf24' : 'rgba(249, 115, 22, 0.65)');
-    }
-    ctx.lineWidth = isHovered ? 1.6 : 1.2;
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = r.locked
-      ? (isLight ? '#334155' : 'rgba(226, 232, 240, 0.92)')
-      : (isHovered ? (isLight ? '#78350f' : '#fef08a') : (isLight ? '#9a3412' : r.color));
-    ctx.fillText(labelText, rx, pillY + pillH * 0.5 + 0.5);
+    ctx.drawImage(pill.canvas, rx - pill.w * 0.5, pillY - 4, pill.w, pill.h);
 
     if (isHovered) {
+      ctx.save();
       const realmTitle = t('realm_' + r.id);
       const singleSub = r.locked ? `🔒 ${t('locked')}` : `✦ ${realmTitle} ✦`;
       ctx.font = `600 11px "Outfit", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
       const subW = ctx.measureText(singleSub).width + 16;
       const subH = 18;
-      const subY = pillY + pillH + 4;
+      const subY = pillY + 26;
 
       ctx.beginPath();
       ctx.roundRect(rx - subW * 0.5, subY, subW, subH, 9);
@@ -948,8 +1149,8 @@ export class MainMenu {
         ? (isLight ? '#b91c1c' : '#fca5a5')
         : (isLight ? '#0f172a' : '#f8fafc');
       ctx.fillText(singleSub, rx, subY + subH * 0.5 + 0.5);
+      ctx.restore();
     }
-    ctx.restore();
   }
 
   // Draw Ratatoskr (The Mythical Celestial Messenger Squirrel of Yggdrasil)
@@ -1393,10 +1594,11 @@ export class MainMenu {
       const bx = r.posX;
       const by = r.posY - 36;
 
-      // Soft pill glow/shadow
-      ctx.shadowColor = isLight ? 'rgba(0, 0, 0, 0.12)' : 'rgba(0, 0, 0, 0.50)';
-      ctx.shadowBlur = 8;
-      ctx.shadowOffsetY = 2;
+      // Soft pill shadow (layered fill, zero shadowBlur)
+      ctx.beginPath();
+      ctx.roundRect(bx - bubbleW / 2 - 2, by - bubbleH / 2 + 2, bubbleW + 4, bubbleH + 3, 13);
+      ctx.fillStyle = isLight ? 'rgba(0, 0, 0, 0.10)' : 'rgba(0, 0, 0, 0.35)';
+      ctx.fill();
 
       // Rounded pill bubble background
       ctx.beginPath();
@@ -1405,7 +1607,6 @@ export class MainMenu {
       ctx.fill();
 
       // Frosted cyan/amber border
-      ctx.shadowColor = 'transparent';
       ctx.strokeStyle = isLight ? 'rgba(14, 165, 233, 0.85)' : 'rgba(56, 189, 248, 0.90)';
       ctx.lineWidth = 1.5;
       ctx.stroke();
@@ -1437,16 +1638,21 @@ export class MainMenu {
     const poolY = this.trunkBaseY + h * 0.04;
     const poolH = h - poolY;
 
-    // Translucent subterranean water reflection
-    const waterGrad = ctx.createLinearGradient(0, poolY, 0, h);
-    if (isLight) {
-      waterGrad.addColorStop(0, 'rgba(186, 230, 253, 0.45)');
-      waterGrad.addColorStop(1, 'rgba(125, 211, 252, 0.85)');
-    } else {
-      waterGrad.addColorStop(0, 'rgba(8, 14, 28, 0.45)');
-      waterGrad.addColorStop(1, 'rgba(2, 5, 16, 0.95)');
+    // Translucent subterranean water reflection (cached gradient)
+    const waterKey = `${poolY}|${h}|${isLight ? 1 : 0}`;
+    if (!this.cachedWaterGrad || this.cachedWaterKey !== waterKey) {
+      const waterGrad = ctx.createLinearGradient(0, poolY, 0, h);
+      if (isLight) {
+        waterGrad.addColorStop(0, 'rgba(186, 230, 253, 0.45)');
+        waterGrad.addColorStop(1, 'rgba(125, 211, 252, 0.85)');
+      } else {
+        waterGrad.addColorStop(0, 'rgba(8, 14, 28, 0.45)');
+        waterGrad.addColorStop(1, 'rgba(2, 5, 16, 0.95)');
+      }
+      this.cachedWaterGrad = waterGrad;
+      this.cachedWaterKey = waterKey;
     }
-    ctx.fillStyle = waterGrad;
+    ctx.fillStyle = this.cachedWaterGrad;
     ctx.fillRect(0, poolY, w, poolH);
 
     // Fate Water Ripples
@@ -1609,8 +1815,7 @@ export class MainMenu {
     const isLight = document.body.dataset.activeTheme === 'light';
 
     if (!this.built) {
-      this.cachedWoodCanvas = null;
-      this.cachedWoodKey = '';
+      this.clearRenderCaches();
       this.buildTree(w, h);
     }
 
@@ -1648,11 +1853,8 @@ export class MainMenu {
     // === 2. SUBTERRANEAN SACRED WATERS OF URD ===
     this.drawWellOfUrd(w, h, time, isLight);
 
-    // === 3. VOLUMETRIC CANOPY CLOUDS (DEPTH SHADING) ===
-    this.drawCanopyClouds(time, isLight);
-
-    // === 4. LUSH NATURAL LEAVES (SINGLE-PASS BATCHED FILLS) ===
-    this.drawLushLeaves(time, isLight);
+    // === 3 & 4. VOLUMETRIC CANOPY CLOUDS & LUSH NATURAL LEAVES (CACHED LAYERS) ===
+    this.drawCanopyAndLeaves(w, h, time, isLight);
 
     // === 5. ANCIENT YGGDRASIL TREE STRUCTURE ===
     this.drawYggdrasilWood(w, h, time, isLight);
@@ -1700,13 +1902,13 @@ export class MainMenu {
     ctx.restore();
 
     // === 10. NINE REALM MEDALLIONS ===
+    const bR = Math.max(6, Math.min(w, h) * 0.042);
     for (const r of this.realms) {
       const rx = r.x * w, ry = r.y * h;
-      const bR = Math.max(6, Math.min(w, h) * 0.042);
       const oR = Math.max(6, bR + bR * 0.25 * r.pulse);
       r.pulse += ((this.hoveredRealm === r ? 1 : 0) - r.pulse) * 0.2;
 
-      this.drawRealmMedallion(r, rx, ry, oR, time, isLight);
+      this.drawRealmMedallion(r, rx, ry, bR, oR, time, isLight);
     }
 
     // === 11. BIFROST WARP TRANSITION ===
@@ -1747,8 +1949,7 @@ export class MainMenu {
   stop() {
     this.isActive = false;
     this.isPaused = false;
-    this.cachedWoodCanvas = null;
-    this.cachedWoodKey = '';
+    this.clearRenderCaches();
     cancelAnimationFrame(this.animationId);
   }
 }

@@ -146,8 +146,15 @@ export class JotunnFrostbreaker extends Attacker {
     c.stroke();
   }
 
+  private static readonly SPRITE_BOUNDS = { padLeft: 52, padRight: 40, padTop: 60, padBottom: 18 };
+
   draw(ctx: CanvasRenderingContext2D) {
-    this.drawWithTransform(ctx, (c) => {
+    const arm = this.hasArmor();
+    const ai = this.getArmorIntegrity();
+    const stateKey = arm
+      ? (ai < 0.3 ? 'a2' : ai < 0.6 ? 'a1' : 'a0')
+      : (this.health / this.maxHealth < 0.35 ? 'u1' : 'u0');
+    this.drawCachedAttacker(ctx, stateKey, 220, JotunnFrostbreaker.SPRITE_BOUNDS, (c) => {
       const cx = this.x + this.width / 2;
       const cy = this.y + this.height / 2;
       const animT = this.getAnimTime();

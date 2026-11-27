@@ -200,8 +200,15 @@ export class DraugrJarl extends Attacker {
     c.restore();
   }
 
+  private static readonly SPRITE_BOUNDS = { padLeft: 50, padRight: 36, padTop: 60, padBottom: 16 };
+
   draw(ctx: CanvasRenderingContext2D) {
-    this.drawWithTransform(ctx, (c) => {
+    const arm = this.hasArmor();
+    const ai = this.getArmorIntegrity();
+    const stateKey = arm
+      ? (ai < 0.35 ? 'a2' : ai < 0.65 ? 'a1' : 'a0')
+      : (this.enraged ? 'e1' : 'e0');
+    this.drawCachedAttacker(ctx, stateKey, this.enraged ? 120 : 172, DraugrJarl.SPRITE_BOUNDS, (c) => {
       const cx = this.x + this.width / 2;
       const cy = this.y + this.height / 2;
       const animT = this.getAnimTime();

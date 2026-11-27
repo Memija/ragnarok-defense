@@ -92,41 +92,48 @@ export class SunFlower extends Defender {
     [8, -10, 6]
   ] as const;
 
+  private static readonly SPRITE_BOUNDS = { padLeft: 18, padRight: 22, padTop: 18, padBottom: 14 };
+
   draw(ctx: CanvasRenderingContext2D) {
     const currency = getRealmCurrency(this.currentRealm);
-    this.drawWithTransform(ctx, (ctx) => {
+    const frameCount = 12;
+    const cycleMs = this.currentRealm === 'midgard' ? 3142 : 1818;
+    const norm = (((this.animTimer / cycleMs) % 1) + 1) % 1;
+    const frameIdx = Math.min(frameCount - 1, Math.floor(norm * frameCount));
+
+    this.drawCachedSprite(ctx, `def|sunflower|${this.currentRealm}`, SunFlower.SPRITE_BOUNDS, frameCount, frameIdx, (c, f) => {
       const cx = this.x + this.width * 0.5;
       const cy = this.y + this.height * 0.5;
-      const t = this.animTimer / 1000;
+      const t = ((f / frameCount) * cycleMs) / 1000;
 
       switch (this.currentRealm) {
         case 'asgard':
-          this.drawAsgard(ctx, cx, cy, t, currency);
+          this.drawAsgard(c, cx, cy, t, currency);
           break;
         case 'svartalfheim':
-          this.drawSvartalfheim(ctx, cx, cy, t, currency);
+          this.drawSvartalfheim(c, cx, cy, t, currency);
           break;
         case 'alfheim':
-          this.drawAlfheim(ctx, cx, cy, t, currency);
+          this.drawAlfheim(c, cx, cy, t, currency);
           break;
         case 'vanaheim':
-          this.drawVanaheim(ctx, cx, cy, t, currency);
+          this.drawVanaheim(c, cx, cy, t, currency);
           break;
         case 'jotunheim':
-          this.drawJotunheim(ctx, cx, cy, t, currency);
+          this.drawJotunheim(c, cx, cy, t, currency);
           break;
         case 'niflheim':
-          this.drawNiflheim(ctx, cx, cy, t, currency);
+          this.drawNiflheim(c, cx, cy, t, currency);
           break;
         case 'muspelheim':
-          this.drawMuspelheim(ctx, cx, cy, t, currency);
+          this.drawMuspelheim(c, cx, cy, t, currency);
           break;
         case 'helheim':
-          this.drawHelheim(ctx, cx, cy, t, currency);
+          this.drawHelheim(c, cx, cy, t, currency);
           break;
         case 'midgard':
         default:
-          this.drawMidgard(ctx, cx, cy, t, currency);
+          this.drawMidgard(c, cx, cy, t, currency);
           break;
       }
     });

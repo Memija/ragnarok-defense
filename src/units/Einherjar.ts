@@ -86,10 +86,18 @@ export class Einherjar extends Defender {
     }
   }
 
+  private static readonly SPRITE_BOUNDS = { padLeft: 14, padRight: 14, padTop: 18, padBottom: 14 };
+
   draw(ctx: CanvasRenderingContext2D) {
-    this.drawWithTransform(ctx, (ctx) => {
+    const frameCount = 8;
+    const cycleMs = Math.PI * 2 * 120;
+    const norm = (((this.animTimer / cycleMs) % 1) + 1) % 1;
+    const frameIdx = Math.min(frameCount - 1, Math.floor(norm * frameCount));
+
+    this.drawCachedSprite(ctx, 'def|einherjar', Einherjar.SPRITE_BOUNDS, frameCount, frameIdx, (ctx, f) => {
       const cx = this.x + this.width * 0.5;
       const cy = this.y + this.height * 0.5;
+      const auraPulse = 0.8 + Math.sin((f / frameCount) * Math.PI * 2) * 0.2;
 
       // Ground shadow
       ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
@@ -98,7 +106,6 @@ export class Einherjar extends Defender {
       ctx.fill();
 
       // --- 1. Asgardian White Marble Watchtower Pedestal ---
-      // Stepped Base
       const baseGrad = ctx.createLinearGradient(cx - 24, cy + 24, cx + 24, cy + 35);
       baseGrad.addColorStop(0, '#e2e8f0');
       baseGrad.addColorStop(0.5, '#f8fafc');
@@ -111,7 +118,6 @@ export class Einherjar extends Defender {
       ctx.fill();
       ctx.stroke();
 
-      // Watchtower Turret Balustrade / Column Shaft
       const colGrad = ctx.createLinearGradient(cx - 18, cy + 10, cx + 18, cy + 26);
       colGrad.addColorStop(0, '#cbd5e1');
       colGrad.addColorStop(0.5, '#f1f5f9');
@@ -124,7 +130,6 @@ export class Einherjar extends Defender {
       ctx.fill();
       ctx.stroke();
 
-      // Golden fluting & Bifrost runes
       ctx.strokeStyle = '#f59e0b';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
@@ -133,7 +138,6 @@ export class Einherjar extends Defender {
       ctx.moveTo(cx + 11, cy + 13); ctx.lineTo(cx + 11, cy + 25);
       ctx.stroke();
 
-      // Golden Parapet Railing
       ctx.fillStyle = '#fef08a';
       ctx.strokeStyle = '#d4af37';
       ctx.lineWidth = 1.2;
@@ -144,7 +148,6 @@ export class Einherjar extends Defender {
 
       // --- 2. Celestial Einherjar Standing Atop Watchtower ---
       ctx.save();
-      const auraPulse = 0.8 + Math.sin(this.animTimer / 120) * 0.2;
       const auraGrad = ctx.createRadialGradient(cx, cy - 12, 4, cx, cy - 12, 30);
       auraGrad.addColorStop(0, `rgba(255, 215, 0, ${0.38 * auraPulse})`);
       auraGrad.addColorStop(1, 'rgba(255, 215, 0, 0)');
@@ -153,11 +156,9 @@ export class Einherjar extends Defender {
       ctx.arc(cx, cy - 12, 30, 0, Math.PI * 2);
       ctx.fill();
 
-      // Robe / Body
       ctx.fillStyle = '#1e3a8a';
       ctx.fillRect(cx - 12, cy - 14, 24, 24);
 
-      // Gold Cuirass armor plate
       ctx.fillStyle = '#d4af37';
       ctx.beginPath();
       ctx.moveTo(cx - 10, cy - 13);
@@ -167,21 +168,17 @@ export class Einherjar extends Defender {
       ctx.closePath();
       ctx.fill();
 
-      // Winged Helm
       ctx.fillStyle = '#f59e0b';
       ctx.beginPath();
       ctx.arc(cx, cy - 23, 11, Math.PI, 0);
       ctx.fill();
 
-      // Face
       ctx.fillStyle = '#ffedd5';
       ctx.beginPath();
       ctx.arc(cx, cy - 19, 7, 0, Math.PI * 2);
       ctx.fill();
 
-      // Helmet Wings
       ctx.fillStyle = '#ffffff';
-      // Left Wing
       ctx.beginPath();
       ctx.moveTo(cx - 10, cy - 21);
       ctx.lineTo(cx - 21, cy - 35);
@@ -189,7 +186,6 @@ export class Einherjar extends Defender {
       ctx.closePath();
       ctx.fill();
 
-      // Right Wing
       ctx.beginPath();
       ctx.moveTo(cx + 10, cy - 21);
       ctx.lineTo(cx + 21, cy - 35);
@@ -197,7 +193,6 @@ export class Einherjar extends Defender {
       ctx.closePath();
       ctx.fill();
 
-      // Spear in hand
       ctx.strokeStyle = '#ffd54f';
       ctx.lineWidth = 3;
       ctx.beginPath();
@@ -205,7 +200,6 @@ export class Einherjar extends Defender {
       ctx.lineTo(cx + 18, cy - 36);
       ctx.stroke();
 
-      // Radiant Spear tip
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
       ctx.moveTo(cx + 18, cy - 43);
