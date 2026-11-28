@@ -289,6 +289,17 @@ export abstract class Attacker extends Entity {
       }
     }
 
+    // Keep hit-flash and health-bar visibility decaying in real time even when slowed or stunned
+    const realTimeExtra = deltaTime - effectiveDeltaTime;
+    if (realTimeExtra > 0) {
+      if (this.flashTimer > 0) {
+        this.flashTimer = Math.max(0, this.flashTimer - realTimeExtra);
+      }
+      if (this.lastDamageTimer > 0) {
+        this.lastDamageTimer = Math.max(0, this.lastDamageTimer - realTimeExtra);
+      }
+    }
+
     super.update(effectiveDeltaTime, game);
 
     const animT = this.getAnimTime();

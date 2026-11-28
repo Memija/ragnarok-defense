@@ -22,9 +22,6 @@ interface SpriteSheetEntry {
   frostCanvas: HTMLCanvasElement | null;
   frostCtx: CanvasRenderingContext2D | null;
   frostRendered: Uint8Array | null;
-  flashCanvas: HTMLCanvasElement | null;
-  flashCtx: CanvasRenderingContext2D | null;
-  flashRendered: Uint8Array | null;
   bytes: number;
   lastUsedTick: number;
 }
@@ -47,19 +44,7 @@ class EntitySpriteCacheManager {
     if (this.totalBytes + incomingBytes <= MAX_CACHE_BYTES) return;
     const sorted = Array.from(this.entries.values()).sort((a, b) => a.lastUsedTick - b.lastUsedTick);
 
-    // Stage 1: Drop transient white hit-flash sheets first (cheapest to recreate, keeps base & frost warm)
-    for (let i = 0; i < sorted.length && this.totalBytes + incomingBytes > MAX_CACHE_BYTES; i++) {
-      const victim = sorted[i];
-      if (victim.key === excludeKey || !victim.flashCanvas) continue;
-      const freed = victim.flashCanvas.width * victim.flashCanvas.height * 4;
-      victim.flashCanvas = null;
-      victim.flashCtx = null;
-      victim.flashRendered = null;
-      victim.bytes -= freed;
-      this.totalBytes -= freed;
-    }
-
-    // Stage 2: Drop frost-tinted sheets from oldest entries
+    // Stage 1: Drop frost-tinted sheets from oldest entries first (keeps base sheets warm)
     for (let i = 0; i < sorted.length && this.totalBytes + incomingBytes > MAX_CACHE_BYTES; i++) {
       const victim = sorted[i];
       if (victim.key === excludeKey || !victim.frostCanvas) continue;
@@ -71,7 +56,7 @@ class EntitySpriteCacheManager {
       this.totalBytes -= freed;
     }
 
-    // Stage 3: Evict full least-recently-used entries only if still over budget
+    // Stage 2: Evict full least-recently-used entries only if still over budget
     for (let i = 0; i < sorted.length && this.totalBytes + incomingBytes > MAX_CACHE_BYTES; i++) {
       const victim = sorted[i];
       if (victim.key === excludeKey) continue;
@@ -129,9 +114,6 @@ class EntitySpriteCacheManager {
       frostCanvas: null,
       frostCtx: null,
       frostRendered: null,
-      flashCanvas: null,
-      flashCtx: null,
-      flashRendered: null,
       bytes,
       lastUsedTick: ++this.tick
     };
@@ -217,48 +199,6 @@ class EntitySpriteCacheManager {
     entry.frostRendered[frameIdx] = 1;
   }
 
-  private ensureFlashSlot(entry: SpriteSheetEntry, frameIdx: number) {
-    if (!entry.flashCanvas) {
-      const bytes = entry.baseCanvas.width * entry.baseCanvas.height * 4;
-      this.evictIfNeeded(bytes, entry.key);
-      const wc = document.createElement('canvas');
-      wc.width = entry.baseCanvas.width;
-      wc.height = entry.baseCanvas.height;
-      const wctx = wc.getContext('2d');
-      if (!wctx) return;
-      entry.flashCanvas = wc;
-      entry.flashCtx = wctx;
-      entry.flashRendered = new Uint8Array(entry.frameCount);
-      entry.bytes += bytes;
-      this.totalBytes += bytes;
-    }
-    if (!entry.flashCtx || !entry.flashRendered || entry.flashRendered[frameIdx]) return;
-
-    const col = frameIdx % entry.cols;
-    const row = Math.floor(frameIdx / entry.cols);
-    const sx = col * entry.slotPxW;
-    const sy = row * entry.slotPxH;
-    const wctx = entry.flashCtx;
-
-    wctx.save();
-    wctx.setTransform(1, 0, 0, 1, 0, 0);
-    wctx.beginPath();
-    wctx.rect(sx, sy, entry.slotPxW, entry.slotPxH);
-    wctx.clip();
-    wctx.clearRect(sx, sy, entry.slotPxW, entry.slotPxH);
-    wctx.drawImage(
-      entry.baseCanvas,
-      sx, sy, entry.slotPxW, entry.slotPxH,
-      sx, sy, entry.slotPxW, entry.slotPxH
-    );
-    wctx.globalCompositeOperation = 'source-atop';
-    wctx.fillStyle = '#ffffff';
-    wctx.fillRect(sx, sy, entry.slotPxW, entry.slotPxH);
-    wctx.restore();
-
-    entry.flashRendered[frameIdx] = 1;
-  }
-
   drawCached(
     ctx: CanvasRenderingContext2D,
     key: string,
@@ -283,9 +223,6 @@ class EntitySpriteCacheManager {
     if (isSlowed) {
       this.ensureFrostSlot(entry, safeIdx);
     }
-    if (flashAlpha > 0.01) {
-      this.ensureFlashSlot(entry, safeIdx);
-    }
 
     const col = safeIdx % entry.cols;
     const row = Math.floor(safeIdx / entry.cols);
@@ -301,15 +238,20 @@ class EntitySpriteCacheManager {
       dx, dy, entry.boxW, entry.boxH
     );
 
-    if (flashAlpha > 0.01 && entry.flashCanvas) {
+    if (flashAlpha > 0.01) {
+      // Additive self-brightening (equivalent to brightness(1 + flashAlpha)):
+      // gives crisp hit feedback while preserving dark outlines, colors, and ground shadows without chalky white washout!
+      const prevOp = ctx.globalCompositeOperation;
       const prevAlpha = ctx.globalAlpha;
+      ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = prevAlpha * flashAlpha;
       ctx.drawImage(
-        entry.flashCanvas,
+        mainSheet,
         sx, sy, entry.slotPxW, entry.slotPxH,
         dx, dy, entry.boxW, entry.boxH
       );
       ctx.globalAlpha = prevAlpha;
+      ctx.globalCompositeOperation = prevOp;
     }
 
     return true;

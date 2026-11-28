@@ -241,7 +241,8 @@ export abstract class Entity {
           sctx.fillRect(0, 0, boxW, boxH);
         }
         if (this.flashTimer > 0) {
-          const flashAlpha = Math.min(1, this.flashTimer / 115) * 0.78;
+          const t = Math.min(1, this.flashTimer / 115);
+          const flashAlpha = t * t * 0.24;
           sctx.fillStyle = `rgba(255, 255, 255, ${flashAlpha})`;
           sctx.fillRect(0, 0, boxW, boxH);
         }
@@ -278,7 +279,8 @@ export abstract class Entity {
     overlayFn?: (c: CanvasRenderingContext2D) => void
   ) {
     const isSlowed = Boolean((this as any).isSlowed);
-    const flashAlpha = this.flashTimer > 0 ? Math.min(1, this.flashTimer / 115) * 0.78 : 0;
+    const flashT = this.flashTimer > 0 ? Math.min(1, this.flashTimer / 115) : 0;
+    const flashAlpha = flashT * flashT * (isSlowed ? 0.45 : 0.65);
     const isIdentity =
       this.offsetX === 0 &&
       this.recoilX === 0 &&
