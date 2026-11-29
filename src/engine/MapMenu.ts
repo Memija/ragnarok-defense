@@ -8,6 +8,8 @@ import {
   getNextUnlockedCity
 } from './GameConfig';
 import { t } from '../i18n';
+import { SvartalfheimWorld3D } from './world3d/SvartalfheimWorld3D';
+import { WATER_LINES_2D } from './world3d/layout';
 
 export interface LocationNode {
   id: string;
@@ -37,6 +39,52 @@ export interface LocationNode {
   storyTip?: string;
 }
 
+interface WorldLandmark {
+  id: 'lava_vein' | 'mushroom_grove' | 'crystal_cavern' | 'guardian_statues' | 'ore_railway' | 'canal_bridge' | 'waterwheel_sluice' | 'quarry_mine';
+  name: string;
+  whisper: string;
+  px: number;
+  py: number;
+  radius: number;
+  accent: string;
+  lightAccent: string;
+  hover: number;
+  flare: number;
+}
+
+interface MapRipple {
+  px: number;
+  py: number;
+  age: number;
+  maxAge: number;
+  maxRadius: number;
+  color: string;
+  rings: number;
+}
+
+interface BurstParticle {
+  px: number;
+  py: number;
+  vx: number;
+  vy: number;
+  size: number;
+  age: number;
+  maxAge: number;
+  color: string;
+  glow: boolean;
+}
+
+interface WorldToast {
+  px: number;
+  py: number;
+  title: string;
+  subtitle: string;
+  accent: string;
+  lightAccent: string;
+  age: number;
+  maxAge: number;
+}
+
 export class MapMenu {
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
@@ -46,44 +94,28 @@ export class MapMenu {
   isActive: boolean = false;
   isPaused: boolean = false;
 
-  // Shared background images cached across MapMenu instances; loaded on demand per active theme
-  private static sharedDarkImg: HTMLImageElement | null = null;
-  private static sharedLightImg: HTMLImageElement | null = null;
-  private static sharedDarkLoaded: boolean = false;
-  private static sharedLightLoaded: boolean = false;
   private static emberSpriteCache = new Map<string, HTMLCanvasElement>();
-  private static padlockSpriteCache = new Map<string, HTMLCanvasElement>();
-
-  bgDarkImg: HTMLImageElement | null = null;
-  bgLightImg: HTMLImageElement | null = null;
-  bgDarkLoaded: boolean = false;
-  bgLightLoaded: boolean = false;
   private wrapCache = new Map<string, string[][]>();
 
+  // Fully procedural real-time 3D Svartalfheim world (no background images)
+  private world3d: SvartalfheimWorld3D | null = null;
+
   // Offscreen render caches (cleared on stop() or resize/theme/lang change)
-  private cachedBgDark: HTMLCanvasElement | null = null;
-  private cachedBgDarkKey = '';
-  private cachedBgLight: HTMLCanvasElement | null = null;
-  private cachedBgLightKey = '';
+  private cachedVignette: { canvas: HTMLCanvasElement; key: string } | null = null;
   private cachedBanner: { canvas: HTMLCanvasElement; key: string; x: number; y: number; w: number; h: number; pad: number } | null = null;
   private cachedCard: { canvas: HTMLCanvasElement; key: string; cardW: number; cardH: number; boxY: number; boxH: number; pad: number } | null = null;
   private cachedPedestalSprites = new Map<string, { canvas: HTMLCanvasElement; w: number; h: number; ox: number; oy: number }>();
   private cachedCrestBaseSprites = new Map<string, { canvas: HTMLCanvasElement; size: number; hasStaticInterior: boolean }>();
-  private cachedLockOverlaySprites = new Map<string, { canvas: HTMLCanvasElement; size: number }>();
   private cachedBadgeSprites = new Map<string, { canvas: HTMLCanvasElement; w: number; h: number }>();
   private cachedPlaqueSprites = new Map<string, { canvas: HTMLCanvasElement; plaqueW: number; plaqueH: number; pad: number }>();
   private static glowSprites = new Map<string, HTMLCanvasElement>();
 
   private clearRenderCaches() {
-    this.cachedBgDark = null;
-    this.cachedBgDarkKey = '';
-    this.cachedBgLight = null;
-    this.cachedBgLightKey = '';
+    this.cachedVignette = null;
     this.cachedBanner = null;
     this.cachedCard = null;
     this.cachedPedestalSprites.clear();
     this.cachedCrestBaseSprites.clear();
-    this.cachedLockOverlaySprites.clear();
     this.cachedBadgeSprites.clear();
     this.cachedPlaqueSprites.clear();
   }
@@ -105,27 +137,39 @@ export class MapMenu {
     return sprite;
   }
 
-  private getScaledBgCanvas(mode: 'dark' | 'light', img: HTMLImageElement, w: number, h: number, dpr: number): HTMLCanvasElement {
-    const key = `${w}|${h}|${dpr}`;
-    if (mode === 'dark' && this.cachedBgDark && this.cachedBgDarkKey === key) return this.cachedBgDark;
-    if (mode === 'light' && this.cachedBgLight && this.cachedBgLightKey === key) return this.cachedBgLight;
+  private drawScreenAtmosphere(ctx: CanvasRenderingContext2D, w: number, h: number, isLight: boolean) {
+    const key = `${w}|${h}|${isLight ? 1 : 0}`;
+    if (!this.cachedVignette || this.cachedVignette.key !== key) {
+      const off = document.createElement('canvas');
+      off.width = Math.max(1, Math.ceil(w));
+      off.height = Math.max(1, Math.ceil(h));
+      const vctx = off.getContext('2d')!;
 
-    const { dx, dy, dw, dh } = this.getMapTransform(w, h);
-    const off = document.createElement('canvas');
-    off.width = Math.max(1, Math.ceil(w * dpr));
-    off.height = Math.max(1, Math.ceil(h * dpr));
-    const octx = off.getContext('2d')!;
-    octx.scale(dpr, dpr);
-    octx.drawImage(img, dx, dy, dw, dh);
+      const cx = w * 0.5;
+      const cy = h * 0.48;
+      const maxR = Math.hypot(w, h) * 0.58;
+      const vig = vctx.createRadialGradient(cx, cy, maxR * 0.54, cx, cy, maxR);
+      if (!isLight) {
+        vig.addColorStop(0, 'rgba(6, 4, 3, 0)');
+        vig.addColorStop(0.76, 'rgba(6, 4, 3, 0.14)');
+        vig.addColorStop(1, 'rgba(4, 3, 2, 0.48)');
+      } else {
+        vig.addColorStop(0, 'rgba(69, 26, 3, 0)');
+        vig.addColorStop(0.80, 'rgba(69, 26, 3, 0.05)');
+        vig.addColorStop(1, 'rgba(69, 26, 3, 0.20)');
+      }
+      vctx.fillStyle = vig;
+      vctx.fillRect(0, 0, w, h);
 
-    if (mode === 'dark') {
-      this.cachedBgDark = off;
-      this.cachedBgDarkKey = key;
-    } else {
-      this.cachedBgLight = off;
-      this.cachedBgLightKey = key;
+      const topScrim = vctx.createLinearGradient(0, 0, 0, 86);
+      topScrim.addColorStop(0, isLight ? 'rgba(69, 26, 3, 0.18)' : 'rgba(6, 4, 3, 0.54)');
+      topScrim.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      vctx.fillStyle = topScrim;
+      vctx.fillRect(0, 0, w, 86);
+
+      this.cachedVignette = { canvas: off, key };
     }
-    return off;
+    ctx.drawImage(this.cachedVignette.canvas, 0, 0, w, h);
   }
 
   // Richly detailed locations ordered strictly by campaign difficulty (Level 1 to 7)
@@ -144,7 +188,7 @@ export class MapMenu {
       locked: false,
       desc: 'Deep within the subterranean waterways of Svartalfheim, the colossal Great Wheel of master artisan Althjof churns the canal torrents to power the royal foundries of Nidavellir.\n\nAs the tremors of Ragnarök reverberate across the roots of Yggdrasil, an ominous advance threatens to breach the outer river gates. The dwarven architects have called upon you to secure the waterways and hold the threshold.',
       storyObjective: "Hold the outer canal waterways and safeguard Althjof's Great Wheel from ruin.",
-      px: 0.64, py: 0.47, radius: 34, hover: 0, type: 'mine', icon: 'waterwheel', gemColor: '#14b8a6', lightGemColor: '#0f766e',
+      px: 0.618, py: 0.535, radius: 34, hover: 0, type: 'mine', icon: 'waterwheel', gemColor: '#14b8a6', lightGemColor: '#0f766e',
       accentColor: '#14b8a6', secondaryColor: '#d97706'
     },
     {
@@ -162,7 +206,7 @@ export class MapMenu {
       desc: 'Subterranean rapids plunging into crystal chasms. Waterborne raiders and serpent beasts contest the passage to the cursed gold hoards. Hold the slippery stone bridge chokepoint before the waterways are overrun.',
       storyObjective: 'Hold the central bridge against 7 waves of aquatic fiends',
       storyTip: 'Pair rapid archers with slowing runes to control enemy flow.',
-      px: 0.38, py: 0.82, radius: 34, hover: 0, type: 'waterfall', icon: 'waterfall', gemColor: '#38bdf8', lightGemColor: '#0284c7',
+      px: 0.455, py: 0.875, radius: 34, hover: 0, type: 'waterfall', icon: 'waterfall', gemColor: '#38bdf8', lightGemColor: '#0284c7',
       accentColor: '#38bdf8', secondaryColor: '#0284c7'
     },
     {
@@ -264,10 +308,110 @@ export class MapMenu {
   hoveredReturn = false;
   lastHoveredReturn = false;
 
-  // Particle systems
-  waterSprayParticles: any[] = [];
-  forgeEmbers: any[] = [];
-  ambientMotes: any[] = [];
+  // Interactive camera (smooth zoom, pan, parallax)
+  private camZoom: number = 1;
+  private targetZoom: number = 1;
+  private camPanX: number = 0;
+  private camPanY: number = 0;
+  private targetPanX: number = 0;
+  private targetPanY: number = 0;
+  private isDragging: boolean = false;
+  private dragMoved: boolean = false;
+  private suppressNextClick: boolean = false;
+  private dragStartX: number = 0;
+  private dragStartY: number = 0;
+  private dragOriginPanX: number = 0;
+  private dragOriginPanY: number = 0;
+  private pointerScreenX: number = -999;
+  private pointerScreenY: number = -999;
+  private pointerInside: boolean = false;
+  private parallaxX: number = 0;
+  private parallaxY: number = 0;
+
+  // Interactive UI controls & focused inspection state
+  private inspectedCity: LocationNode | null = null;
+  private prerequisiteHighlightId: string | null = null;
+  private prerequisiteHighlightTimer: number = 0;
+  private hoveredLandmark: WorldLandmark | null = null;
+  private hoveredBannerPipIdx: number = -1;
+  private bannerPipHits: Array<{ x: number; y: number; r: number; loc: LocationNode }> = [];
+  private hoveredZoomBtn: 'out' | 'reset' | 'in' | null = null;
+  private zoomControlRects: {
+    bar: { x: number; y: number; w: number; h: number };
+    out: { x: number; y: number; w: number; h: number };
+    reset: { x: number; y: number; w: number; h: number };
+    in: { x: number; y: number; w: number; h: number };
+  } | null = null;
+
+  // Interactive live world landmarks (aligned to illustrated Svartalfheim map & SvartalfheimLiveFX)
+  private landmarks: WorldLandmark[] = [
+    {
+      id: 'lava_vein',
+      name: 'Magma Fissure',
+      whisper: 'Deep volcanic heat feeds the royal forges',
+      px: 0.052, py: 0.545, radius: 0.050,
+      accent: '#fb923c', lightAccent: '#ea580c', hover: 0, flare: 0
+    },
+    {
+      id: 'mushroom_grove',
+      name: 'Luminous Fungal Grove',
+      whisper: 'Glowing spores drift through the humid depths',
+      px: 0.515, py: 0.455, radius: 0.044,
+      accent: '#c084fc', lightAccent: '#7e22ce', hover: 0, flare: 0
+    },
+    {
+      id: 'crystal_cavern',
+      name: 'Runic Quartz Vein',
+      whisper: 'Hums with ancient subterranean magic',
+      px: 0.585, py: 0.305, radius: 0.046,
+      accent: '#38bdf8', lightAccent: '#0284c7', hover: 0, flare: 0
+    },
+    {
+      id: 'guardian_statues',
+      name: 'Twin Sentinel Statues',
+      whisper: 'Carved dwarven kings guarding the great viaduct',
+      px: 0.57, py: 0.65, radius: 0.048,
+      accent: '#fbbf24', lightAccent: '#b45309', hover: 0, flare: 0
+    },
+    {
+      id: 'ore_railway',
+      name: 'Royal Ore Railway',
+      whisper: 'Express gold ore train dispatched to Nidavellir',
+      px: 0.64, py: 0.795, radius: 0.052,
+      accent: '#f59e0b', lightAccent: '#b45309', hover: 0, flare: 0
+    },
+    {
+      id: 'canal_bridge',
+      name: 'Brightwater Footbridge',
+      whisper: 'Stone crossing above the glowing lower canal',
+      px: 0.835, py: 0.79, radius: 0.048,
+      accent: '#2dd4bf', lightAccent: '#0f766e', hover: 0, flare: 0
+    },
+    {
+      id: 'waterwheel_sluice',
+      name: 'Canal Sluice Gate',
+      whisper: 'Torrent opened — Althjof\'s Great Wheel surges!',
+      px: 0.692, py: 0.432, radius: 0.042,
+      accent: '#38bdf8', lightAccent: '#0e7490', hover: 0, flare: 0
+    },
+    {
+      id: 'quarry_mine',
+      name: 'Quarry Rim Railway',
+      whisper: 'Ore cart surges along the upper quarry rim',
+      px: 0.932, py: 0.215, radius: 0.046,
+      accent: '#fbbf24', lightAccent: '#b45309', hover: 0, flare: 0
+    }
+  ];
+
+  private wheelBoost: number = 0;
+  private forgeFlare: number = 0;
+  private quarryBoost: number = 0;
+
+  private ripples: MapRipple[] = [];
+  private burstParticles: BurstParticle[] = [];
+  private activeToast: WorldToast | null = null;
+  private lastDrawTime: number = 0;
+
   onReturn: (() => void) | null = null;
   themeLightWeight: number = 0;
   returnBtnClearance: number = 258;
@@ -289,9 +433,8 @@ export class MapMenu {
     this.themeLightWeight = isLight ? 1 : 0;
 
     this.initProgression();
-    this.loadBackgrounds();
+    this.initWorld3D();
     this.bindEvents();
-    this.initParticles();
     this.updateReturnBtnClearance();
   }
 
@@ -348,6 +491,201 @@ export class MapMenu {
     };
   }
 
+  /** Effective world camera offset (pan + gentle 1x parallax drift) */
+  private getCameraOffset(): { zoom: number; panX: number; panY: number } {
+    const parallaxFactor = Math.max(0, 1 - (this.camZoom - 1) * 3.5);
+    return {
+      zoom: this.camZoom,
+      panX: this.camPanX + this.parallaxX * parallaxFactor,
+      panY: this.camPanY + this.parallaxY * parallaxFactor
+    };
+  }
+
+  private screenToWorld(sx: number, sy: number, w: number, h: number): { x: number; y: number } {
+    const { zoom, panX, panY } = this.getCameraOffset();
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    return {
+      x: cx + (sx - cx - panX) / zoom,
+      y: cy + (sy - cy - panY) / zoom
+    };
+  }
+
+  private worldToScreen(wx: number, wy: number, w: number, h: number): { x: number; y: number } {
+    const { zoom, panX, panY } = this.getCameraOffset();
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    return {
+      x: cx + panX + (wx - cx) * zoom,
+      y: cy + panY + (wy - cy) * zoom
+    };
+  }
+
+  private screenToMapNorm(sx: number, sy: number, w: number, h: number): { px: number; py: number } {
+    const world = this.screenToWorld(sx, sy, w, h);
+    const { dx, dy, dw, dh } = this.getMapTransform(w, h);
+    return {
+      px: (world.x - dx) / dw,
+      py: (world.y - dy) / dh
+    };
+  }
+
+  private clampTargetPan(w: number, h: number) {
+    const { dw, dh } = this.getMapTransform(w, h);
+    const maxPanX = Math.max(0, dw * 0.5 * this.targetZoom - w * 0.5);
+    const maxPanY = Math.max(0, dh * 0.5 * this.targetZoom - h * 0.5);
+    this.targetPanX = Math.max(-maxPanX, Math.min(maxPanX, this.targetPanX));
+    this.targetPanY = Math.max(-maxPanY, Math.min(maxPanY, this.targetPanY));
+  }
+
+  private zoomAtPoint(newZoom: number, pivotScreenX: number, pivotScreenY: number, w: number, h: number) {
+    const clampedZoom = Math.max(1, Math.min(2.2, newZoom));
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    const wx = cx + (pivotScreenX - cx - this.targetPanX) / this.targetZoom;
+    const wy = cy + (pivotScreenY - cy - this.targetPanY) / this.targetZoom;
+    this.targetZoom = clampedZoom;
+    this.targetPanX = pivotScreenX - cx - (wx - cx) * clampedZoom;
+    this.targetPanY = pivotScreenY - cy - (wy - cy) * clampedZoom;
+    this.clampTargetPan(w, h);
+  }
+
+  private resetCamera() {
+    this.targetZoom = 1;
+    this.targetPanX = 0;
+    this.targetPanY = 0;
+  }
+
+  private focusOnLocation(loc: LocationNode, w: number, h: number, zoomLevel: number = 1.48) {
+    const pos = this.getNodeScreenPos(loc, w, h);
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    this.targetZoom = Math.max(1, Math.min(2.2, zoomLevel));
+    // Shift slightly right so the focused node never hides behind the bottom-left briefing card
+    const desiredScreenX = w * 0.56;
+    const desiredScreenY = h * 0.48;
+    this.targetPanX = desiredScreenX - cx - (pos.x - cx) * this.targetZoom;
+    this.targetPanY = desiredScreenY - cy - (pos.y - cy) * this.targetZoom;
+    this.clampTargetPan(w, h);
+    this.inspectedCity = loc;
+  }
+
+  private static distToPolyline(px: number, py: number, points: ReadonlyArray<[number, number]>): number {
+    let best = Infinity;
+    for (let i = 0; i < points.length - 1; i++) {
+      const [x1, y1] = points[i];
+      const [x2, y2] = points[i + 1];
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const lenSq = dx * dx + dy * dy;
+      const proj = lenSq > 0 ? Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq)) : 0;
+      const cx = x1 + proj * dx;
+      const cy = y1 + proj * dy;
+      const d = Math.hypot(px - cx, py - cy);
+      if (d < best) best = d;
+    }
+    return best;
+  }
+
+  private isPointOnWater(px: number, py: number): boolean {
+    return (
+      MapMenu.distToPolyline(px, py, WATER_LINES_2D[0]) < 0.026 ||
+      MapMenu.distToPolyline(px, py, WATER_LINES_2D[1]) < 0.016
+    );
+  }
+
+  private spawnRipple(px: number, py: number, color: string, maxRadius: number = 34, rings: number = 2) {
+    this.ripples.push({ px, py, age: 0, maxAge: 0.95, maxRadius, color, rings });
+    if (this.ripples.length > 24) this.ripples.shift();
+  }
+
+  private spawnBurst(px: number, py: number, count: number, colors: string[], speedScale: number = 1, upwardBias: number = -0.00055, glow: boolean = true) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = (0.00035 + Math.random() * 0.0011) * speedScale;
+      this.burstParticles.push({
+        px: px + (Math.random() - 0.5) * 0.012,
+        py: py + (Math.random() - 0.5) * 0.012,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd + upwardBias,
+        size: 1.6 + Math.random() * 2.8,
+        age: 0,
+        maxAge: 0.7 + Math.random() * 0.85,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        glow
+      });
+    }
+    if (this.burstParticles.length > 140) {
+      this.burstParticles.splice(0, this.burstParticles.length - 140);
+    }
+  }
+
+  private triggerLandmark(lm: WorldLandmark) {
+    lm.flare = 1;
+    const sfx = SoundManager.getInstance();
+
+    switch (lm.id) {
+      case 'lava_vein':
+        sfx.playShoot('fire');
+        this.forgeFlare = Math.min(1, this.forgeFlare + 0.75);
+        this.spawnRipple(lm.px, lm.py, '#fb923c', 44, 2);
+        this.spawnBurst(lm.px, lm.py, 22, ['#ff5722', '#ff9100', '#ffd54f'], 1.25, -0.0009, true);
+        break;
+      case 'mushroom_grove':
+        sfx.playSun();
+        this.spawnRipple(lm.px, lm.py, '#c084fc', 38, 2);
+        this.spawnBurst(lm.px, lm.py, 20, ['#38bdf8', '#c084fc', '#e9d5ff', '#67e8f9'], 0.85, -0.0007, true);
+        break;
+      case 'crystal_cavern':
+        sfx.playSun();
+        this.spawnRipple(lm.px, lm.py, '#38bdf8', 52, 3);
+        this.spawnBurst(lm.px, lm.py, 22, ['#e0f2fe', '#7dd3fc', '#38bdf8', '#a5f3fc'], 1.1, -0.00045, true);
+        break;
+      case 'guardian_statues':
+        sfx.playArmorHit(true);
+        this.spawnRipple(lm.px, lm.py, '#fbbf24', 44, 2);
+        this.spawnBurst(lm.px, lm.py, 18, ['#fef08a', '#fbbf24', '#f59e0b'], 0.95, -0.00065, true);
+        break;
+      case 'ore_railway':
+        sfx.playArmorHit(false);
+        this.forgeFlare = 1;
+        this.world3d?.dispatchTrain();
+        this.spawnRipple(lm.px, lm.py, '#fbbf24', 38, 2);
+        this.spawnBurst(lm.px, lm.py, 16, ['#fef08a', '#f59e0b', '#fb923c'], 0.9, -0.0004, true);
+        break;
+      case 'canal_bridge':
+        sfx.playShoot('ice');
+        this.spawnRipple(lm.px, lm.py + 0.02, '#38bdf8', 46, 3);
+        this.spawnBurst(lm.px, lm.py + 0.02, 16, ['#e0f2fe', '#67e8f9', '#2dd4bf'], 0.9, -0.00055, false);
+        break;
+      case 'waterwheel_sluice': {
+        sfx.playShoot('ice');
+        this.wheelBoost = 1;
+        const wheel = this.world3d?.anchors.wheel ?? [0.655, 0.46];
+        this.spawnRipple(wheel[0], wheel[1] + 0.03, '#67e8f9', 50, 3);
+        this.spawnBurst(wheel[0], wheel[1] + 0.02, 20, ['#ffffff', '#bae6fd', '#38bdf8'], 1.1, -0.00075, false);
+        break;
+      }
+      case 'quarry_mine':
+        sfx.playArmorHit(true);
+        this.quarryBoost = 1;
+        this.spawnRipple(lm.px, lm.py, '#fbbf24', 42, 2);
+        this.spawnBurst(lm.px, lm.py, 18, ['#fef08a', '#fbbf24', '#ea580c'], 0.95, -0.0006, true);
+        break;
+    }
+
+    this.activeToast = {
+      px: lm.px,
+      py: lm.py,
+      title: lm.name,
+      subtitle: lm.whisper,
+      accent: lm.accent,
+      lightAccent: lm.lightAccent,
+      age: 0,
+      maxAge: 3.1
+    };
+  }
+
   getFrontierCity(): LocationNode | null {
     const unlocked = this.locations.filter(l => !l.locked);
     return unlocked.length > 0 ? unlocked[unlocked.length - 1] : null;
@@ -361,70 +699,53 @@ export class MapMenu {
   }
 
   getActiveInspectedCity(): LocationNode | null {
-    // If hovering an unlocked location, inspect its briefing card
-    if (this.hoveredCity && !this.hoveredCity.locked) {
+    // Hovering any stronghold (unlocked or locked) inspects its briefing / sealed preview in the docked panel
+    if (this.hoveredCity) {
       return this.hoveredCity;
     }
-    // Never show the level description card for locked locations
-    if (this.hoveredCity && this.hoveredCity.locked) {
-      return null;
+    // Hovering a banner progress pip previews that chapter immediately
+    if (this.hoveredBannerPipIdx >= 0 && this.bannerPipHits[this.hoveredBannerPipIdx]) {
+      return this.bannerPipHits[this.hoveredBannerPipIdx].loc;
     }
-    // If hovering over the active story card, maintain focus
+    // If hovering over the active unlocked story card, maintain focus
     if (this.hoveredCard && this.activeCardRect && !this.activeCardRect.loc.locked) {
       return this.activeCardRect.loc;
+    }
+    // If the user explicitly focused a stronghold via a banner pip, keep showing it until reset
+    if (this.inspectedCity) {
+      return this.inspectedCity;
     }
     // Default when no location is hovered: present the highest unlocked playable chapter
     return this.getFrontierCity();
   }
 
-  private ensureThemeImage(mode: 'dark' | 'light') {
-    if (mode === 'dark') {
-      if (!MapMenu.sharedDarkImg) {
-        const img = new Image();
-        img.decoding = 'async';
-        img.onload = () => {
-          MapMenu.sharedDarkLoaded = true;
-          this.bgDarkLoaded = true;
-        };
-        img.src = '/assets/svartalfheim_map_dark.webp';
-        MapMenu.sharedDarkImg = img;
-      }
-      this.bgDarkImg = MapMenu.sharedDarkImg;
-      this.bgDarkLoaded = MapMenu.sharedDarkLoaded || Boolean(MapMenu.sharedDarkImg.complete && MapMenu.sharedDarkImg.naturalWidth > 0);
-      if (this.bgDarkLoaded) MapMenu.sharedDarkLoaded = true;
-    } else {
-      if (!MapMenu.sharedLightImg) {
-        const img = new Image();
-        img.decoding = 'async';
-        img.onload = () => {
-          MapMenu.sharedLightLoaded = true;
-          this.bgLightLoaded = true;
-        };
-        img.src = '/assets/svartalfheim_map_light.webp';
-        MapMenu.sharedLightImg = img;
-      }
-      this.bgLightImg = MapMenu.sharedLightImg;
-      this.bgLightLoaded = MapMenu.sharedLightLoaded || Boolean(MapMenu.sharedLightImg.complete && MapMenu.sharedLightImg.naturalWidth > 0);
-      if (this.bgLightLoaded) MapMenu.sharedLightLoaded = true;
+  /** Boot (or reuse) the shared real-time 3D world and glue interactive landmarks to its real geometry. */
+  private initWorld3D() {
+    this.world3d = SvartalfheimWorld3D.get(this.locations.map(l => [l.px, l.py] as [number, number]));
+    if (!this.world3d) return;
+    const anchorFor: Partial<Record<WorldLandmark['id'], string>> = {
+      lava_vein: 'lava',
+      mushroom_grove: 'mushroom',
+      crystal_cavern: 'crystal',
+      guardian_statues: 'statues',
+      canal_bridge: 'canalBridge',
+      waterwheel_sluice: 'sluice',
+      quarry_mine: 'quarryRail'
+    };
+    for (const lm of this.landmarks) {
+      const key = anchorFor[lm.id];
+      const a = key ? this.world3d.anchors[key] : undefined;
+      if (a) { lm.px = a[0]; lm.py = a[1]; }
     }
   }
 
   onThemeChanged = () => {
-    const isLight = document.body.dataset.activeTheme === 'light';
-    this.ensureThemeImage(isLight ? 'light' : 'dark');
+    // The 3D world cross-fades lighting, fog & water every frame from themeLightWeight.
+    this.clearRenderCaches();
   };
 
   loadBackgrounds() {
-    const isLight = document.body.dataset.activeTheme === 'light';
-    this.ensureThemeImage(isLight ? 'light' : 'dark');
-    if (MapMenu.sharedDarkImg) {
-      this.bgDarkImg = MapMenu.sharedDarkImg;
-      this.bgDarkLoaded = MapMenu.sharedDarkLoaded;
-    }
-    if (MapMenu.sharedLightImg) {
-      this.bgLightImg = MapMenu.sharedLightImg;
-      this.bgLightLoaded = MapMenu.sharedLightLoaded;
-    }
+    if (!this.world3d) this.initWorld3D();
   }
 
   private static getEmberSprite(color: string): HTMLCanvasElement {
@@ -455,113 +776,44 @@ export class MapMenu {
     return sprite;
   }
 
-  private static getPadlockSprite(isLight: boolean, dpr: number): HTMLCanvasElement {
-    const key = `${isLight ? 'light' : 'dark'}|${dpr}`;
-    let sprite = MapMenu.padlockSpriteCache.get(key);
-    if (sprite) return sprite;
+  /** Crisp vector padlock glyph (replaces flat yellow OS emoji & giant center padlock) */
+  private static drawMiniPadlockIcon(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    cy: number,
+    scale: number,
+    strokeColor: string,
+    fillColor: string
+  ) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(scale, scale);
 
-    const size = 52;
-    const ox = 26;
-    const oy = 22;
-    sprite = document.createElement('canvas');
-    sprite.width = Math.ceil(size * dpr);
-    sprite.height = Math.ceil(size * dpr);
-    const sctx = sprite.getContext('2d')!;
-    sctx.scale(dpr, dpr);
+    // Shackle
+    ctx.beginPath();
+    ctx.arc(0, -2.4, 3.0, Math.PI, 0);
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = 1.65;
+    ctx.lineCap = 'round';
+    ctx.stroke();
 
-    const lockW = 18;
-    const lockH = 15;
-    const lockY = oy + 2;
+    // Lock body
+    ctx.fillStyle = fillColor;
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.roundRect(-4.6, -1.8, 9.2, 7.6, 1.8);
+    ctx.fill();
+    ctx.stroke();
 
-    sctx.save();
-    sctx.shadowColor = isLight ? 'rgba(69, 26, 3, 0.45)' : 'rgba(253, 224, 71, 0.65)';
-    sctx.shadowBlur = isLight ? 6 : 10;
+    // Keyhole dot
+    ctx.fillStyle = strokeColor;
+    ctx.beginPath();
+    ctx.arc(0, 1.4, 1.05, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(-0.55, 1.6, 1.1, 2.2);
 
-    // Radiant gold & silver shackle
-    sctx.beginPath();
-    sctx.arc(ox, lockY - 1, 5.5, Math.PI, 0);
-    sctx.strokeStyle = isLight ? '#78350f' : '#fef08a';
-    sctx.lineWidth = 3.2;
-    sctx.stroke();
-    sctx.strokeStyle = isLight ? '#fde68a' : '#ffffff';
-    sctx.lineWidth = 1.2;
-    sctx.stroke();
-
-    // Padlock body
-    const lockGrad = sctx.createLinearGradient(ox - lockW * 0.5, lockY, ox + lockW * 0.5, lockY + lockH);
-    lockGrad.addColorStop(0, '#ffffff');
-    lockGrad.addColorStop(0.25, '#fef08a');
-    lockGrad.addColorStop(0.7, '#f59e0b');
-    lockGrad.addColorStop(1, '#b45309');
-    sctx.fillStyle = lockGrad;
-    sctx.beginPath();
-    sctx.roundRect(ox - lockW * 0.5, lockY, lockW, lockH, 3.5);
-    sctx.fill();
-    sctx.strokeStyle = isLight ? '#78350f' : '#ffd700';
-    sctx.lineWidth = 1.3;
-    sctx.stroke();
-    sctx.restore();
-
-    // Specular diagonal highlight gleam across padlock
-    sctx.beginPath();
-    sctx.roundRect(ox - lockW * 0.5 + 1, lockY + 1, lockW - 2, 2.5, 1);
-    sctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
-    sctx.fill();
-
-    // Sparkling corner rivets
-    sctx.fillStyle = isLight ? '#78350f' : '#ffffff';
-    for (const rx of [ox - lockW * 0.5 + 2.5, ox + lockW * 0.5 - 2.5]) {
-      for (const ry of [lockY + 2.5, lockY + lockH - 2.5]) {
-        sctx.beginPath();
-        sctx.arc(rx, ry, 0.9, 0, Math.PI * 2);
-        sctx.fill();
-      }
-    }
-
-    MapMenu.padlockSpriteCache.set(key, sprite);
-    return sprite;
-  }
-
-  initParticles() {
-    // Ambient water mist particles near Andvari's Falls
-    for (let i = 0; i < 45; i++) {
-      this.waterSprayParticles.push({
-        x: 0.35 + Math.random() * 0.08,
-        y: 0.78 + Math.random() * 0.10,
-        vx: (Math.random() - 0.5) * 0.0008,
-        vy: -0.0008 - Math.random() * 0.0016,
-        size: 2.0 + Math.random() * 3.5,
-        alpha: 0.25 + Math.random() * 0.45,
-        life: Math.random(),
-        phase: Math.random() * Math.PI * 2
-      });
-    }
-
-    // Fiery volcanic embers rising from Sindri's Forge blast furnaces
-    for (let i = 0; i < 50; i++) {
-      this.forgeEmbers.push({
-        x: 0.68 + Math.random() * 0.09,
-        y: 0.62 + Math.random() * 0.12,
-        vx: (Math.random() - 0.4) * 0.0006,
-        vy: -0.001 - Math.random() * 0.0018,
-        size: 1.5 + Math.random() * 3.0,
-        color: ['#ff9100', '#ffab00', '#ffd54f', '#ff3d00'][Math.floor(Math.random() * 4)],
-        pulse: Math.random() * Math.PI * 2
-      });
-    }
-
-    // Ambient floating cavern motes across the subterranean air
-    for (let i = 0; i < 70; i++) {
-      this.ambientMotes.push({
-        x: Math.random(),
-        y: Math.random(),
-        vx: (Math.random() - 0.5) * 0.0002,
-        vy: -0.0002 - Math.random() * 0.0004,
-        size: 1.0 + Math.random() * 2.5,
-        alpha: 0.2 + Math.random() * 0.4,
-        phase: Math.random() * Math.PI * 2
-      });
-    }
+    ctx.restore();
   }
 
   updateReturnBtnClearance = () => {
@@ -573,12 +825,20 @@ export class MapMenu {
         this.returnBtnClearance = Math.max(248, Math.ceil(btnRect.right - canvasRect.left + 16));
       }
     }
+    const w = this.canvas.clientWidth;
+    const h = this.canvas.clientHeight;
+    if (w > 0 && h > 0) this.clampTargetPan(w, h);
   };
 
   bindEvents() {
     this.canvas.addEventListener('mousemove', this.onMouseMove);
+    this.canvas.addEventListener('mousedown', this.onMouseDown);
+    this.canvas.addEventListener('wheel', this.onWheel, { passive: false });
+    this.canvas.addEventListener('dblclick', this.onDoubleClick);
     this.canvas.addEventListener('click', this.onClick);
     this.canvas.addEventListener('mouseleave', this.onMouseLeave);
+    window.addEventListener('mousemove', this.onWindowMouseMove);
+    window.addEventListener('mouseup', this.onWindowMouseUp);
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('resize', this.updateReturnBtnClearance);
     window.addEventListener('languagechange', this.updateReturnBtnClearance);
@@ -587,8 +847,13 @@ export class MapMenu {
 
   unbindEvents() {
     this.canvas.removeEventListener('mousemove', this.onMouseMove);
+    this.canvas.removeEventListener('mousedown', this.onMouseDown);
+    this.canvas.removeEventListener('wheel', this.onWheel);
+    this.canvas.removeEventListener('dblclick', this.onDoubleClick);
     this.canvas.removeEventListener('click', this.onClick);
     this.canvas.removeEventListener('mouseleave', this.onMouseLeave);
+    window.removeEventListener('mousemove', this.onWindowMouseMove);
+    window.removeEventListener('mouseup', this.onWindowMouseUp);
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('resize', this.updateReturnBtnClearance);
     window.removeEventListener('languagechange', this.updateReturnBtnClearance);
@@ -596,17 +861,127 @@ export class MapMenu {
   }
 
   onKeyDown = (e: KeyboardEvent) => {
+    const foreignModal = document.getElementById('foreign-worlds-modal');
+    if (foreignModal && !foreignModal.classList.contains('hidden')) return;
+    const settingsModal = document.getElementById('settings-modal');
+    if (settingsModal && !settingsModal.classList.contains('hidden')) return;
+    const defenderModal = document.getElementById('defender-modal');
+    if (defenderModal && !defenderModal.classList.contains('hidden')) return;
+
+    const w = this.canvas.clientWidth;
+    const h = this.canvas.clientHeight;
+
     if (e.key === 'Escape') {
-      const foreignModal = document.getElementById('foreign-worlds-modal');
-      if (foreignModal && !foreignModal.classList.contains('hidden')) return;
-      const settingsModal = document.getElementById('settings-modal');
-      if (settingsModal && !settingsModal.classList.contains('hidden')) return;
-      const defenderModal = document.getElementById('defender-modal');
-      if (defenderModal && !defenderModal.classList.contains('hidden')) return;
+      if (this.targetZoom > 1.04 || Math.abs(this.targetPanX) > 4 || Math.abs(this.targetPanY) > 4) {
+        SoundManager.getInstance().playClick();
+        this.resetCamera();
+        this.inspectedCity = null;
+        return;
+      }
       if (this.onReturn) {
         SoundManager.getInstance().playClick();
         this.onReturn();
       }
+      return;
+    }
+
+    if (w <= 0 || h <= 0) return;
+    if (e.key === '+' || e.key === '=') {
+      this.zoomAtPoint(this.targetZoom + 0.3, w * 0.5, h * 0.5, w, h);
+    } else if (e.key === '-' || e.key === '_') {
+      this.zoomAtPoint(this.targetZoom - 0.3, w * 0.5, h * 0.5, w, h);
+    } else if (e.key === '0' || e.key === 'r' || e.key === 'R') {
+      this.resetCamera();
+      this.inspectedCity = null;
+    } else if (this.targetZoom > 1.02) {
+      const step = 75;
+      if (e.key === 'ArrowLeft') { this.targetPanX += step; this.clampTargetPan(w, h); }
+      else if (e.key === 'ArrowRight') { this.targetPanX -= step; this.clampTargetPan(w, h); }
+      else if (e.key === 'ArrowUp') { this.targetPanY += step; this.clampTargetPan(w, h); }
+      else if (e.key === 'ArrowDown') { this.targetPanY -= step; this.clampTargetPan(w, h); }
+    }
+  };
+
+  onWheel = (e: WheelEvent) => {
+    e.preventDefault();
+    const w = this.canvas.clientWidth;
+    const h = this.canvas.clientHeight;
+    if (w <= 0 || h <= 0) return;
+    const factor = e.deltaY < 0 ? 1.16 : 1 / 1.16;
+    this.zoomAtPoint(this.targetZoom * factor, e.offsetX, e.offsetY, w, h);
+    if (this.targetZoom <= 1.01) {
+      this.inspectedCity = null;
+    }
+  };
+
+  onMouseDown = (e: MouseEvent) => {
+    if (e.button !== 0) return;
+    const mx = e.offsetX;
+    const my = e.offsetY;
+
+    // Do not start a pan drag when clicking fixed screen-space HUD controls or unlocked card
+    if (this.zoomControlRects) {
+      const b = this.zoomControlRects.bar;
+      if (mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h) return;
+    }
+    if (this.activeCardRect && !this.activeCardRect.loc.locked) {
+      const c = this.activeCardRect;
+      if (mx >= c.x && mx <= c.x + c.w && my >= c.y && my <= c.y + c.h) return;
+    }
+
+    this.isDragging = true;
+    this.dragMoved = false;
+    this.dragStartX = e.clientX;
+    this.dragStartY = e.clientY;
+    this.dragOriginPanX = this.targetPanX;
+    this.dragOriginPanY = this.targetPanY;
+  };
+
+  onWindowMouseMove = (e: MouseEvent) => {
+    if (!this.isDragging) return;
+    const dx = e.clientX - this.dragStartX;
+    const dy = e.clientY - this.dragStartY;
+    if (!this.dragMoved && Math.hypot(dx, dy) > 5) {
+      this.dragMoved = true;
+      this.canvas.style.cursor = 'grabbing';
+    }
+    if (this.dragMoved) {
+      const w = this.canvas.clientWidth;
+      const h = this.canvas.clientHeight;
+      if (w > 0 && h > 0) {
+        this.targetPanX = this.dragOriginPanX + dx;
+        this.targetPanY = this.dragOriginPanY + dy;
+        this.clampTargetPan(w, h);
+      }
+    }
+  };
+
+  onWindowMouseUp = () => {
+    if (!this.isDragging) return;
+    if (this.dragMoved) {
+      this.suppressNextClick = true;
+      setTimeout(() => { this.suppressNextClick = false; }, 40);
+    }
+    this.isDragging = false;
+    this.dragMoved = false;
+  };
+
+  onDoubleClick = (e: MouseEvent) => {
+    const mx = e.offsetX;
+    const my = e.offsetY;
+    const w = this.canvas.clientWidth;
+    const h = this.canvas.clientHeight;
+    if (w <= 0 || h <= 0) return;
+
+    // Ignore double-click on fixed HUD controls or nodes
+    if (this.hoveredCity || this.hoveredCard || this.hoveredZoomBtn || this.hoveredBannerPipIdx >= 0) return;
+
+    SoundManager.getInstance().playClick();
+    if (this.targetZoom < 1.35) {
+      this.zoomAtPoint(1.65, mx, my, w, h);
+    } else {
+      this.resetCamera();
+      this.inspectedCity = null;
     }
   };
 
@@ -614,9 +989,62 @@ export class MapMenu {
     this.hoveredCity = null;
     this.hoveredCard = false;
     this.hoveredReturn = false;
+    this.hoveredLandmark = null;
+    this.hoveredBannerPipIdx = -1;
+    this.hoveredZoomBtn = null;
+    this.pointerInside = false;
     this.lastHoveredCityId = null;
-    this.canvas.style.cursor = 'default';
+    if (!this.isDragging) {
+      this.canvas.style.cursor = 'default';
+    }
   };
+
+  private hitTestScreenHUD(mx: number, my: number): boolean {
+    this.hoveredZoomBtn = null;
+    this.hoveredBannerPipIdx = -1;
+
+    // 1. Bottom-right map zoom controls
+    if (this.zoomControlRects) {
+      const { out, reset, in: zin } = this.zoomControlRects;
+      if (mx >= out.x && mx <= out.x + out.w && my >= out.y && my <= out.y + out.h) {
+        this.hoveredZoomBtn = 'out';
+        this.canvas.style.cursor = this.targetZoom > 1.02 ? 'pointer' : 'default';
+        return true;
+      }
+      if (mx >= reset.x && mx <= reset.x + reset.w && my >= reset.y && my <= reset.y + reset.h) {
+        this.hoveredZoomBtn = 'reset';
+        this.canvas.style.cursor = this.targetZoom > 1.02 ? 'pointer' : 'default';
+        return true;
+      }
+      if (mx >= zin.x && mx <= zin.x + zin.w && my >= zin.y && my <= zin.y + zin.h) {
+        this.hoveredZoomBtn = 'in';
+        this.canvas.style.cursor = this.targetZoom < 2.18 ? 'pointer' : 'default';
+        return true;
+      }
+    }
+
+    // 2. Top realm banner stronghold progress pips
+    for (let i = 0; i < this.bannerPipHits.length; i++) {
+      const pip = this.bannerPipHits[i];
+      if (Math.hypot(mx - pip.x, my - pip.y) <= pip.r + 4) {
+        this.hoveredBannerPipIdx = i;
+        this.canvas.style.cursor = 'pointer';
+        return true;
+      }
+    }
+
+    // 3. Docked unlocked briefing card
+    if (this.activeCardRect && !this.activeCardRect.loc.locked) {
+      const { x, y, w: cw, h: ch } = this.activeCardRect;
+      if (mx >= x && mx <= x + cw && my >= y && my <= y + ch) {
+        this.hoveredCard = true;
+        this.canvas.style.cursor = 'pointer';
+        return true;
+      }
+    }
+
+    return false;
+  }
 
   onMouseMove = (e: MouseEvent) => {
     const mx = e.offsetX;
@@ -625,41 +1053,69 @@ export class MapMenu {
     const h = this.canvas.clientHeight;
     if (w <= 0 || h <= 0) return;
 
+    this.pointerScreenX = mx;
+    this.pointerScreenY = my;
+    this.pointerInside = true;
+
+    if (this.isDragging && this.dragMoved) {
+      this.canvas.style.cursor = 'grabbing';
+      return;
+    }
+
     this.hoveredCity = null;
     this.hoveredCard = false;
     this.hoveredReturn = false;
-    this.canvas.style.cursor = 'default';
+    this.hoveredLandmark = null;
+    this.canvas.style.cursor = this.camZoom > 1.02 ? 'grab' : 'default';
 
-    // 1. Check hover on unlocked location nodes using aspect-accurate projection
+    // 1. Check fixed screen-space HUD (zoom controls, banner pips, briefing card)
+    if (this.hitTestScreenHUD(mx, my)) {
+      this.lastHoveredCityId = null;
+      return;
+    }
+
+    // Convert cursor into world-space coordinates for map nodes & interactive scenery
+    const world = this.screenToWorld(mx, my, w, h);
+
+    // 2. Check hover on unlocked location nodes
     for (const loc of this.locations) {
       if (loc.locked) continue;
       const pos = this.getNodeScreenPos(loc, w, h);
-      if (Math.hypot(mx - pos.x, my - pos.y) < loc.radius * 1.65) {
+      if (Math.hypot(world.x - pos.x, world.y - pos.y) < loc.radius * 1.55) {
         this.hoveredCity = loc;
         this.canvas.style.cursor = 'pointer';
         break;
       }
     }
 
-    // 2. If not over an unlocked node, check if hovering over the active story card (drawn above map nodes)
-    if (!this.hoveredCity && this.activeCardRect && !this.activeCardRect.loc.locked) {
-      const { x, y, w: cw, h: ch } = this.activeCardRect;
-      if (mx >= x && mx <= x + cw && my >= y && my <= y + ch) {
-        this.hoveredCard = true;
-        this.canvas.style.cursor = 'pointer';
-      }
-    }
-
-    // 3. Otherwise, check hover on locked location nodes
-    if (!this.hoveredCity && !this.hoveredCard) {
+    // 3. Check hover on locked location nodes
+    if (!this.hoveredCity) {
       for (const loc of this.locations) {
         if (!loc.locked) continue;
         const pos = this.getNodeScreenPos(loc, w, h);
-        if (Math.hypot(mx - pos.x, my - pos.y) < loc.radius * 1.65) {
+        if (Math.hypot(world.x - pos.x, world.y - pos.y) < loc.radius * 1.45) {
           this.hoveredCity = loc;
           this.canvas.style.cursor = 'not-allowed';
           break;
         }
+      }
+    }
+
+    // 4. Check hover on interactive painted world landmarks
+    if (!this.hoveredCity) {
+      const { dw, dh } = this.getMapTransform(w, h);
+      const norm = this.screenToMapNorm(mx, my, w, h);
+      for (const lm of this.landmarks) {
+        const lmPt = this.projectMapPoint(lm.px, lm.py, w, h);
+        const hitR = lm.radius * Math.min(dw, dh);
+        if (Math.hypot(world.x - lmPt.x, world.y - lmPt.y) <= hitR) {
+          this.hoveredLandmark = lm;
+          this.canvas.style.cursor = 'pointer';
+          break;
+        }
+      }
+      if (!this.hoveredLandmark && this.isPointOnWater(norm.px, norm.py)) {
+        this.canvas.style.cursor = this.camZoom > 1.02 ? 'grab' : 'pointer';
       }
     }
 
@@ -671,40 +1127,81 @@ export class MapMenu {
   };
 
   onClick = (e?: MouseEvent) => {
-    let targetCity = this.hoveredCity;
+    if (this.suppressNextClick) return;
+    const w = this.canvas.clientWidth;
+    const h = this.canvas.clientHeight;
+    if (w <= 0 || h <= 0) return;
 
-    if (!targetCity && !this.hoveredCard && e) {
-      const mx = e.offsetX;
-      const my = e.offsetY;
-      const w = this.canvas.clientWidth;
-      const h = this.canvas.clientHeight;
+    const mx = e ? e.offsetX : this.pointerScreenX;
+    const my = e ? e.offsetY : this.pointerScreenY;
 
+    // 1. Check bottom-right zoom controls
+    if (this.zoomControlRects) {
+      const { out, reset, in: zin } = this.zoomControlRects;
+      if (mx >= out.x && mx <= out.x + out.w && my >= out.y && my <= out.y + out.h) {
+        if (this.targetZoom > 1.02) {
+          SoundManager.getInstance().playClick();
+          this.zoomAtPoint(this.targetZoom - 0.35, w * 0.5, h * 0.5, w, h);
+          if (this.targetZoom <= 1.02) this.inspectedCity = null;
+        }
+        return;
+      }
+      if (mx >= reset.x && mx <= reset.x + reset.w && my >= reset.y && my <= reset.y + reset.h) {
+        if (this.targetZoom > 1.02 || Math.abs(this.targetPanX) > 2 || Math.abs(this.targetPanY) > 2) {
+          SoundManager.getInstance().playClick();
+          this.resetCamera();
+          this.inspectedCity = null;
+        }
+        return;
+      }
+      if (mx >= zin.x && mx <= zin.x + zin.w && my >= zin.y && my <= zin.y + zin.h) {
+        if (this.targetZoom < 2.18) {
+          SoundManager.getInstance().playClick();
+          this.zoomAtPoint(this.targetZoom + 0.35, w * 0.5, h * 0.5, w, h);
+        }
+        return;
+      }
+    }
+
+    // 2. Check top realm banner stronghold progress pips (focus camera on stronghold!)
+    for (let i = 0; i < this.bannerPipHits.length; i++) {
+      const pip = this.bannerPipHits[i];
+      if (Math.hypot(mx - pip.x, my - pip.y) <= pip.r + 5) {
+        SoundManager.getInstance().playClick();
+        this.focusOnLocation(pip.loc, w, h, 1.48);
+        this.spawnRipple(pip.loc.px, pip.loc.py, pip.loc.gemColor, 44, 2);
+        return;
+      }
+    }
+
+    // 3. Check docked unlocked story briefing card CTA
+    if (this.activeCardRect && !this.activeCardRect.loc.locked) {
+      const { x, y, w: cw, h: ch, loc: cardLoc } = this.activeCardRect;
+      if (mx >= x && mx <= x + cw && my >= y && my <= y + ch) {
+        SoundManager.getInstance().playClick();
+        this.onSelectCity(cardLoc.id);
+        return;
+      }
+    }
+
+    // 4. World-space hit test for strongholds
+    const world = this.screenToWorld(mx, my, w, h);
+    let targetCity: LocationNode | null = null;
+    for (const loc of this.locations) {
+      if (loc.locked) continue;
+      const pos = this.getNodeScreenPos(loc, w, h);
+      if (Math.hypot(world.x - pos.x, world.y - pos.y) < loc.radius * 1.55) {
+        targetCity = loc;
+        break;
+      }
+    }
+    if (!targetCity) {
       for (const loc of this.locations) {
-        if (loc.locked) continue;
+        if (!loc.locked) continue;
         const pos = this.getNodeScreenPos(loc, w, h);
-        if (Math.hypot(mx - pos.x, my - pos.y) < loc.radius * 1.65) {
+        if (Math.hypot(world.x - pos.x, world.y - pos.y) < loc.radius * 1.45) {
           targetCity = loc;
           break;
-        }
-      }
-
-      if (!targetCity && this.activeCardRect && !this.activeCardRect.loc.locked) {
-        const { x, y, w: cw, h: ch, loc: cardLoc } = this.activeCardRect;
-        if (mx >= x && mx <= x + cw && my >= y && my <= y + ch) {
-          SoundManager.getInstance().playClick();
-          this.onSelectCity(cardLoc.id);
-          return;
-        }
-      }
-
-      if (!targetCity) {
-        for (const loc of this.locations) {
-          if (!loc.locked) continue;
-          const pos = this.getNodeScreenPos(loc, w, h);
-          if (Math.hypot(mx - pos.x, my - pos.y) < loc.radius * 1.65) {
-            targetCity = loc;
-            break;
-          }
         }
       }
     }
@@ -713,6 +1210,12 @@ export class MapMenu {
       if (targetCity.locked) {
         SoundManager.getInstance().playLocked();
         targetCity.shake = 12;
+        const prereq = this.getPrerequisiteCity(targetCity);
+        if (prereq) {
+          this.prerequisiteHighlightId = prereq.id;
+          this.prerequisiteHighlightTimer = 2.2;
+          this.spawnRipple(prereq.px, prereq.py, '#fbbf24', 52, 2);
+        }
         return;
       }
       SoundManager.getInstance().playClick();
@@ -720,17 +1223,40 @@ export class MapMenu {
       return;
     }
 
-    // Click on the story card action area / deploy button
-    if (this.hoveredCard && this.activeCardRect && !this.activeCardRect.loc.locked) {
-      SoundManager.getInstance().playClick();
-      this.onSelectCity(this.activeCardRect.loc.id);
-      return;
+    // 5. Interactive painted world landmarks (lava, mushrooms, crystals, sentinel statues, railway, bridge)
+    const { dw, dh } = this.getMapTransform(w, h);
+    for (const lm of this.landmarks) {
+      const lmPt = this.projectMapPoint(lm.px, lm.py, w, h);
+      const hitR = lm.radius * Math.min(dw, dh);
+      if (Math.hypot(world.x - lmPt.x, world.y - lmPt.y) <= hitR) {
+        this.triggerLandmark(lm);
+        return;
+      }
     }
+
+    // 6. Clicking anywhere on the glowing canal/river creates cyan water ripples + droplets; clicking stone gives subtle tap dust
+    const norm = this.screenToMapNorm(mx, my, w, h);
+    if (this.isPointOnWater(norm.px, norm.py)) {
+      SoundManager.getInstance().playShoot('ice');
+      this.spawnRipple(norm.px, norm.py, '#38bdf8', 42, 3);
+      this.spawnBurst(norm.px, norm.py, 10, ['#e0f2fe', '#7dd3fc', '#38bdf8'], 0.75, -0.00045, false);
+    } else {
+      this.spawnRipple(norm.px, norm.py, '#fbbf24', 24, 1);
+      this.spawnBurst(norm.px, norm.py, 6, ['#fef08a', '#d6b67c'], 0.55, -0.00025, false);
+    }
+    this.inspectedCity = null;
   };
 
   start() {
     this.isActive = true;
     this.isPaused = false;
+    this.resetCamera();
+    this.camZoom = 1;
+    this.camPanX = 0;
+    this.camPanY = 0;
+    this.inspectedCity = null;
+    this.activeToast = null;
+    this.lastDrawTime = 0;
     this.initProgression();
     this.loadBackgrounds();
     this.unbindEvents();
@@ -775,153 +1301,103 @@ export class MapMenu {
     const h = this.canvas.clientHeight || (this.canvas.height / dpr);
     const ctx = this.ctx;
     const time = performance.now() / 1000;
+    const dt = this.lastDrawTime > 0 ? Math.min(0.05, Math.max(0.001, time - this.lastDrawTime)) : 0.016;
+    this.lastDrawTime = time;
+
     const isLight = document.body.dataset.activeTheme === 'light';
     const targetWeight = isLight ? 1 : 0;
     this.themeLightWeight += (targetWeight - this.themeLightWeight) * 0.08;
     this.themeLightWeight = Math.max(0, Math.min(1, this.themeLightWeight));
 
-    // Sync shared image state in case decoding completed on another instance or tick
-    if (MapMenu.sharedDarkImg) {
-      this.bgDarkImg = MapMenu.sharedDarkImg;
-      this.bgDarkLoaded = MapMenu.sharedDarkLoaded;
+    // Smoothly interpolate interactive camera zoom, pan & subtle 1x parallax drift
+    const camLerp = 1 - Math.exp(-dt * 11);
+    this.camZoom += (this.targetZoom - this.camZoom) * camLerp;
+    if (Math.abs(this.targetZoom - this.camZoom) < 0.0008) this.camZoom = this.targetZoom;
+    this.camPanX += (this.targetPanX - this.camPanX) * camLerp;
+    this.camPanY += (this.targetPanY - this.camPanY) * camLerp;
+    if (Math.abs(this.targetPanX - this.camPanX) < 0.15) this.camPanX = this.targetPanX;
+    if (Math.abs(this.targetPanY - this.camPanY) < 0.15) this.camPanY = this.targetPanY;
+
+    const targetParX = this.pointerInside && w > 0 ? ((0.5 - this.pointerScreenX / w) * 10) : 0;
+    const targetParY = this.pointerInside && h > 0 ? ((0.5 - this.pointerScreenY / h) * 8) : 0;
+    const parLerp = 1 - Math.exp(-dt * 4.5);
+    this.parallaxX += (targetParX - this.parallaxX) * parLerp;
+    this.parallaxY += (targetParY - this.parallaxY) * parLerp;
+
+    if (this.prerequisiteHighlightTimer > 0) {
+      this.prerequisiteHighlightTimer = Math.max(0, this.prerequisiteHighlightTimer - dt);
+      if (this.prerequisiteHighlightTimer === 0) this.prerequisiteHighlightId = null;
     }
-    if (MapMenu.sharedLightImg) {
-      this.bgLightImg = MapMenu.sharedLightImg;
-      this.bgLightLoaded = MapMenu.sharedLightLoaded;
+
+    // Update interactive world landmark hover/flare values & machinery surge decay
+    for (const lm of this.landmarks) {
+      const targetH = this.hoveredLandmark === lm ? 1 : 0;
+      lm.hover += (targetH - lm.hover) * Math.min(1, dt * 10);
+      if (lm.flare > 0) lm.flare = Math.max(0, lm.flare - dt * 0.85);
     }
+    if (this.wheelBoost > 0) this.wheelBoost = Math.max(0, this.wheelBoost - dt * 0.35);
+    if (this.forgeFlare > 0) this.forgeFlare = Math.max(0, this.forgeFlare - dt * 0.45);
+    if (this.quarryBoost > 0) this.quarryBoost = Math.max(0, this.quarryBoost - dt * 0.40);
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.scale(dpr, dpr);
 
-    // ── 1. RENDER HIGH-RES ILLUSTRATED REALM MAP BACKGROUND (PRE-SCALED TO VIEWPORT) ──
-    let renderedAny = false;
-    const hasDark = Boolean(this.bgDarkImg && this.bgDarkLoaded);
-    const hasLight = Boolean(this.bgLightImg && this.bgLightLoaded);
+    // ── ENTER WORLD CAMERA (SMOOTH ZOOM, PAN & PARALLAX) ──
+    const cam = this.getCameraOffset();
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    const { dx: mapDx, dy: mapDy, dw: mapDw, dh: mapDh } = this.getMapTransform(w, h);
+    const tau = Math.PI * 2;
 
-    // Skip blitting the Dark map when Light map is fully opaque on top of it
-    if (hasDark && (!hasLight || this.themeLightWeight < 0.999)) {
-      const bgDarkCanvas = this.getScaledBgCanvas('dark', this.bgDarkImg!, w, h, dpr);
-      ctx.drawImage(bgDarkCanvas, 0, 0, w, h);
-      renderedAny = true;
-    }
-
-    // Smoothly dissolve Light Realm Map on top based on themeLightWeight
-    if (hasLight) {
-      if (!hasDark || this.themeLightWeight >= 0.999) {
-        const bgLightCanvas = this.getScaledBgCanvas('light', this.bgLightImg!, w, h, dpr);
-        ctx.drawImage(bgLightCanvas, 0, 0, w, h);
-        renderedAny = true;
-      } else if (this.themeLightWeight > 0.005) {
-        const bgLightCanvas = this.getScaledBgCanvas('light', this.bgLightImg!, w, h, dpr);
-        ctx.save();
-        ctx.globalAlpha = this.themeLightWeight;
-        ctx.drawImage(bgLightCanvas, 0, 0, w, h);
-        ctx.restore();
-        renderedAny = true;
-      } else {
-        renderedAny = true;
-      }
-    }
-
-    if (!renderedAny) {
-      ctx.clearRect(0, 0, w, h);
-      // Fallback procedural cavern gradient while images load
-      const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
-      if (isLight) {
-        bgGrad.addColorStop(0, '#fffbeb');
-        bgGrad.addColorStop(0.5, '#fef3c7');
-        bgGrad.addColorStop(1, '#fde68a');
-      } else {
-        bgGrad.addColorStop(0, '#1c1410');
-        bgGrad.addColorStop(0.5, '#241a14');
-        bgGrad.addColorStop(1, '#0e0a08');
-      }
-      ctx.fillStyle = bgGrad;
+    // ── 1. REAL-TIME 3D SVARTALFHEIM WORLD (camera-locked to every 2D overlay) ──
+    if (!this.world3d) this.initWorld3D();
+    const worldFrame = this.world3d
+      ? this.world3d.render(
+        { w, h, dpr, mapDw, zoom: cam.zoom, panX: cam.panX, panY: cam.panY, time, dt, light: this.themeLightWeight },
+        {
+          lavaFlare: this.landmarks[0]?.flare || 0,
+          mushroomFlare: this.landmarks[1]?.flare || 0,
+          crystalFlare: this.landmarks[2]?.flare || 0,
+          statueFlare: this.landmarks[3]?.flare || 0,
+          bridgeFlare: this.landmarks[5]?.flare || 0,
+          wheelBoost: this.wheelBoost,
+          forgeFlare: this.forgeFlare,
+          quarryBoost: this.quarryBoost
+        }
+      )
+      : null;
+    if (worldFrame) {
+      ctx.drawImage(worldFrame, 0, 0, w, h);
+    } else {
+      const fb = ctx.createLinearGradient(0, 0, 0, h);
+      fb.addColorStop(0, isLight ? '#c8b89a' : '#14110f');
+      fb.addColorStop(1, isLight ? '#8c7a5b' : '#090706');
+      ctx.fillStyle = fb;
       ctx.fillRect(0, 0, w, h);
     }
 
-    // ── 2. DYNAMIC AMBIENT LIGHTING OVERLAYS (PRE-BAKED GLOW SPRITES) ──
     ctx.save();
-    // Warm forge ambient pulse at Sindri's Forge
-    const forgePulse = Math.sin(time * 3.5) * 0.15 + 0.85;
-    const forgePt = this.projectMapPoint(0.72, 0.68, w, h);
-    const forgeSprite = MapMenu.getSoftGlowSprite('forge', 'rgba(255, 140, 20, 1)', 'rgba(245, 158, 11, 0.38)', 0.5);
-    ctx.globalAlpha = (isLight ? 0.22 : 0.30) * forgePulse;
-    ctx.drawImage(forgeSprite, forgePt.x - 180, forgePt.y - 180, 360, 360);
+    ctx.translate(cx + cam.panX, cy + cam.panY);
+    ctx.scale(cam.zoom, cam.zoom);
+    ctx.translate(-cx, -cy);
 
-    // Cyan bioluminescent pulse at Andvari's Falls
-    const waterPulse = Math.sin(time * 2.0) * 0.12 + 0.88;
-    const waterPt = this.projectMapPoint(0.38, 0.82, w, h);
-    const waterSprite = MapMenu.getSoftGlowSprite('water', 'rgba(56, 189, 248, 1)', 'rgba(14, 165, 233, 0.36)', 0.6);
-    ctx.globalAlpha = (isLight ? 0.20 : 0.28) * waterPulse;
-    ctx.drawImage(waterSprite, waterPt.x - 165, waterPt.y - 165, 330, 330);
-
-    // Royal Citadel gatehouse lantern glow at Nidavellir
-    const gatePulse = Math.sin(time * 2.6 + 1.1) * 0.12 + 0.88;
-    const gatePt = this.projectMapPoint(0.25, 0.35, w, h);
-    const gateSprite = MapMenu.getSoftGlowSprite('gate', 'rgba(251, 191, 36, 1)', 'rgba(217, 119, 6, 0.38)', 0.55);
-    ctx.globalAlpha = (isLight ? 0.16 : 0.22) * gatePulse;
-    ctx.drawImage(gateSprite, gatePt.x - 150, gatePt.y - 150, 300, 300);
-    ctx.restore();
-
-    // ── 3. ANIMATED WATERFALL SPRAY PARTICLES (single-oval fast path, zero rgba() string allocs) ──
-    ctx.save();
-    const { dx: mapDx, dy: mapDy, dw: mapDw, dh: mapDh } = this.getMapTransform(w, h);
-    const tau = Math.PI * 2;
-    ctx.fillStyle = isLight ? '#0ea5e9' : '#7dd3fc';
-    const sprayScale = isLight ? 0.65 : 1;
-    for (let i = 0; i < this.waterSprayParticles.length; i++) {
-      const p = this.waterSprayParticles[i];
-      p.y += p.vy;
-      p.x += p.vx + Math.sin(time * 2.2 + p.phase) * 0.00018;
-      p.life -= 0.012;
-      if (!Number.isFinite(p.life) || p.life <= 0 || p.y < 0.74) {
-        p.x = 0.34 + Math.random() * 0.09;
-        p.y = 0.82 + Math.random() * 0.08;
-        p.life = 0.75 + Math.random() * 0.25;
-      }
-      ctx.globalAlpha = Math.max(0, Math.min(1, p.life * p.alpha)) * sprayScale;
-      ctx.beginPath();
-      ctx.arc(mapDx + p.x * mapDw, mapDy + p.y * mapDh, p.size, 0, tau);
-      ctx.fill();
+    // Subtle warm cursor lantern illuminating the cavern in Dark mode
+    if (!isLight && this.pointerInside && !this.hoveredCard && !this.hoveredZoomBtn && this.hoveredBannerPipIdx < 0) {
+      const gateSprite = MapMenu.getSoftGlowSprite('gate', 'rgba(251, 191, 36, 1)', 'rgba(217, 119, 6, 0.34)', 0.55);
+      const worldCursor = this.screenToWorld(this.pointerScreenX, this.pointerScreenY, w, h);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.08;
+      ctx.drawImage(gateSprite, worldCursor.x - 110, worldCursor.y - 110, 220, 220);
+      ctx.restore();
     }
 
-    // ── 4. ANIMATED FORGE EMBERS (PRE-BAKED GLOW SPRITES, ZERO SHADOWBLUR) ──
-    for (const emb of this.forgeEmbers) {
-      emb.x += emb.vx;
-      emb.y += emb.vy;
-      if (emb.y < 0.55 || emb.x < 0.65 || emb.x > 0.82) {
-        emb.x = 0.69 + Math.random() * 0.08;
-        emb.y = 0.70 + Math.random() * 0.05;
-      }
-      const pSin = Math.sin(time * 5 + emb.pulse) * 0.3 + 0.7;
-      const embX = mapDx + emb.x * mapDw;
-      const embY = mapDy + emb.y * mapDh;
-      const embColor = isLight && emb.color === '#ffd54f' ? '#ea580c' : emb.color;
-      const sprite = MapMenu.getEmberSprite(embColor);
-      const drawR = emb.size * 3.125;
-      ctx.globalAlpha = (isLight ? 0.88 : 0.82) * pSin;
-      ctx.drawImage(sprite, embX - drawR, embY - drawR, drawR * 2, drawR * 2);
-    }
+    // ── 5A. INTERACTIVE LANDMARK DISCOVERY GLINTS, RIPPLES & BURST PARTICLES ──
+    this.drawLandmarkIndicators(ctx, w, h, time, isLight);
+    this.drawRipples(ctx, mapDx, mapDy, mapDw, mapDh, dt);
+    this.drawBurstParticles(ctx, mapDx, mapDy, mapDw, mapDh, dt);
 
-    // ── 5. AMBIENT DRIFTING CAVERN MOTES (single-oval fast path, zero rgba() string allocs) ──
-    ctx.fillStyle = isLight ? '#b45309' : '#f59e0b';
-    const moteScale = isLight ? 0.55 : 0.8;
-    for (let i = 0; i < this.ambientMotes.length; i++) {
-      const mote = this.ambientMotes[i];
-      mote.x += mote.vx;
-      mote.y += mote.vy;
-      if (mote.y < 0) mote.y = 1;
-      if (mote.x < 0) mote.x = 1;
-      if (mote.x > 1) mote.x = 0;
-      ctx.globalAlpha = mote.alpha * (Math.sin(time * 2 + mote.phase) * 0.25 + 0.75) * moteScale;
-      ctx.beginPath();
-      ctx.arc(mote.x * w, mote.y * h, mote.size, 0, tau);
-      ctx.fill();
-    }
-    ctx.restore();
-
-    // ── 5B. DWARVEN CAMPAIGN WAYPOINT TRAIL (FOLLOWING CANALS, TRACKS & VIADUCT) ──
+    // ── 5B. DWARVEN CAMPAIGN WAYPOINT TRAIL ──
     this.drawCampaignRoute(ctx, w, h, time, isLight);
 
     // ── 6. NATURALLY INTEGRATED DWARVEN LANDMARK MONUMENTS ──
@@ -941,26 +1417,298 @@ export class MapMenu {
 
       const r = loc.radius;
 
+      // Extra golden highlight beacon when player clicks a locked node whose prerequisite is this stronghold
+      if (this.prerequisiteHighlightId === loc.id && this.prerequisiteHighlightTimer > 0) {
+        const pAlpha = Math.min(1, this.prerequisiteHighlightTimer) * (Math.sin(time * 9) * 0.25 + 0.75);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(lx, ly, r + 14 + Math.sin(time * 7) * 4, 0, tau);
+        ctx.strokeStyle = isLight ? `rgba(217, 119, 6, ${0.85 * pAlpha})` : `rgba(253, 224, 71, ${0.9 * pAlpha})`;
+        ctx.lineWidth = 3.2;
+        ctx.stroke();
+        ctx.restore();
+      }
+
       // 6A. Grounded Isometric Stone Pedestal on terrain
       this.drawGroundedPedestal(ctx, lx, ly, r, loc, time, isLight);
 
       // 6B. Elevated 3D Crest Standard with Bespoke Handcrafted Vectors
       this.drawElevatedCrest(ctx, lx, ly, r, loc, time, isLight, isFrontier);
 
-      // 6C. Integrated Dwarven Stone Name Plaque (edge-clamped inside viewport)
+      // 6C. Integrated Dwarven Stone Name Plaque (edge-clamped inside viewport when at 1x)
       this.drawNamePlaque(ctx, lx, ly, r, loc, isLight, w, h);
     }
 
-    // ── 7. STORY MISSION BRIEFING CARD (HIDDEN FOR LOCKED LEVELS) ──
+    // ── EXIT WORLD CAMERA TRANSFORM -> SCREEN-SPACE HUD OVERLAYS ──
+    ctx.restore();
+
+    // Screen-space cavern edge vignette & top HUD scrim (cached once per size/theme)
+    this.drawScreenAtmosphere(ctx, w, h, isLight);
+
+    // ── 6D. FLOATING INTERACTIVE LANDMARK WHISPER CALLOUT (SCREEN-SPACE CLAMPED) ──
+    this.drawWorldToast(ctx, w, h, dt, isLight);
+
+    // ── 7. DOCKED STORY BRIEFING / SEALED PREVIEW CARD (BOTTOM-LEFT SANCTUARY) ──
     const activeLoc = this.getActiveInspectedCity();
-    if (activeLoc && !activeLoc.locked) {
+    if (activeLoc) {
       this.drawMissionIntelCard(ctx, activeLoc, w, h, isLight, time);
     } else {
       this.activeCardRect = null;
     }
 
-    // ── 8. MAJESTIC DWARVEN REALM TITLE BANNER ──
+    // ── 8. MAJESTIC DWARVEN REALM TITLE BANNER (WITH CLICKABLE STRONGHOLD PIPS) ──
     this.drawRealmBanner(ctx, w, isLight);
+
+    // ── 9. COMPACT BOTTOM-RIGHT MAP ZOOM & RESET CONTROLS ──
+    this.drawMapControls(ctx, w, h, isLight);
+  }
+
+
+  private drawLandmarkIndicators(ctx: CanvasRenderingContext2D, w: number, h: number, time: number, isLight: boolean) {
+    const tau = Math.PI * 2;
+    for (const lm of this.landmarks) {
+      const pt = this.projectMapPoint(lm.px, lm.py, w, h);
+      const accent = isLight ? lm.lightAccent : lm.accent;
+      const idlePulse = Math.sin(time * 2.4 + lm.px * 14) * 0.5 + 0.5;
+
+      // Subtle ambient shimmer dot so curious players notice interactive scenery without clutter
+      ctx.save();
+      const baseAlpha = (0.28 + idlePulse * 0.25) + lm.hover * 0.52 + lm.flare * 0.4;
+      ctx.globalAlpha = Math.min(1, baseAlpha);
+
+      if (lm.hover > 0.04 || lm.flare > 0.05) {
+        const ringR = 13 + lm.hover * 7 + lm.flare * 8;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, ringR, 0, tau);
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([4, 4]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Small 4-point discovery spark diamond
+      const s = 3.2 + idlePulse * 1.4 + lm.hover * 2.2;
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.moveTo(pt.x, pt.y - s);
+      ctx.lineTo(pt.x + s * 0.6, pt.y);
+      ctx.lineTo(pt.x, pt.y + s);
+      ctx.lineTo(pt.x - s * 0.6, pt.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  private drawRipples(
+    ctx: CanvasRenderingContext2D,
+    mapDx: number,
+    mapDy: number,
+    mapDw: number,
+    mapDh: number,
+    dt: number
+  ) {
+    if (this.ripples.length === 0) return;
+    const tau = Math.PI * 2;
+    ctx.save();
+    for (let i = this.ripples.length - 1; i >= 0; i--) {
+      const r = this.ripples[i];
+      r.age += dt;
+      if (r.age >= r.maxAge) {
+        this.ripples.splice(i, 1);
+        continue;
+      }
+      const p = r.age / r.maxAge;
+      const sx = mapDx + r.px * mapDw;
+      const sy = mapDy + r.py * mapDh;
+      for (let k = 0; k < r.rings; k++) {
+        const kp = p - k * 0.16;
+        if (kp <= 0 || kp >= 1) continue;
+        const ease = 1 - (1 - kp) * (1 - kp);
+        const rad = 4 + ease * r.maxRadius;
+        ctx.globalAlpha = (1 - kp) * 0.72;
+        ctx.strokeStyle = r.color;
+        ctx.lineWidth = Math.max(0.8, (1 - kp) * 2.2);
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, rad, rad * 0.56, 0, 0, tau);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  private drawBurstParticles(
+    ctx: CanvasRenderingContext2D,
+    mapDx: number,
+    mapDy: number,
+    mapDw: number,
+    mapDh: number,
+    dt: number
+  ) {
+    if (this.burstParticles.length === 0) return;
+    const tau = Math.PI * 2;
+    const step = dt * 60;
+    ctx.save();
+    for (let i = this.burstParticles.length - 1; i >= 0; i--) {
+      const p = this.burstParticles[i];
+      p.age += dt;
+      if (p.age >= p.maxAge) {
+        this.burstParticles.splice(i, 1);
+        continue;
+      }
+      p.px += p.vx * step;
+      p.py += p.vy * step;
+      p.vx *= 0.97;
+      p.vy *= 0.97;
+      const alpha = 1 - p.age / p.maxAge;
+      const sx = mapDx + p.px * mapDw;
+      const sy = mapDy + p.py * mapDh;
+      if (p.glow) {
+        const sprite = MapMenu.getEmberSprite(p.color);
+        const dr = p.size * 3.0;
+        ctx.globalAlpha = alpha * 0.88;
+        ctx.drawImage(sprite, sx - dr, sy - dr, dr * 2, dr * 2);
+      } else {
+        ctx.globalAlpha = alpha * 0.85;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(sx, sy, p.size, 0, tau);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  private drawWorldToast(ctx: CanvasRenderingContext2D, w: number, h: number, dt: number, isLight: boolean) {
+    const toast = this.activeToast;
+    if (!toast) return;
+    toast.age += dt;
+    if (toast.age >= toast.maxAge) {
+      this.activeToast = null;
+      return;
+    }
+
+    const fadeIn = Math.min(1, toast.age / 0.18);
+    const fadeOut = Math.min(1, (toast.maxAge - toast.age) / 0.45);
+    const alpha = Math.min(fadeIn, fadeOut);
+    const worldPt = this.projectMapPoint(toast.px, toast.py, w, h);
+    const scr = this.worldToScreen(worldPt.x, worldPt.y, w, h);
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.font = '700 12px "Outfit", "Inter", sans-serif';
+    const titleW = ctx.measureText(toast.title).width;
+    ctx.font = '500 10.5px "Outfit", "Inter", sans-serif';
+    const subW = ctx.measureText(toast.subtitle).width;
+
+    const boxW = Math.ceil(Math.max(titleW, subW) + 26);
+    const boxH = 42;
+    const lift = (1 - fadeIn) * 8;
+    const bx = Math.max(16, Math.min(w - boxW - 16, scr.x - boxW * 0.5));
+    const by = Math.max(76, Math.min(h - boxH - 64, scr.y - boxH - 22 + lift));
+
+    ctx.fillStyle = isLight ? 'rgba(255, 253, 246, 0.96)' : 'rgba(18, 13, 10, 0.94)';
+    ctx.beginPath();
+    ctx.roundRect(bx, by, boxW, boxH, 9);
+    ctx.fill();
+
+    ctx.strokeStyle = isLight ? toast.lightAccent : toast.accent;
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = isLight ? toast.lightAccent : toast.accent;
+    ctx.font = '700 12px "Outfit", "Inter", sans-serif';
+    ctx.fillText(toast.title, bx + boxW * 0.5, by + 15);
+
+    ctx.fillStyle = isLight ? '#451a03' : '#e7dcc8';
+    ctx.font = '500 10.5px "Outfit", "Inter", sans-serif';
+    ctx.fillText(toast.subtitle, bx + boxW * 0.5, by + 30);
+    ctx.restore();
+  }
+
+  private drawMapControls(ctx: CanvasRenderingContext2D, w: number, h: number, isLight: boolean) {
+    const barW = 132;
+    const barH = 34;
+    const bx = w - barW - 18;
+    const by = h - barH - 18;
+    const btnW = 34;
+    const resetW = barW - btnW * 2;
+
+    this.zoomControlRects = {
+      bar: { x: bx, y: by, w: barW, h: barH },
+      out: { x: bx, y: by, w: btnW, h: barH },
+      reset: { x: bx + btnW, y: by, w: resetW, h: barH },
+      in: { x: bx + btnW + resetW, y: by, w: btnW, h: barH }
+    };
+
+    const zoomPct = `${Math.round(this.camZoom * 100)}%`;
+    const canZoomOut = this.targetZoom > 1.02;
+    const canZoomIn = this.targetZoom < 2.18;
+
+    ctx.save();
+    // Forged dwarven pill container
+    ctx.fillStyle = isLight ? 'rgba(255, 253, 246, 0.95)' : 'rgba(18, 13, 10, 0.94)';
+    ctx.beginPath();
+    ctx.roundRect(bx, by, barW, barH, 10);
+    ctx.fill();
+
+    ctx.strokeStyle = isLight ? 'rgba(180, 83, 9, 0.62)' : 'rgba(212, 175, 55, 0.65)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    // Hover highlight fill on hovered sub-button
+    if (this.hoveredZoomBtn) {
+      const hr = this.zoomControlRects[this.hoveredZoomBtn];
+      const active =
+        (this.hoveredZoomBtn === 'out' && canZoomOut) ||
+        (this.hoveredZoomBtn === 'reset' && canZoomOut) ||
+        (this.hoveredZoomBtn === 'in' && canZoomIn);
+      if (active) {
+        ctx.fillStyle = isLight ? 'rgba(217, 119, 6, 0.16)' : 'rgba(251, 191, 36, 0.16)';
+        ctx.beginPath();
+        ctx.roundRect(hr.x + 2, hr.y + 2, hr.w - 4, hr.h - 4, 7);
+        ctx.fill();
+      }
+    }
+
+    // Subtle vertical dividers
+    ctx.strokeStyle = isLight ? 'rgba(180, 83, 9, 0.25)' : 'rgba(212, 175, 55, 0.25)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(bx + btnW, by + 6);
+    ctx.lineTo(bx + btnW, by + barH - 6);
+    ctx.moveTo(bx + btnW + resetW, by + 6);
+    ctx.lineTo(bx + btnW + resetW, by + barH - 6);
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    // Zoom out (−)
+    ctx.font = '700 16px "Outfit", sans-serif';
+    ctx.fillStyle = canZoomOut
+      ? (isLight ? '#78350f' : '#fef08a')
+      : (isLight ? 'rgba(120, 53, 15, 0.32)' : 'rgba(214, 182, 124, 0.32)');
+    ctx.fillText('−', bx + btnW * 0.5, by + barH * 0.5);
+
+    // Live Zoom % / Reset
+    ctx.font = '600 11.5px "Outfit", sans-serif';
+    ctx.fillStyle = canZoomOut
+      ? (isLight ? '#92400e' : '#fde68a')
+      : (isLight ? '#57361a' : '#d6b67c');
+    ctx.fillText(zoomPct, bx + btnW + resetW * 0.5, by + barH * 0.5 + 0.5);
+
+    // Zoom in (+)
+    ctx.font = '700 16px "Outfit", sans-serif';
+    ctx.fillStyle = canZoomIn
+      ? (isLight ? '#78350f' : '#fef08a')
+      : (isLight ? 'rgba(120, 53, 15, 0.32)' : 'rgba(214, 182, 124, 0.32)');
+    ctx.fillText('+', bx + btnW + resetW + btnW * 0.5, by + barH * 0.5);
+
+    ctx.restore();
   }
 
   private drawCampaignRoute(
@@ -972,12 +1720,12 @@ export class MapMenu {
   ) {
     // Control points trace the illustrated waterways, cavern bridges, mine-cart tracks & central viaduct
     const routeControlPoints: Record<string, { cpx: number; cpy: number }> = {
-      'althjofs-wheel->andvaris-falls':   { cpx: 0.53, cpy: 0.64 },
-      'andvaris-falls->ivaldis-workshop': { cpx: 0.48, cpy: 0.52 },
-      'ivaldis-workshop->jarnsmida-quarry': { cpx: 0.64, cpy: 0.16 },
-      'jarnsmida-quarry->dvalins-depths': { cpx: 0.92, cpy: 0.40 },
-      'dvalins-depths->sindris-forge':    { cpx: 0.83, cpy: 0.69 },
-      'sindris-forge->nidavellir':        { cpx: 0.47, cpy: 0.53 }
+      'althjofs-wheel->andvaris-falls':   { cpx: 0.54, cpy: 0.67 },
+      'andvaris-falls->ivaldis-workshop': { cpx: 0.51, cpy: 0.52 },
+      'ivaldis-workshop->jarnsmida-quarry': { cpx: 0.63, cpy: 0.19 },
+      'jarnsmida-quarry->dvalins-depths': { cpx: 0.93, cpy: 0.40 },
+      'dvalins-depths->sindris-forge':    { cpx: 0.83, cpy: 0.72 },
+      'sindris-forge->nidavellir':        { cpx: 0.45, cpy: 0.60 }
     };
 
     ctx.save();
@@ -997,7 +1745,7 @@ export class MapMenu {
         ? this.projectMapPoint(ctrlDef.cpx, ctrlDef.cpy, w, h)
         : { x: (p0.x + p2.x) * 0.5, y: (p0.y + p2.y) * 0.5 };
 
-      // Offset slightly toward ground plinth level (+10px Y) so path connects pedestals cleanly
+      // Offset slightly toward ground plinth level (+8px Y) so path connects pedestals cleanly
       const sy0 = p0.y + 8;
       const sy1 = p1.y + 8;
       const sy2 = p2.y + 8;
@@ -1006,13 +1754,15 @@ export class MapMenu {
       const isNextUnlockPath = !fromLoc.locked && toLoc.locked;
       const isEndpointHovered = this.hoveredCity === fromLoc || this.hoveredCity === toLoc;
 
-      // 1. Subtle high-contrast backing casing so route reads cleanly across glowing rivers & sandstone
+      // 1. High-contrast cartographic backing casing so trails read clearly over both glowing rivers & rock
       ctx.save();
       ctx.setLineDash([]);
       ctx.strokeStyle = isUnlockedPath
-        ? (isLight ? 'rgba(69, 26, 3, 0.34)' : 'rgba(10, 6, 4, 0.55)')
-        : (isLight ? 'rgba(69, 26, 3, 0.16)' : 'rgba(10, 6, 4, 0.34)');
-      ctx.lineWidth = isUnlockedPath ? 5.2 : 3.6;
+        ? (isLight ? 'rgba(69, 26, 3, 0.42)' : 'rgba(8, 5, 3, 0.72)')
+        : isNextUnlockPath
+          ? (isLight ? 'rgba(69, 26, 3, 0.34)' : 'rgba(8, 5, 3, 0.65)')
+          : (isLight ? `rgba(69, 26, 3, ${isEndpointHovered ? 0.34 : 0.22})` : `rgba(8, 5, 3, ${isEndpointHovered ? 0.62 : 0.46})`);
+      ctx.lineWidth = isUnlockedPath ? 6.2 : isNextUnlockPath ? 5.2 : (isEndpointHovered ? 4.8 : 4.0);
       ctx.beginPath();
       ctx.moveTo(p0.x, sy0);
       ctx.quadraticCurveTo(p1.x, sy1, p2.x, sy2);
@@ -1022,35 +1772,40 @@ export class MapMenu {
       // 2. Forged Dwarven Waypoint Dash Line (layered soft glow, zero shadowBlur)
       ctx.save();
       if (isUnlockedPath) {
-        ctx.setLineDash([8, 7]);
+        ctx.setLineDash([9, 7]);
         ctx.lineDashOffset = -time * 16;
         ctx.beginPath();
         ctx.moveTo(p0.x, sy0);
         ctx.quadraticCurveTo(p1.x, sy1, p2.x, sy2);
-        ctx.strokeStyle = isLight ? 'rgba(217, 119, 6, 0.30)' : 'rgba(251, 191, 36, 0.35)';
-        ctx.lineWidth = isLight ? 6.0 : 7.5;
+        ctx.strokeStyle = isLight ? 'rgba(217, 119, 6, 0.34)' : 'rgba(251, 191, 36, 0.38)';
+        ctx.lineWidth = isLight ? 6.4 : 7.8;
         ctx.stroke();
         ctx.strokeStyle = isLight ? '#b45309' : '#fbbf24';
-        ctx.lineWidth = 2.5;
+        ctx.lineWidth = 2.7;
         ctx.stroke();
       } else if (isNextUnlockPath) {
-        const nextPulse = Math.sin(time * 2.5) * 0.12 + 0.88;
-        ctx.setLineDash([6, 9]);
-        ctx.lineDashOffset = -time * 8;
-        ctx.strokeStyle = isLight
-          ? `rgba(180, 83, 9, ${(isEndpointHovered ? 0.72 : 0.48) * nextPulse})`
-          : `rgba(251, 191, 36, ${(isEndpointHovered ? 0.65 : 0.40) * nextPulse})`;
-        ctx.lineWidth = isEndpointHovered ? 2.2 : 1.8;
+        const nextPulse = Math.sin(time * 2.4) * 0.14 + 0.86;
+        ctx.setLineDash([7, 8]);
+        ctx.lineDashOffset = -time * 10;
         ctx.beginPath();
         ctx.moveTo(p0.x, sy0);
         ctx.quadraticCurveTo(p1.x, sy1, p2.x, sy2);
+        ctx.strokeStyle = isLight
+          ? `rgba(217, 119, 6, ${(isEndpointHovered ? 0.34 : 0.22) * nextPulse})`
+          : `rgba(251, 191, 36, ${(isEndpointHovered ? 0.36 : 0.24) * nextPulse})`;
+        ctx.lineWidth = isEndpointHovered ? 6.2 : 5.0;
+        ctx.stroke();
+        ctx.strokeStyle = isLight
+          ? `rgba(180, 83, 9, ${(isEndpointHovered ? 0.92 : 0.76) * nextPulse})`
+          : `rgba(251, 191, 36, ${(isEndpointHovered ? 0.90 : 0.70) * nextPulse})`;
+        ctx.lineWidth = isEndpointHovered ? 2.6 : 2.2;
         ctx.stroke();
       } else {
-        ctx.setLineDash([4, 10]);
+        ctx.setLineDash([5, 8]);
         ctx.strokeStyle = isLight
-          ? `rgba(120, 53, 15, ${isEndpointHovered ? 0.52 : 0.28})`
-          : `rgba(214, 199, 178, ${isEndpointHovered ? 0.45 : 0.22})`;
-        ctx.lineWidth = isEndpointHovered ? 1.8 : 1.4;
+          ? `rgba(104, 46, 12, ${isEndpointHovered ? 0.84 : 0.62})`
+          : `rgba(231, 213, 185, ${isEndpointHovered ? 0.76 : 0.46})`;
+        ctx.lineWidth = isEndpointHovered ? 2.4 : 2.0;
         ctx.beginPath();
         ctx.moveTo(p0.x, sy0);
         ctx.quadraticCurveTo(p1.x, sy1, p2.x, sy2);
@@ -1058,14 +1813,46 @@ export class MapMenu {
       }
       ctx.restore();
 
-      // 3. Animated traveling forge-spark mote along unlocked campaign routes (pre-baked ember sprite)
-      if (isUnlockedPath) {
-        const sparkT = ((time * 0.38 + i * 0.27) % 1);
+      // 3. Subtle midpoint directional chevron marker along each campaign route segment
+      {
+        const mx = 0.25 * p0.x + 0.5 * p1.x + 0.25 * p2.x;
+        const my = 0.25 * sy0 + 0.5 * sy1 + 0.25 * sy2;
+        const tx = (p2.x - p0.x) * 0.5;
+        const ty = (sy2 - sy0) * 0.5;
+        const angle = Math.atan2(ty, tx);
+        ctx.save();
+        ctx.translate(mx, my);
+        ctx.rotate(angle);
+        ctx.fillStyle = isUnlockedPath
+          ? (isLight ? '#b45309' : '#fde047')
+          : isNextUnlockPath
+            ? (isLight ? '#b45309' : '#fbbf24')
+            : (isLight ? `rgba(104, 46, 12, ${isEndpointHovered ? 0.88 : 0.64})` : `rgba(231, 213, 185, ${isEndpointHovered ? 0.82 : 0.50})`);
+        ctx.strokeStyle = isLight ? 'rgba(255, 251, 235, 0.72)' : 'rgba(8, 5, 3, 0.80)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(5.0, 0);
+        ctx.lineTo(-3.2, -3.6);
+        ctx.lineTo(-1.4, 0);
+        ctx.lineTo(-3.2, 3.6);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 4. Animated traveling forge-spark mote along unlocked & next-frontier campaign routes
+      if (isUnlockedPath || isNextUnlockPath) {
+        const speed = isUnlockedPath ? 0.36 : 0.24;
+        const sparkT = ((time * speed + i * 0.27) % 1);
         const inv = 1 - sparkT;
         const sx = inv * inv * p0.x + 2 * inv * sparkT * p1.x + sparkT * sparkT * p2.x;
         const sy = inv * inv * sy0 + 2 * inv * sparkT * sy1 + sparkT * sparkT * sy2;
         const sparkSprite = MapMenu.getEmberSprite(isLight ? '#ea580c' : '#fef08a');
-        ctx.drawImage(sparkSprite, sx - 10, sy - 10, 20, 20);
+        ctx.save();
+        ctx.globalAlpha = isUnlockedPath ? 0.95 : 0.65;
+        ctx.drawImage(sparkSprite, sx - 9, sy - 9, 18, 18);
+        ctx.restore();
       }
     }
 
@@ -1076,15 +1863,20 @@ export class MapMenu {
     const dpr = getEffectiveDpr();
     const realmSub = t('realm_svartalfheim');
     const worldTitle = t('world_svartalfheim');
-    const key = `${w}|${dpr}|${isLight ? 1 : 0}|${this.returnBtnClearance}|${realmSub}|${worldTitle}`;
+    const totalCount = this.locations.length;
+    const unlockedCount = this.locations.filter(l => !l.locked).length;
+    const progressLabel = t('strongholds_unsealed')
+      .replace('{unlocked}', String(unlockedCount))
+      .replace('{total}', String(totalCount));
+    const key = `${w}|${dpr}|${isLight ? 1 : 0}|${this.returnBtnClearance}|${realmSub}|${worldTitle}|${progressLabel}`;
 
     if (!this.cachedBanner || this.cachedBanner.key !== key) {
       // Reserve safe horizontal clearance for #return-from-map-btn (left) and .top-action-buttons (right)
       const leftSafe = this.returnBtnClearance;
-      const rightSafe = Math.max(leftSafe + 240, w - 144);
+      const rightSafe = Math.max(leftSafe + 280, w - 144);
       const maxSafeW = rightSafe - leftSafe;
-      const bannerW = Math.min(440, Math.max(240, Math.min(maxSafeW, w - 360)));
-      const bannerH = 46;
+      const bannerW = Math.min(500, Math.max(280, Math.min(maxSafeW, w - 340)));
+      const bannerH = 52;
       let bannerX = (w - bannerW) / 2;
       if (bannerX < leftSafe) bannerX = leftSafe;
       if (bannerX + bannerW > rightSafe) bannerX = Math.max(leftSafe, rightSafe - bannerW);
@@ -1099,42 +1891,94 @@ export class MapMenu {
 
       const bx = pad;
       const by = pad;
-      const centerX = bx + bannerW * 0.5;
 
-      // Banner drop shadow & slate backing (baked once with full shadowBlur fidelity)
-      bctx.shadowColor = isLight ? 'rgba(120, 53, 15, 0.22)' : 'rgba(0, 0, 0, 0.75)';
-      bctx.shadowBlur = 14;
-      bctx.shadowOffsetY = 3;
-      bctx.fillStyle = isLight ? 'rgba(255, 251, 235, 0.96)' : 'rgba(18, 14, 11, 0.95)';
+      // Banner drop shadow & forged dwarven slab backing (baked once with full shadowBlur)
+      bctx.shadowColor = isLight ? 'rgba(120, 53, 15, 0.24)' : 'rgba(0, 0, 0, 0.82)';
+      bctx.shadowBlur = 16;
+      bctx.shadowOffsetY = 4;
+      const slabGrad = bctx.createLinearGradient(bx, by, bx, by + bannerH);
+      if (isLight) {
+        slabGrad.addColorStop(0, 'rgba(255, 254, 248, 0.97)');
+        slabGrad.addColorStop(1, 'rgba(254, 243, 199, 0.96)');
+      } else {
+        slabGrad.addColorStop(0, 'rgba(28, 21, 16, 0.96)');
+        slabGrad.addColorStop(1, 'rgba(14, 10, 8, 0.97)');
+      }
+      bctx.fillStyle = slabGrad;
       bctx.beginPath();
-      bctx.roundRect(bx, by, bannerW, bannerH, 10);
+      bctx.roundRect(bx, by, bannerW, bannerH, 12);
       bctx.fill();
       bctx.shadowBlur = 0;
       bctx.shadowOffsetY = 0;
 
-      // Gold / Bronze filigree border
+      // Gold / Bronze filigree outer border + subtle inner hairline
       bctx.strokeStyle = isLight ? '#b45309' : '#d4af37';
-      bctx.lineWidth = 1.8;
-      bctx.shadowColor = isLight ? 'rgba(180, 83, 9, 0.28)' : 'rgba(212, 175, 55, 0.55)';
-      bctx.shadowBlur = 8;
+      bctx.lineWidth = 1.6;
       bctx.stroke();
-      bctx.shadowBlur = 0;
 
-      // Header Runic Text
-      bctx.textAlign = 'center';
-      bctx.fillStyle = isLight ? '#92400e' : '#f59e0b';
-      bctx.font = '700 9.5px "Segoe UI Historic", "Segoe UI Symbol", sans-serif';
-      bctx.fillText(
-        `ᚱ ᚨ ᚷ ᚾ ᚨ ᚱ ᛟ ᚲ · ${realmSub} · ᛊ ᚹ ᚨ ᚱ ᛏ ᚨ ᛚ ᚠ`,
-        centerX,
-        by + 17,
-        bannerW - 24
-      );
+      bctx.strokeStyle = isLight ? 'rgba(180, 83, 9, 0.24)' : 'rgba(253, 224, 71, 0.20)';
+      bctx.lineWidth = 0.9;
+      bctx.beginPath();
+      bctx.roundRect(bx + 3.5, by + 3.5, bannerW - 7, bannerH - 7, 9);
+      bctx.stroke();
 
-      // Realm Title
+      // Corner Dwarven brass rivets
+      bctx.fillStyle = isLight ? '#b45309' : '#f59e0b';
+      for (const rx of [bx + 9, bx + bannerW - 9]) {
+        for (const ry of [by + 9, by + bannerH - 9]) {
+          bctx.beginPath();
+          bctx.arc(rx, ry, 1.5, 0, Math.PI * 2);
+          bctx.fill();
+        }
+      }
+
+      const showProgress = bannerW >= 360;
+      const titleAreaX = showProgress ? bx + 20 : bx + bannerW * 0.5;
+      const titleMaxW = showProgress ? bannerW * 0.54 : bannerW - 36;
+
+      // Left / Center: Mixed-case Stronghold Realm Title & Subtitle
+      bctx.textAlign = showProgress ? 'left' : 'center';
+      bctx.textBaseline = 'middle';
       bctx.fillStyle = isLight ? '#1c1917' : '#fef08a';
-      bctx.font = 'bold 15px "Cinzel", "Outfit", "Inter", serif';
-      bctx.fillText(worldTitle, centerX, by + 36, bannerW - 24);
+      bctx.font = '700 17px "Outfit", "Inter", sans-serif';
+      bctx.fillText(worldTitle, titleAreaX, by + 20, titleMaxW);
+
+      bctx.fillStyle = isLight ? '#92400e' : '#d6b67c';
+      bctx.font = '600 11px "Outfit", "Inter", sans-serif';
+      bctx.fillText(realmSub, titleAreaX, by + 37, titleMaxW);
+
+      // Right: Campaign Progress Indicator (Strongholds Unsealed + 7 Pips)
+      if (showProgress) {
+        const rightEdge = bx + bannerW - 20;
+        bctx.textAlign = 'right';
+        bctx.fillStyle = isLight ? '#78350f' : '#fde68a';
+        bctx.font = '600 11px "Outfit", "Inter", sans-serif';
+        bctx.fillText(progressLabel, rightEdge, by + 19, bannerW * 0.4);
+
+        const pipSpacing = 12;
+        const pipsTotalW = (totalCount - 1) * pipSpacing;
+        const pipStartX = rightEdge - pipsTotalW - 4;
+        const pipY = by + 36;
+        for (let p = 0; p < totalCount; p++) {
+          const px = pipStartX + p * pipSpacing;
+          const isLit = p < unlockedCount;
+          bctx.beginPath();
+          bctx.arc(px, pipY, isLit ? 3.4 : 2.6, 0, Math.PI * 2);
+          if (isLit) {
+            bctx.fillStyle = isLight ? '#d97706' : '#fbbf24';
+            bctx.fill();
+            bctx.strokeStyle = isLight ? '#78350f' : '#fef08a';
+            bctx.lineWidth = 1;
+            bctx.stroke();
+          } else {
+            bctx.fillStyle = isLight ? 'rgba(120, 53, 15, 0.22)' : 'rgba(214, 182, 124, 0.22)';
+            bctx.fill();
+            bctx.strokeStyle = isLight ? 'rgba(120, 53, 15, 0.45)' : 'rgba(214, 182, 124, 0.42)';
+            bctx.lineWidth = 0.9;
+            bctx.stroke();
+          }
+        }
+      }
 
       this.cachedBanner = {
         canvas: off,
@@ -1149,6 +1993,34 @@ export class MapMenu {
 
     const cb = this.cachedBanner;
     ctx.drawImage(cb.canvas, cb.x, cb.y, cb.w, cb.h);
+
+    // Record interactive screen-space hit targets for the 7 stronghold progress pips & draw hover ring
+    const bannerX = cb.x + cb.pad;
+    const bannerY = cb.y + cb.pad;
+    const bannerW = cb.w - cb.pad * 2;
+    this.bannerPipHits = [];
+    if (bannerW >= 360) {
+      const rightEdge = bannerX + bannerW - 20;
+      const pipSpacing = 12;
+      const pipsTotalW = (totalCount - 1) * pipSpacing;
+      const pipStartX = rightEdge - pipsTotalW - 4;
+      const pipY = bannerY + 36;
+      for (let p = 0; p < totalCount; p++) {
+        const loc = this.locations[p];
+        if (!loc) continue;
+        const px = pipStartX + p * pipSpacing;
+        this.bannerPipHits.push({ x: px, y: pipY, r: 5.5, loc });
+        if (this.hoveredBannerPipIdx === p || this.inspectedCity === loc) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(px, pipY, 6, 0, Math.PI * 2);
+          ctx.strokeStyle = isLight ? '#b45309' : '#fef08a';
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
   }
 
   private getPedestalSprite(loc: LocationNode, r: number, isLight: boolean, dpr: number) {
@@ -1272,26 +2144,34 @@ export class MapMenu {
     const sctx = off.getContext('2d')!;
     sctx.scale(dpr, dpr);
 
-    // 2. Outer Heavy Dwarven Brass Medallion Frame (with baked glow — zero per-frame shadowBlur)
+    // 2. Outer Heavy Dwarven Medallion Frame (radiant brass for unlocked, weathered bronze-iron for locked)
     sctx.beginPath();
     sctx.arc(half, half, r + 4, 0, Math.PI * 2);
-    sctx.fillStyle = isLight ? '#e7d8bb' : '#1f1610';
+    sctx.fillStyle = loc.locked
+      ? (isLight ? '#dfd0b8' : '#191411')
+      : (isLight ? '#f3e5c7' : '#241911');
     sctx.fill();
-    sctx.strokeStyle = isLight ? '#b45309' : '#d4af37';
-    sctx.lineWidth = 2.4;
-    sctx.shadowColor = activeGemColor;
-    sctx.shadowBlur = isFrontier && !loc.locked ? 10 : 6;
+    sctx.strokeStyle = loc.locked
+      ? (isLight ? '#9a7b56' : '#8a7253')
+      : (isLight ? '#b45309' : '#e5be53');
+    sctx.lineWidth = loc.locked ? 2.0 : 2.6;
+    sctx.shadowColor = loc.locked
+      ? (isLight ? 'rgba(69, 26, 3, 0.25)' : 'rgba(0, 0, 0, 0.7)')
+      : activeGemColor;
+    sctx.shadowBlur = isFrontier && !loc.locked ? 13 : (loc.locked ? 4 : 8);
     sctx.stroke();
     sctx.shadowBlur = 0;
 
     // Decorative Dwarven Rivets / Corner Clamps at 8 points
-    sctx.fillStyle = isLight ? '#b45309' : '#f59e0b';
+    sctx.fillStyle = loc.locked
+      ? (isLight ? '#8c6d4a' : '#9c8364')
+      : (isLight ? '#b45309' : '#fbbf24');
     for (let rv = 0; rv < 8; rv++) {
       const rva = (rv * Math.PI * 2) / 8;
       const rvx = half + Math.cos(rva) * (r + 4);
       const rvy = half + Math.sin(rva) * (r + 4);
       sctx.beginPath();
-      sctx.arc(rvx, rvy, 1.8, 0, Math.PI * 2);
+      sctx.arc(rvx, rvy, loc.locked ? 1.5 : 1.9, 0, Math.PI * 2);
       sctx.fill();
     }
 
@@ -1324,7 +2204,7 @@ export class MapMenu {
     sctx.beginPath();
     sctx.arc(half, half, r - 0.5, 0, Math.PI * 2);
     sctx.clip();
-    if (loc.locked) sctx.globalAlpha = 0.82;
+    if (loc.locked) sctx.globalAlpha = 0.88;
     switch (loc.id) {
       case 'nidavellir':
         this.drawNidavellirCrest(sctx, half, half, r, 0, 0, isLight);
@@ -1351,55 +2231,16 @@ export class MapMenu {
         this.drawNidavellirCrest(sctx, half, half, r, 0, 0, isLight);
         break;
     }
+    if (loc.locked) {
+      // Gentle weathered veil keeps handcrafted crest artwork clearly visible while subduing locked nodes
+      sctx.globalAlpha = 1;
+      sctx.fillStyle = isLight ? 'rgba(69, 39, 14, 0.14)' : 'rgba(12, 9, 7, 0.30)';
+      sctx.fillRect(0, 0, size, size);
+    }
     sctx.restore();
 
     const entry = { canvas: off, size, hasStaticInterior };
     this.cachedCrestBaseSprites.set(key, entry);
-    return entry;
-  }
-
-  private getLockedOverlaySprite(r: number, isLight: boolean, dpr: number) {
-    const key = `${r}|${isLight ? 1 : 0}|${dpr}`;
-    const existing = this.cachedLockOverlaySprites.get(key);
-    if (existing) return existing;
-
-    const size = Math.ceil((r + 12) * 2);
-    const half = size * 0.5;
-    const off = document.createElement('canvas');
-    off.width = Math.max(1, Math.ceil(size * dpr));
-    off.height = Math.max(1, Math.ceil(size * dpr));
-    const lctx = off.getContext('2d')!;
-    lctx.scale(dpr, dpr);
-
-    // 1. Slender, semi-translucent forged mithril/gold chains baked once
-    lctx.save();
-    lctx.globalAlpha = isLight ? 0.72 : 0.55;
-    lctx.strokeStyle = isLight ? 'rgba(69, 26, 3, 0.55)' : 'rgba(20, 16, 12, 0.4)';
-    lctx.lineWidth = 2.6;
-    lctx.beginPath();
-    lctx.moveTo(half - r * 0.72, half - r * 0.55);
-    lctx.lineTo(half + r * 0.72, half + r * 0.55);
-    lctx.moveTo(half + r * 0.72, half - r * 0.55);
-    lctx.lineTo(half - r * 0.72, half + r * 0.55);
-    lctx.stroke();
-
-    lctx.strokeStyle = isLight ? '#d97706' : '#fef08a';
-    lctx.lineWidth = 1.6;
-    lctx.setLineDash([4, 4]);
-    lctx.beginPath();
-    lctx.moveTo(half - r * 0.72, half - r * 0.55);
-    lctx.lineTo(half + r * 0.72, half + r * 0.55);
-    lctx.moveTo(half + r * 0.72, half - r * 0.55);
-    lctx.lineTo(half - r * 0.72, half + r * 0.55);
-    lctx.stroke();
-    lctx.restore();
-
-    // 2. Padlock sprite baked together with chains
-    const padlockSprite = MapMenu.getPadlockSprite(isLight, dpr);
-    lctx.drawImage(padlockSprite, half - 26, half - 22, 52, 52);
-
-    const entry = { canvas: off, size };
-    this.cachedLockOverlaySprites.set(key, entry);
     return entry;
   }
 
@@ -1409,11 +2250,13 @@ export class MapMenu {
     if (existing) return existing;
 
     this.ctx.save();
-    this.ctx.font = 'bold 8.5px sans-serif';
-    const badgeW = Math.max(48, Math.ceil(this.ctx.measureText(text).width + 12));
+    this.ctx.font = '600 9.5px "Outfit", "Inter", sans-serif';
+    const textW = Math.ceil(this.ctx.measureText(text).width);
     this.ctx.restore();
 
-    const badgeH = 16;
+    const iconSlot = locked ? 12 : 0;
+    const badgeW = Math.max(52, textW + 14 + iconSlot);
+    const badgeH = 18;
     const pad = 10;
     const w = badgeW + pad * 2;
     const h = badgeH + pad * 2;
@@ -1425,36 +2268,44 @@ export class MapMenu {
     bctx.translate(w * 0.5, h * 0.5);
 
     if (locked) {
-      bctx.fillStyle = isLight ? 'rgba(255, 251, 235, 0.96)' : 'rgba(24, 18, 14, 0.94)';
+      bctx.fillStyle = isLight ? 'rgba(255, 252, 242, 0.95)' : 'rgba(22, 16, 12, 0.94)';
       bctx.beginPath();
-      bctx.roundRect(-badgeW * 0.5, -8, badgeW, 16, 4);
+      bctx.roundRect(-badgeW * 0.5, -badgeH * 0.5, badgeW, badgeH, 9);
       bctx.fill();
-      bctx.strokeStyle = isLight ? '#b45309' : '#d4af37';
-      bctx.lineWidth = 1.2;
-      bctx.shadowColor = isLight ? 'rgba(180, 83, 9, 0.25)' : 'rgba(212, 175, 55, 0.4)';
-      bctx.shadowBlur = 6;
+      bctx.strokeStyle = isLight ? 'rgba(146, 64, 14, 0.62)' : 'rgba(180, 142, 82, 0.72)';
+      bctx.lineWidth = 1.15;
       bctx.stroke();
-      bctx.shadowBlur = 0;
 
-      bctx.font = 'bold 8.5px sans-serif';
-      bctx.textAlign = 'center';
+      const contentW = iconSlot + textW;
+      const startX = -contentW * 0.5;
+      MapMenu.drawMiniPadlockIcon(
+        bctx,
+        startX + 4.5,
+        0.4,
+        0.72,
+        isLight ? '#92400e' : '#e5c17b',
+        isLight ? '#f59e0b' : '#785626'
+      );
+
+      bctx.font = '600 9.5px "Outfit", "Inter", sans-serif';
+      bctx.textAlign = 'left';
       bctx.textBaseline = 'middle';
-      bctx.fillStyle = isLight ? '#78350f' : '#fef08a';
-      bctx.fillText(text, 0, 0);
+      bctx.fillStyle = isLight ? '#78350f' : '#e7d5b5';
+      bctx.fillText(text, startX + iconSlot, 0.5);
     } else {
-      bctx.fillStyle = isLight ? 'rgba(236, 253, 245, 0.96)' : 'rgba(14, 30, 24, 0.94)';
+      bctx.fillStyle = isLight ? 'rgba(236, 253, 245, 0.96)' : 'rgba(12, 28, 22, 0.95)';
       bctx.beginPath();
-      bctx.roundRect(-badgeW * 0.5, -8, badgeW, 16, 4);
+      bctx.roundRect(-badgeW * 0.5, -badgeH * 0.5, badgeW, badgeH, 9);
       bctx.fill();
       bctx.strokeStyle = isLight ? '#0f766e' : '#2dd4bf';
       bctx.lineWidth = 1.2;
       bctx.stroke();
 
-      bctx.font = 'bold 8.5px sans-serif';
+      bctx.font = '600 9.5px "Outfit", "Inter", sans-serif';
       bctx.textAlign = 'center';
       bctx.textBaseline = 'middle';
       bctx.fillStyle = isLight ? '#115e59' : '#99f6e4';
-      bctx.fillText(text, 0, 0);
+      bctx.fillText(text, 0, 0.5);
     }
 
     const entry = { canvas: off, w, h };
@@ -1477,37 +2328,58 @@ export class MapMenu {
     const dpr = getEffectiveDpr();
     const activeGemColor = isLight ? (loc.lightGemColor || loc.gemColor) : loc.gemColor;
 
+    // Visual hierarchy: active playable strongholds stand prominently; locked nodes stay sleek & refined
+    const nodeScale = loc.locked ? (0.86 + loc.hover * 0.10) : (1.0 + loc.hover * 0.06);
+    const visualR = r * nodeScale;
+
     // Vertical tactile floating lift on hover and idle
-    const floatY = -loc.hover * 10 + Math.sin(time * 2.2 + loc.px * 10) * 2.5;
+    const floatY = -loc.hover * 9 + Math.sin(time * 2.2 + loc.px * 10) * (loc.locked ? 1.6 : 2.6);
     const cy = ly + floatY;
 
     // Intermediate contact shadow between floating crest and plinth
     ctx.beginPath();
-    ctx.ellipse(lx, ly + 3 + loc.hover * 2, (r - 2) * 1.05, (r - 2) * 0.35, 0, 0, Math.PI * 2);
-    ctx.fillStyle = isLight ? 'rgba(69, 26, 3, 0.32)' : 'rgba(0, 0, 0, 0.42)';
+    ctx.ellipse(lx, ly + 3 + loc.hover * 2, (visualR - 2) * 1.05, (visualR - 2) * 0.35, 0, 0, Math.PI * 2);
+    ctx.fillStyle = isLight ? 'rgba(69, 26, 3, 0.28)' : 'rgba(0, 0, 0, 0.42)';
     ctx.fill();
+
+    // Soft ambient beacon ring on the active playable Frontier stronghold so the player's eye locks right onto it
+    if (isFrontier && !loc.locked) {
+      const frontierPulse = Math.sin(time * 2.8) * 0.18 + 0.82;
+      ctx.save();
+      ctx.translate(lx, cy);
+      ctx.rotate(time * 0.25);
+      ctx.beginPath();
+      ctx.arc(0, 0, visualR + 10, 0, Math.PI * 2);
+      ctx.strokeStyle = isLight
+        ? `rgba(180, 83, 9, ${0.42 * frontierPulse})`
+        : `rgba(251, 191, 36, ${0.48 * frontierPulse})`;
+      ctx.setLineDash([6, 8]);
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // 1. Rotating Elder Futhark Reticle on Hover + Soft Outer Hover Halo (zero shadowBlur)
     if (loc.hover > 0.05) {
       ctx.save();
       ctx.beginPath();
-      ctx.arc(lx, cy, r + 4, 0, Math.PI * 2);
-      ctx.strokeStyle = activeGemColor;
-      ctx.globalAlpha = loc.hover * 0.32;
-      ctx.lineWidth = 10 + loc.hover * 6;
+      ctx.arc(lx, cy, visualR + 4, 0, Math.PI * 2);
+      ctx.strokeStyle = loc.locked ? (isLight ? '#b45309' : '#d4af37') : activeGemColor;
+      ctx.globalAlpha = loc.hover * (loc.locked ? 0.24 : 0.34);
+      ctx.lineWidth = 9 + loc.hover * 5;
       ctx.stroke();
       ctx.restore();
 
       ctx.save();
       ctx.translate(lx, cy);
       ctx.rotate(time * 0.65);
-      const reticleR = r + 15 + loc.hover * 4;
+      const reticleR = visualR + 14 + loc.hover * 4;
       ctx.beginPath();
       ctx.arc(0, 0, reticleR, 0, Math.PI * 2);
-      ctx.strokeStyle = loc.locked ? (isLight ? '#dc2626' : '#ef4444') : activeGemColor;
-      ctx.globalAlpha = loc.hover * 0.9;
+      ctx.strokeStyle = loc.locked ? (isLight ? '#b45309' : '#d6b67c') : activeGemColor;
+      ctx.globalAlpha = loc.hover * 0.85;
       ctx.setLineDash([7, 10]);
-      ctx.lineWidth = 2.0;
+      ctx.lineWidth = 1.8;
       ctx.stroke();
 
       // Outer runic markers: LOKA for locked, Elder Futhark for active
@@ -1518,7 +2390,7 @@ export class MapMenu {
       ctx.setLineDash([]);
       ctx.lineWidth = 2.4;
       ctx.strokeStyle = isLight ? 'rgba(255, 251, 235, 0.9)' : 'rgba(10, 6, 4, 0.85)';
-      ctx.fillStyle = loc.locked ? (isLight ? '#b91c1c' : '#f87171') : activeGemColor;
+      ctx.fillStyle = loc.locked ? (isLight ? '#92400e' : '#e5c17b') : activeGemColor;
       for (let ri = 0; ri < runeSymbols.length; ri++) {
         const ra = (ri * Math.PI * 2) / runeSymbols.length;
         const rx = Math.cos(ra) * (reticleR + 7);
@@ -1529,31 +2401,34 @@ export class MapMenu {
       ctx.restore();
     }
 
-    // 2 & 3. Cached Outer Heavy Dwarven Brass Medallion Frame + Core Gradient (+ static interior)
+    // 2 & 3. Cached Outer Heavy Dwarven Medallion Frame + Core Gradient (+ static interior), scaled cleanly
+    ctx.save();
+    ctx.translate(lx, cy);
+    ctx.scale(nodeScale, nodeScale);
+
     const crestBase = this.getCrestBaseSprite(loc, r, isLight, isFrontier, dpr);
-    ctx.drawImage(crestBase.canvas, lx - crestBase.size * 0.5, cy - crestBase.size * 0.5, crestBase.size, crestBase.size);
+    ctx.drawImage(crestBase.canvas, -crestBase.size * 0.5, -crestBase.size * 0.5, crestBase.size, crestBase.size);
 
     if (!crestBase.hasStaticInterior) {
-      // Dynamic accents stay strictly inside crest radius r — zero per-frame ctx.clip() needed!
       if (loc.locked) {
-        ctx.globalAlpha = 0.82;
+        ctx.globalAlpha = 0.72;
       }
 
       switch (loc.id) {
         case 'sindris-forge':
-          this.drawSindriForgeCrest(ctx, lx, cy, r, time, loc.hover, isLight);
+          this.drawSindriForgeCrest(ctx, 0, 0, r, time, loc.hover, isLight);
           break;
         case 'andvaris-falls':
-          this.drawAndvariFallsCrest(ctx, lx, cy, r, time, loc.hover, isLight);
+          this.drawAndvariFallsCrest(ctx, 0, 0, r, time, loc.hover, isLight);
           break;
         case 'althjofs-wheel':
-          this.drawAlthjofsWheelCrest(ctx, lx, cy, r, time, loc.hover, isLight);
+          this.drawAlthjofsWheelCrest(ctx, 0, 0, r, time, loc.hover, isLight);
           break;
         case 'dvalins-depths':
-          this.drawDvalinsDepthsCrest(ctx, lx, cy, r, time, loc.hover, isLight);
+          this.drawDvalinsDepthsCrest(ctx, 0, 0, r, time, loc.hover, isLight);
           break;
         case 'ivaldis-workshop':
-          this.drawIvaldiWorkshopCrest(ctx, lx, cy, r, time, loc.hover, isLight);
+          this.drawIvaldiWorkshopCrest(ctx, 0, 0, r, time, loc.hover, isLight);
           break;
         default:
           break;
@@ -1564,26 +2439,24 @@ export class MapMenu {
       }
     }
 
-    // If locked, draw cached crossed chains + padlock sprite and pulsing keyhole
-    if (loc.locked) {
-      this.drawDwarvenLock(ctx, lx, cy, r, time, isLight, dpr);
-    }
-
-    // Inner gold hairline bezel ring
+    // Inner gold / weathered bronze hairline bezel ring
     ctx.beginPath();
-    ctx.arc(lx, cy, r, 0, Math.PI * 2);
-    ctx.strokeStyle = isLight ? '#92400e' : '#d4af37';
-    ctx.lineWidth = 1.2;
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.strokeStyle = loc.locked
+      ? (isLight ? '#8c6d4a' : '#9c8364')
+      : (isLight ? '#92400e' : '#e5be53');
+    ctx.lineWidth = 1.25;
     ctx.stroke();
+    ctx.restore();
 
-    // 4. Waypoint Beacon: Frontier diamond, Secured badge, or Padlock badge (cached sprites)
+    // 4. Waypoint Beacon: Frontier diamond, Secured badge, or sleek vector-lock Level badge
     if (loc.locked) {
-      const lockY = cy - r - 13;
-      const badge = this.getWaypointBadgeSprite(`🔒 ${t('level_abbr')} ${loc.level}`, true, isLight, dpr);
+      const lockY = cy - visualR - 14;
+      const badge = this.getWaypointBadgeSprite(`${t('level_abbr')} ${loc.level}`, true, isLight, dpr);
       ctx.drawImage(badge.canvas, lx - badge.w * 0.5, lockY - badge.h * 0.5, badge.w, badge.h);
     } else if (isFrontier) {
       // Active Campaign Frontier Beacon: Pulsing Golden Battle Diamond
-      const beaconY = cy - r - 14;
+      const beaconY = cy - visualR - 15;
       const beaconPulse = Math.sin(time * 3.5 + loc.px * 8) * 0.25 + 0.75;
       ctx.save();
       ctx.translate(lx, beaconY);
@@ -1591,18 +2464,18 @@ export class MapMenu {
 
       // Glow halo
       ctx.beginPath();
-      ctx.arc(0, 0, 9 * beaconPulse, 0, Math.PI * 2);
+      ctx.arc(0, 0, 10 * beaconPulse, 0, Math.PI * 2);
       ctx.fillStyle = isLight
         ? `rgba(217, 119, 6, ${0.38 * beaconPulse + loc.hover * 0.28})`
-        : `rgba(245, 158, 11, ${0.45 * beaconPulse + loc.hover * 0.3})`;
+        : `rgba(245, 158, 11, ${0.48 * beaconPulse + loc.hover * 0.3})`;
       ctx.fill();
 
       // Golden Diamond
       ctx.beginPath();
-      ctx.moveTo(0, -7);
-      ctx.lineTo(6, 0);
-      ctx.lineTo(0, 7);
-      ctx.lineTo(-6, 0);
+      ctx.moveTo(0, -7.5);
+      ctx.lineTo(6.5, 0);
+      ctx.lineTo(0, 7.5);
+      ctx.lineTo(-6.5, 0);
       ctx.closePath();
       ctx.fillStyle = loc.hover > 0.1 ? '#fef08a' : (isLight ? '#f59e0b' : '#fbbf24');
       ctx.fill();
@@ -1624,31 +2497,12 @@ export class MapMenu {
       ctx.restore();
     } else {
       // Previously Conquered / Replayable Stronghold Badge
-      const badgeY = cy - r - 13;
+      const badgeY = cy - visualR - 14;
       const badge = this.getWaypointBadgeSprite(`✦ ${t('level_abbr')} ${loc.level}`, false, isLight, dpr);
       ctx.drawImage(badge.canvas, lx - badge.w * 0.5, badgeY - badge.h * 0.5, badge.w, badge.h);
     }
 
     ctx.restore();
-  }
-
-  // ── FORGED DWARVEN LOCK & HEAVY CHAINS (LOCKED MONUMENT OVERLAY) ──
-  private drawDwarvenLock(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, time: number, isLight: boolean = false, dpr: number = getEffectiveDpr()) {
-    const lockSprite = this.getLockedOverlaySprite(r, isLight, dpr);
-    ctx.drawImage(lockSprite.canvas, cx - lockSprite.size * 0.5, cy - lockSprite.size * 0.5, lockSprite.size, lockSprite.size);
-
-    // Glowing Crimson/Amber Rune Keyhole (Ward of sealing)
-    const keyholePulse = Math.sin(time * 3.5) * 0.25 + 0.75;
-    const khY = cy + 2 + 15 * 0.42;
-    ctx.fillStyle = `rgba(239, 68, 68, ${0.32 * keyholePulse})`;
-    ctx.beginPath();
-    ctx.arc(cx, khY + 1.0, 5.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = `rgba(220, 38, 38, ${keyholePulse})`;
-    ctx.beginPath();
-    ctx.arc(cx, khY, 2.0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillRect(cx - 0.9, khY, 1.8, 3.2);
   }
 
   // ── 1. NIDAVELLIR: ROYAL DWARVEN CITADEL, KING'S HORNED CROWN & CROSSED WARAXES ──
@@ -2391,14 +3245,14 @@ export class MapMenu {
     if (existing) return existing;
 
     this.ctx.save();
-    this.ctx.font = 'bold 12.5px "Outfit", "Inter", sans-serif';
+    this.ctx.font = '700 12.5px "Outfit", "Inter", sans-serif';
     const nameW = this.ctx.measureText(locName).width;
-    this.ctx.font = 'bold 9.5px "Segoe UI Historic", "Segoe UI Symbol", sans-serif';
+    this.ctx.font = '600 9.5px "Outfit", "Inter", sans-serif';
     const subW = this.ctx.measureText(subText).width;
     this.ctx.restore();
 
-    const plaqueW = Math.max(140, Math.ceil(Math.max(nameW, subW) + 28));
-    const plaqueH = 32;
+    const plaqueW = Math.max(122, Math.ceil(Math.max(nameW, subW) + 26));
+    const plaqueH = 34;
     const pad = 6;
     const off = document.createElement('canvas');
     off.width = Math.max(1, Math.ceil((plaqueW + pad * 2) * dpr));
@@ -2411,46 +3265,48 @@ export class MapMenu {
     const centerX = px + plaqueW * 0.5;
 
     // Plaque Drop Shadow
-    pctx.fillStyle = isLight ? 'rgba(120, 53, 15, 0.24)' : 'rgba(0, 0, 0, 0.65)';
+    pctx.fillStyle = isLight ? 'rgba(120, 53, 15, 0.22)' : 'rgba(0, 0, 0, 0.68)';
     pctx.beginPath();
-    pctx.roundRect(px + 2, py + 2, plaqueW, plaqueH, 5);
+    pctx.roundRect(px + 1.5, py + 2, plaqueW, plaqueH, 7);
     pctx.fill();
 
-    // Plaque Backing Slate
+    // Plaque Backing Slate (distinct contrast between playable unlocked vs muted locked stone)
     pctx.beginPath();
-    pctx.roundRect(px, py, plaqueW, plaqueH, 5);
+    pctx.roundRect(px, py, plaqueW, plaqueH, 7);
     const pGrad = pctx.createLinearGradient(px, py, px, py + plaqueH);
     if (isLight) {
       if (loc.locked) {
-        pGrad.addColorStop(0, 'rgba(254, 252, 232, 0.95)');
-        pGrad.addColorStop(0.5, 'rgba(254, 243, 199, 0.96)');
-        pGrad.addColorStop(1, 'rgba(253, 230, 138, 0.98)');
+        pGrad.addColorStop(0, 'rgba(255, 253, 245, 0.94)');
+        pGrad.addColorStop(1, 'rgba(247, 234, 206, 0.95)');
       } else {
         pGrad.addColorStop(0, 'rgba(255, 255, 255, 0.98)');
-        pGrad.addColorStop(0.5, 'rgba(255, 251, 235, 0.98)');
         pGrad.addColorStop(1, 'rgba(254, 243, 199, 0.99)');
       }
     } else {
-      pGrad.addColorStop(0, 'rgba(30, 22, 16, 0.94)');
-      pGrad.addColorStop(0.5, 'rgba(20, 14, 10, 0.96)');
-      pGrad.addColorStop(1, 'rgba(12, 8, 6, 0.98)');
+      if (loc.locked) {
+        pGrad.addColorStop(0, 'rgba(24, 19, 15, 0.92)');
+        pGrad.addColorStop(1, 'rgba(13, 10, 8, 0.95)');
+      } else {
+        pGrad.addColorStop(0, 'rgba(34, 24, 16, 0.96)');
+        pGrad.addColorStop(1, 'rgba(15, 10, 7, 0.98)');
+      }
     }
     pctx.fillStyle = pGrad;
     pctx.fill();
 
     pctx.strokeStyle = isLight
-      ? (loc.locked ? '#ca8a04' : '#d97706')
-      : (loc.locked ? '#854d0e' : '#d4af37');
-    pctx.lineWidth = 1.3;
+      ? (loc.locked ? 'rgba(146, 64, 14, 0.50)' : '#d97706')
+      : (loc.locked ? 'rgba(166, 134, 86, 0.55)' : '#e5be53');
+    pctx.lineWidth = loc.locked ? 1.15 : 1.45;
     pctx.stroke();
 
     pctx.fillStyle = isLight
-      ? (loc.locked ? '#a16207' : '#b45309')
-      : (loc.locked ? '#b45309' : '#f59e0b');
-    for (const rx of [px + 5, px + plaqueW - 5]) {
-      for (const ry of [py + 5, py + plaqueH - 5]) {
+      ? (loc.locked ? 'rgba(146, 64, 14, 0.55)' : '#b45309')
+      : (loc.locked ? 'rgba(180, 142, 82, 0.65)' : '#fbbf24');
+    for (const rx of [px + 5.5, px + plaqueW - 5.5]) {
+      for (const ry of [py + 5.5, py + plaqueH - 5.5]) {
         pctx.beginPath();
-        pctx.arc(rx, ry, 1.2, 0, Math.PI * 2);
+        pctx.arc(rx, ry, 1.15, 0, Math.PI * 2);
         pctx.fill();
       }
     }
@@ -2458,21 +3314,21 @@ export class MapMenu {
     pctx.textAlign = 'center';
     pctx.textBaseline = 'middle';
     pctx.fillStyle = isLight
-      ? (loc.locked ? '#78350f' : '#451a03')
-      : (loc.locked ? '#fef3c7' : '#fef08a');
-    pctx.font = 'bold 12.5px "Outfit", "Inter", sans-serif';
+      ? (loc.locked ? '#57361a' : '#1c1917')
+      : (loc.locked ? '#e7dcc8' : '#fef08a');
+    pctx.font = '700 12.5px "Outfit", "Inter", sans-serif';
     if (!isLight) {
-      pctx.shadowColor = 'rgba(0, 0, 0, 0.95)';
-      pctx.shadowBlur = 4;
+      pctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+      pctx.shadowBlur = 3;
     }
-    pctx.fillText(locName, centerX, py + 11);
+    pctx.fillText(locName, centerX, py + 12);
 
     pctx.fillStyle = isLight
-      ? (loc.locked ? '#92400e' : '#b45309')
-      : (loc.locked ? '#fbbf24' : '#fde047');
-    pctx.font = 'bold 9.5px "Segoe UI Historic", "Segoe UI Symbol", sans-serif';
+      ? (loc.locked ? '#92400e' : '#0f766e')
+      : (loc.locked ? '#bfa783' : '#5eead4');
+    pctx.font = '600 9.5px "Outfit", "Inter", sans-serif';
     pctx.shadowBlur = 0;
-    pctx.fillText(subText, centerX, py + 23);
+    pctx.fillText(subText, centerX, py + 24.5);
 
     const entry = { canvas: off, plaqueW, plaqueH, pad };
     this.cachedPlaqueSprites.set(key, entry);
@@ -2492,13 +3348,13 @@ export class MapMenu {
   ) {
     const locName = this.getLocalizedLocName(loc);
     const subText = loc.locked
-      ? `[ ${loc.rune} ] 🔒 ${t('level')} ${loc.level} · ${t('locked')}`
-      : `[ ${loc.rune} ] ✦ ${t('level')} ${loc.level} · ${t('unlocked')} ✦`;
+      ? `${this.getLocalizedChapter(loc)} · ${t('locked')}`
+      : `✦ ${t('level')} ${loc.level} · ${t('unlocked')}`;
     const sprite = this.getNamePlaqueSprite(loc, locName, subText, isLight, getEffectiveDpr());
     const plaqueW = sprite.plaqueW;
     const plaqueH = sprite.plaqueH;
     const px = Math.max(12, Math.min(canvasW - plaqueW - 12, lx - plaqueW * 0.5));
-    const py = Math.max(12, Math.min(canvasH - plaqueH - 10, ly + 25));
+    const py = Math.max(12, Math.min(canvasH - plaqueH - 10, ly + (loc.locked ? 22 : 26)));
 
     if (loc.hover <= 0.05) {
       ctx.drawImage(sprite.canvas, px - sprite.pad, py - sprite.pad, plaqueW + sprite.pad * 2, plaqueH + sprite.pad * 2);
@@ -2513,27 +3369,25 @@ export class MapMenu {
     ctx.translate(centerX, centerY);
     ctx.scale(scale, scale);
     ctx.drawImage(sprite.canvas, -plaqueW * 0.5 - sprite.pad, -plaqueH * 0.5 - sprite.pad, plaqueW + sprite.pad * 2, plaqueH + sprite.pad * 2);
-    if (!loc.locked) {
-      ctx.beginPath();
-      ctx.roundRect(-plaqueW * 0.5, -plaqueH * 0.5, plaqueW, plaqueH, 5);
-      ctx.strokeStyle = isLight ? `rgba(217, 119, 6, ${0.35 * loc.hover})` : `rgba(212, 175, 55, ${0.42 * loc.hover})`;
-      ctx.lineWidth = 5.5;
-      ctx.stroke();
-      ctx.strokeStyle = isLight ? '#b45309' : '#fde047';
-      ctx.lineWidth = 1.8;
-      ctx.stroke();
-    }
+    ctx.beginPath();
+    ctx.roundRect(-plaqueW * 0.5, -plaqueH * 0.5, plaqueW, plaqueH, 7);
+    ctx.strokeStyle = loc.locked
+      ? (isLight ? `rgba(146, 64, 14, ${0.28 * loc.hover})` : `rgba(198, 162, 102, ${0.32 * loc.hover})`)
+      : (isLight ? `rgba(217, 119, 6, ${0.35 * loc.hover})` : `rgba(212, 175, 55, ${0.42 * loc.hover})`);
+    ctx.lineWidth = 4.5;
+    ctx.stroke();
+    ctx.strokeStyle = loc.locked
+      ? (isLight ? '#92400e' : '#d6b67c')
+      : (isLight ? '#b45309' : '#fde047');
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
     ctx.restore();
   }
 
-  // ── IMMERSIVE STORY CHAPTER BRIEFING CARD (UNLOCKED LEVELS ONLY, CACHED BODY) ──
+  // ── DOCKED STORY CHAPTER BRIEFING / SEALED STRONGHOLD CARD (BOTTOM-LEFT SANCTUARY, CACHED BODY) ──
   drawMissionIntelCard(ctx: CanvasRenderingContext2D, loc: LocationNode, w: number, h: number, isLight: boolean, time: number) {
-    if (loc.locked) {
-      this.activeCardRect = null;
-      return;
-    }
     const dpr = getEffectiveDpr();
-    const cardW = Math.round(Math.min(450, Math.max(320, Math.min(w * 0.34, w - 40))));
+    const cardW = Math.round(Math.min(390, Math.max(296, Math.min(w * 0.285, w - 40))));
     const locName = this.getLocalizedLocName(loc);
     const locChapter = this.getLocalizedChapter(loc);
     const locDesc = this.getLocalizedDesc(loc);
@@ -2542,23 +3396,33 @@ export class MapMenu {
     const locThreat = this.getLocalizedThreat(loc);
     const mandateTitle = t('defense_mandate');
     const levelLabel = t('level');
+    const prevCity = loc.locked ? this.getPrerequisiteCity(loc) : null;
+    const sealedMsg = loc.locked
+      ? (prevCity
+          ? t('sealed_prerequisite').replace('{city}', this.getLocalizedLocName(prevCity))
+          : t('locked'))
+      : '';
 
-    const cardKey = `${loc.id}|${cardW}|${dpr}|${isLight ? 1 : 0}|${locName}|${locChapter}|${locDesc}|${locObjective}|${locSubtitle}|${locThreat}|${mandateTitle}|${levelLabel}`;
+    const cardKey = `${loc.id}|${loc.locked ? 1 : 0}|${cardW}|${dpr}|${isLight ? 1 : 0}|${locName}|${locChapter}|${locDesc}|${locObjective}|${locSubtitle}|${locThreat}|${mandateTitle}|${levelLabel}|${sealedMsg}`;
     if (!this.cachedCard || this.cachedCard.key !== cardKey) {
       const activeGemColor = isLight ? (loc.lightGemColor || '#b45309') : loc.gemColor;
-      const pad = 34;
+      const pad = 32;
 
       ctx.save();
       ctx.font = '12px "Outfit", "Inter", sans-serif';
-      const textH = this.measureWrappedTextHeight(ctx, locDesc, cardW - 44, 16.5, 6);
+      const textH = this.measureWrappedTextHeight(ctx, locDesc, cardW - 40, 16.5, 6);
       ctx.font = '500 11px "Outfit", "Inter", sans-serif';
-      const objH = this.measureWrappedTextHeight(ctx, locObjective, cardW - 60, 15, 0);
+      const objH = loc.locked
+        ? 0
+        : this.measureWrappedTextHeight(ctx, locObjective, cardW - 56, 15, 0);
       ctx.restore();
 
-      const boxH = Math.max(44, 25 + objH);
-      const btnH = 36;
       const headerTopOffset = 78;
-      const cardH = Math.ceil(Math.max(274, headerTopOffset + textH + 10 + boxH + 12 + btnH + 16));
+      const boxH = loc.locked ? 0 : Math.max(44, 26 + objH);
+      const footerH = 38;
+      const cardH = loc.locked
+        ? Math.ceil(Math.max(198, headerTopOffset + textH + 14 + footerH + 16))
+        : Math.ceil(Math.max(264, headerTopOffset + textH + 10 + boxH + 12 + footerH + 16));
 
       const off = document.createElement('canvas');
       off.width = Math.max(1, Math.ceil((cardW + pad * 2) * dpr));
@@ -2569,78 +3433,83 @@ export class MapMenu {
       const cx = pad;
       const cy = pad;
 
-      // 1. Deep Atmospheric Drop Shadow (baked once with full shadowBlur = 24 fidelity!)
-      cctx.shadowColor = isLight ? 'rgba(120, 53, 15, 0.32)' : 'rgba(0, 0, 0, 0.92)';
-      cctx.shadowBlur = 24;
+      // 1. Deep Atmospheric Drop Shadow (baked once)
+      cctx.shadowColor = isLight ? 'rgba(120, 53, 15, 0.28)' : 'rgba(0, 0, 0, 0.88)';
+      cctx.shadowBlur = 22;
       cctx.shadowOffsetX = 0;
       cctx.shadowOffsetY = 6;
       cctx.fillStyle = isLight ? '#fefce8' : 'rgba(10, 8, 7, 0.96)';
       cctx.beginPath();
-      cctx.roundRect(cx, cy, cardW, cardH, 12);
+      cctx.roundRect(cx, cy, cardW, cardH, 14);
       cctx.fill();
       cctx.shadowBlur = 0;
       cctx.shadowOffsetY = 0;
 
-      // 2. Card Background Slab: Multi-stop Obsidian Granite or Antique Parchment
+      // 2. Card Background Slab: Obsidian Granite or Sunlit Antique Parchment
       const cardGrad = cctx.createLinearGradient(cx, cy, cx, cy + cardH);
       if (isLight) {
-        cardGrad.addColorStop(0, '#fffef5');
-        cardGrad.addColorStop(0.35, '#fef3c7');
-        cardGrad.addColorStop(0.75, '#fde68a');
-        cardGrad.addColorStop(1, '#fed7aa');
+        if (loc.locked) {
+          cardGrad.addColorStop(0, 'rgba(255, 253, 246, 0.97)');
+          cardGrad.addColorStop(1, 'rgba(246, 232, 202, 0.97)');
+        } else {
+          cardGrad.addColorStop(0, 'rgba(255, 254, 248, 0.98)');
+          cardGrad.addColorStop(0.55, 'rgba(254, 246, 214, 0.98)');
+          cardGrad.addColorStop(1, 'rgba(253, 232, 180, 0.98)');
+        }
       } else {
-        cardGrad.addColorStop(0, '#1c1511');
-        cardGrad.addColorStop(0.25, '#16110e');
-        cardGrad.addColorStop(0.65, '#110d0a');
-        cardGrad.addColorStop(1, '#0c0907');
+        if (loc.locked) {
+          cardGrad.addColorStop(0, 'rgba(24, 19, 16, 0.96)');
+          cardGrad.addColorStop(1, 'rgba(12, 9, 7, 0.97)');
+        } else {
+          cardGrad.addColorStop(0, 'rgba(28, 21, 16, 0.96)');
+          cardGrad.addColorStop(0.6, 'rgba(18, 13, 10, 0.97)');
+          cardGrad.addColorStop(1, 'rgba(11, 8, 6, 0.98)');
+        }
       }
       cctx.fillStyle = cardGrad;
       cctx.beginPath();
-      cctx.roundRect(cx, cy, cardW, cardH, 12);
+      cctx.roundRect(cx, cy, cardW, cardH, 14);
       cctx.fill();
 
-      // 2B. Subtle Cavern Vignette overlay inside card
-      const vignette = cctx.createRadialGradient(
-        cx + cardW * 0.5, cy + cardH * 0.45, cardW * 0.15,
-        cx + cardW * 0.5, cy + cardH * 0.45, cardW * 0.75
-      );
-      vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
-      vignette.addColorStop(1, isLight ? 'rgba(180, 83, 9, 0.07)' : 'rgba(0, 0, 0, 0.55)');
-      cctx.fillStyle = vignette;
-      cctx.beginPath();
-      cctx.roundRect(cx, cy, cardW, cardH, 12);
-      cctx.fill();
-
-      // 3. Ornate Double Gold Border with Nordic Runic Knotwork Glow
-      const borderColor = isLight ? '#b45309' : '#d4af37';
-      cctx.lineWidth = 2;
+      // 3. Forged Dwarven Border + Inner Filigree Hairline
+      const borderColor = loc.locked
+        ? (isLight ? 'rgba(146, 64, 14, 0.58)' : 'rgba(180, 142, 82, 0.65)')
+        : (isLight ? '#b45309' : '#d4af37');
+      cctx.lineWidth = 1.8;
       cctx.strokeStyle = borderColor;
-      cctx.shadowColor = activeGemColor || borderColor;
-      cctx.shadowBlur = 10;
+      if (!loc.locked) {
+        cctx.shadowColor = activeGemColor || borderColor;
+        cctx.shadowBlur = 9;
+      }
       cctx.stroke();
       cctx.shadowBlur = 0;
 
-      // Inner fine filigree hairline border
-      cctx.lineWidth = 0.8;
-      cctx.strokeStyle = isLight ? 'rgba(180, 83, 9, 0.35)' : 'rgba(212, 175, 55, 0.35)';
-      cctx.strokeRect(cx + 6, cy + 6, cardW - 12, cardH - 12);
+      cctx.lineWidth = 0.85;
+      cctx.strokeStyle = isLight ? 'rgba(180, 83, 9, 0.24)' : 'rgba(212, 175, 55, 0.24)';
+      cctx.beginPath();
+      cctx.roundRect(cx + 5, cy + 5, cardW - 10, cardH - 10, 10);
+      cctx.stroke();
 
-      // Corner Runic Rivets & Nordic Brackets (ᛟ at four corners)
-      cctx.fillStyle = isLight ? '#92400e' : '#f59e0b';
-      cctx.font = '700 9px "Segoe UI Historic", "Segoe UI Symbol", sans-serif';
-      cctx.textAlign = 'center';
-      cctx.textBaseline = 'middle';
-      cctx.fillText('ᛟ', cx + 13, cy + 13);
-      cctx.fillText('ᛟ', cx + cardW - 13, cy + 13);
-      cctx.fillText('ᛟ', cx + 13, cy + cardH - 13);
-      cctx.fillText('ᛟ', cx + cardW - 13, cy + cardH - 13);
+      // Subtle forged corner rivets
+      cctx.fillStyle = loc.locked
+        ? (isLight ? 'rgba(146, 64, 14, 0.55)' : 'rgba(198, 162, 102, 0.65)')
+        : (isLight ? '#b45309' : '#f59e0b');
+      for (const rx of [cx + 11, cx + cardW - 11]) {
+        for (const ry of [cy + 11, cy + cardH - 11]) {
+          cctx.beginPath();
+          cctx.arc(rx, ry, 1.5, 0, Math.PI * 2);
+          cctx.fill();
+        }
+      }
 
-      // 4A. Top Eyebrow Row
+      // 4A. Top Eyebrow Row (Mixed-case Outfit, no all-caps)
       cctx.textAlign = 'left';
       cctx.textBaseline = 'middle';
-      cctx.fillStyle = isLight ? '#92400e' : '#f59e0b';
-      cctx.font = 'bold 10px "Cinzel", "Outfit", sans-serif';
-      cctx.fillText(`✦ ${locChapter} ✦`, cx + 22, cy + 19);
+      cctx.fillStyle = loc.locked
+        ? (isLight ? '#92400e' : '#cbb082')
+        : (isLight ? '#b45309' : '#fbbf24');
+      cctx.font = '700 11px "Outfit", "Inter", sans-serif';
+      cctx.fillText(`✦ ${locChapter}`, cx + 20, cy + 21);
 
       const threatColors: Record<LocationNode['threat'], { dark: string; light: string }> = {
         Normal:    { dark: '#2dd4bf', light: '#0f766e' },
@@ -2650,92 +3519,115 @@ export class MapMenu {
       };
       const threatTint = threatColors[loc.threat] || threatColors.Normal;
       const pillLabel = `${levelLabel} ${loc.level} · ${locThreat}`;
-      cctx.font = 'bold 9.5px "Outfit", "Inter", sans-serif';
+      cctx.font = '600 10px "Outfit", "Inter", sans-serif';
       const pillW = cctx.measureText(pillLabel).width + 16;
-      const pillX = cx + cardW - 22 - pillW;
-      const pillY = cy + 11;
-      cctx.fillStyle = isLight ? 'rgba(255, 255, 255, 0.72)' : 'rgba(255, 255, 255, 0.07)';
+      const pillX = cx + cardW - 20 - pillW;
+      const pillY = cy + 12;
+      cctx.fillStyle = isLight ? 'rgba(255, 255, 255, 0.78)' : 'rgba(255, 255, 255, 0.06)';
       cctx.beginPath();
-      cctx.roundRect(pillX, pillY, pillW, 16, 4);
+      cctx.roundRect(pillX, pillY, pillW, 18, 9);
       cctx.fill();
       cctx.strokeStyle = isLight ? threatTint.light : threatTint.dark;
-      cctx.lineWidth = 0.9;
+      cctx.lineWidth = 0.95;
       cctx.stroke();
       cctx.textAlign = 'center';
       cctx.fillStyle = isLight ? threatTint.light : threatTint.dark;
-      cctx.fillText(pillLabel, pillX + pillW * 0.5, pillY + 8.5);
+      cctx.fillText(pillLabel, pillX + pillW * 0.5, pillY + 9.5);
 
-      // 4B. Stronghold Title Row
+      // 4B. Stronghold Title Row (Mixed-case Bold Outfit)
       cctx.textAlign = 'left';
       cctx.textBaseline = 'alphabetic';
-      const maxTitleW = cardW - 44;
+      const maxTitleW = cardW - 40;
       let titleFontSize = 20;
-      cctx.font = `bold ${titleFontSize}px "Cinzel", "Outfit", "Inter", serif`;
+      cctx.font = `700 ${titleFontSize}px "Outfit", "Inter", sans-serif`;
       while (titleFontSize > 14 && cctx.measureText(locName).width > maxTitleW) {
         titleFontSize -= 0.5;
-        cctx.font = `bold ${titleFontSize}px "Cinzel", "Outfit", "Inter", serif`;
+        cctx.font = `700 ${titleFontSize}px "Outfit", "Inter", sans-serif`;
       }
       cctx.fillStyle = isLight ? '#1c1917' : '#ffffff';
-      cctx.shadowColor = isLight ? 'rgba(0,0,0,0.08)' : 'rgba(0, 0, 0, 0.9)';
-      cctx.shadowBlur = 4;
-      cctx.fillText(locName, cx + 22, cy + 43);
-      cctx.shadowBlur = 0;
+      cctx.fillText(locName, cx + 20, cy + 45);
 
-      // 4C. Subtitle & Tactical Role Line
+      // 4C. Subtitle Line
       cctx.fillStyle = isLight ? '#78350f' : 'rgba(253, 230, 138, 0.78)';
-      cctx.font = '600 10.5px "Outfit", "Inter", sans-serif';
-      cctx.fillText(`${locSubtitle}  ·  [ ${loc.rune} ]`, cx + 22, cy + 57);
+      cctx.font = '500 11px "Outfit", "Inter", sans-serif';
+      cctx.fillText(locSubtitle, cx + 20, cy + 60, maxTitleW);
 
       // 5. Clean Gold Divider Line
-      const divY = cy + 65;
-      const divGrad = cctx.createLinearGradient(cx + 22, divY, cx + cardW - 22, divY);
-      divGrad.addColorStop(0, 'rgba(212, 175, 55, 0.1)');
-      divGrad.addColorStop(0.5, isLight ? 'rgba(180, 83, 9, 0.65)' : 'rgba(212, 175, 55, 0.75)');
-      divGrad.addColorStop(1, 'rgba(212, 175, 55, 0.1)');
+      const divY = cy + 68;
+      const divGrad = cctx.createLinearGradient(cx + 20, divY, cx + cardW - 20, divY);
+      divGrad.addColorStop(0, 'rgba(212, 175, 55, 0.08)');
+      divGrad.addColorStop(0.5, isLight ? 'rgba(180, 83, 9, 0.55)' : 'rgba(212, 175, 55, 0.65)');
+      divGrad.addColorStop(1, 'rgba(212, 175, 55, 0.08)');
       cctx.strokeStyle = divGrad;
       cctx.lineWidth = 1;
       cctx.beginPath();
-      cctx.moveTo(cx + 22, divY);
-      cctx.lineTo(cx + cardW - 22, divY);
+      cctx.moveTo(cx + 20, divY);
+      cctx.lineTo(cx + cardW - 20, divY);
       cctx.stroke();
 
-      // 6. Immersive Lore Narrative
+      // 6. Lore Narrative
       cctx.textAlign = 'left';
-      cctx.fillStyle = isLight ? '#451a03' : '#fef3c7';
+      cctx.fillStyle = isLight ? '#451a03' : '#f3e7d3';
       cctx.font = '12px "Outfit", "Inter", sans-serif';
-      const textEndY = this.drawWrappedText(cctx, locDesc, cx + 22, cy + headerTopOffset, cardW - 44, 16.5, 6);
+      const textEndY = this.drawWrappedText(cctx, locDesc, cx + 20, cy + headerTopOffset + 4, cardW - 40, 16.5, 6);
 
-      // 7. Carved Dwarven Mandate Plaque
-      const boxW = cardW - 36;
-      const boxX = cx + 18;
       const boxRelY = (textEndY - cy) + 10;
-      const boxY = cy + boxRelY;
 
-      cctx.fillStyle = isLight ? 'rgba(217, 119, 6, 0.14)' : 'rgba(245, 158, 11, 0.09)';
-      cctx.beginPath();
-      cctx.roundRect(boxX, boxY, boxW, boxH, 6);
-      cctx.fill();
+      if (!loc.locked) {
+        // 7A. Unlocked: Carved Dwarven Mandate Plaque
+        const boxW = cardW - 36;
+        const boxX = cx + 18;
+        const boxY = cy + boxRelY;
 
-      cctx.strokeStyle = isLight ? 'rgba(180, 83, 9, 0.45)' : 'rgba(245, 158, 11, 0.35)';
-      cctx.lineWidth = 1;
-      cctx.stroke();
+        cctx.fillStyle = isLight ? 'rgba(217, 119, 6, 0.12)' : 'rgba(245, 158, 11, 0.09)';
+        cctx.beginPath();
+        cctx.roundRect(boxX, boxY, boxW, boxH, 8);
+        cctx.fill();
 
-      cctx.fillStyle = isLight ? '#b45309' : '#f59e0b';
-      for (const rx of [boxX + 5, boxX + boxW - 5]) {
-        for (const ry of [boxY + 5, boxY + boxH - 5]) {
-          cctx.beginPath();
-          cctx.arc(rx, ry, 1.2, 0, Math.PI * 2);
-          cctx.fill();
-        }
+        cctx.strokeStyle = isLight ? 'rgba(180, 83, 9, 0.38)' : 'rgba(245, 158, 11, 0.34)';
+        cctx.lineWidth = 1;
+        cctx.stroke();
+
+        cctx.fillStyle = isLight ? '#92400e' : '#fde047';
+        cctx.font = '700 10.5px "Outfit", "Inter", sans-serif';
+        cctx.fillText(`✦ ${mandateTitle}`, boxX + 12, boxY + 16);
+
+        cctx.fillStyle = isLight ? '#292524' : '#e2e8f0';
+        cctx.font = '500 11px "Outfit", "Inter", sans-serif';
+        this.drawWrappedText(cctx, locObjective, boxX + 12, boxY + 31, boxW - 24, 14.5, 0);
+      } else {
+        // 7B. Locked: Sealed Stronghold Prerequisite Banner
+        const sealW = cardW - 36;
+        const sealX = cx + 18;
+        const sealY = cy + boxRelY + 2;
+        const sealH = footerH;
+
+        cctx.fillStyle = isLight ? 'rgba(146, 64, 14, 0.10)' : 'rgba(180, 142, 82, 0.10)';
+        cctx.beginPath();
+        cctx.roundRect(sealX, sealY, sealW, sealH, 8);
+        cctx.fill();
+
+        cctx.strokeStyle = isLight ? 'rgba(146, 64, 14, 0.38)' : 'rgba(180, 142, 82, 0.40)';
+        cctx.lineWidth = 1;
+        cctx.stroke();
+
+        cctx.font = '600 11.5px "Outfit", "Inter", sans-serif';
+        const msgW = Math.min(sealW - 44, cctx.measureText(sealedMsg).width);
+        const totalW = 18 + msgW;
+        const startX = sealX + (sealW - totalW) * 0.5;
+        MapMenu.drawMiniPadlockIcon(
+          cctx,
+          startX + 6,
+          sealY + sealH * 0.5 + 0.5,
+          0.9,
+          isLight ? '#92400e' : '#e5c17b',
+          isLight ? '#d97706' : '#785626'
+        );
+        cctx.textAlign = 'left';
+        cctx.textBaseline = 'middle';
+        cctx.fillStyle = isLight ? '#78350f' : '#e7d5b5';
+        cctx.fillText(sealedMsg, startX + 18, sealY + sealH * 0.5 + 0.5, sealW - 42);
       }
-
-      cctx.fillStyle = isLight ? '#92400e' : '#fde047';
-      cctx.font = 'bold 10px "Cinzel", "Outfit", sans-serif';
-      cctx.fillText(`ᛏ ${mandateTitle}`, boxX + 12, boxY + 16);
-
-      cctx.fillStyle = isLight ? '#292524' : '#e2e8f0';
-      cctx.font = '500 11px "Outfit", "Inter", sans-serif';
-      this.drawWrappedText(cctx, locObjective, boxX + 12, boxY + 31, boxW - 24, 14, 0);
 
       this.cachedCard = { canvas: off, key: cardKey, cardW, cardH, boxY: boxRelY, boxH, pad };
     }
@@ -2743,66 +3635,61 @@ export class MapMenu {
     const cc = this.cachedCard;
     const cardH = cc.cardH;
 
-    // Position card relative to aspect-projected node coordinates so it never occludes the active node
-    const nodePos = this.getNodeScreenPos(loc, w, h);
-    let cardX = nodePos.x + loc.radius + 26;
-    if (cardX + cardW > w - 20) {
-      cardX = nodePos.x - loc.radius - cardW - 26;
-    }
-    cardX = Math.max(18, Math.min(w - cardW - 18, cardX));
+    // Dock cleanly in the open bottom-left sanctuary (zero overlap with all 7 nodes, plaques & central viaduct!)
+    const cardX = 20;
+    const cardY = Math.max(76, h - cardH - 18);
 
-    let cardY = nodePos.y - cardH * 0.5;
-    cardY = Math.max(76, Math.min(h - cardH - 16, cardY));
+    // Save hit test bounds for clicking / hovering the card (only clickable when unlocked)
+    this.activeCardRect = loc.locked ? null : { x: cardX, y: cardY, w: cardW, h: cardH, loc };
 
-    // Save hit test bounds for clicking / hovering the card
-    this.activeCardRect = { x: cardX, y: cardY, w: cardW, h: cardH, loc };
-
-    // Blit pre-baked card body (steps 1-7) in a single drawImage call!
+    // Blit pre-baked card body in a single drawImage call
     ctx.drawImage(cc.canvas, cardX - cc.pad, cardY - cc.pad, cardW + cc.pad * 2, cardH + cc.pad * 2);
 
-    // 8. Action Footer: Pulsing Call-to-Arms Button (layered glow, zero shadowBlur)
-    ctx.save();
-    const btnW = cardW - 36;
-    const btnH = 36;
-    const btnX = cardX + 18;
-    const btnY = cardY + cc.boxY + cc.boxH + 12;
+    // 8. Action Footer (Unlocked only): Pulsing Call-to-Arms Button
+    if (!loc.locked) {
+      ctx.save();
+      const btnW = cardW - 36;
+      const btnH = 38;
+      const btnX = cardX + 18;
+      const btnY = cardY + cc.boxY + cc.boxH + 12;
 
-    const pulse = Math.sin(time * 3.5) * 0.25 + 0.75;
-    const isBtnHovered = this.hoveredCard;
+      const pulse = Math.sin(time * 3.5) * 0.25 + 0.75;
+      const isBtnHovered = this.hoveredCard;
 
-    const btnGrad = ctx.createLinearGradient(btnX, btnY, btnX, btnY + btnH);
-    if (isLight) {
-      btnGrad.addColorStop(0, isBtnHovered ? '#f59e0b' : '#d97706');
-      btnGrad.addColorStop(1, isBtnHovered ? '#b45309' : '#92400e');
-    } else {
-      btnGrad.addColorStop(0, isBtnHovered ? 'rgba(217, 119, 6, 0.75)' : `rgba(180, 83, 9, ${0.34 + pulse * 0.12})`);
-      btnGrad.addColorStop(1, isBtnHovered ? 'rgba(120, 53, 15, 0.85)' : `rgba(69, 26, 3, ${0.44 + pulse * 0.14})`);
+      const btnGrad = ctx.createLinearGradient(btnX, btnY, btnX, btnY + btnH);
+      if (isLight) {
+        btnGrad.addColorStop(0, isBtnHovered ? '#f59e0b' : '#d97706');
+        btnGrad.addColorStop(1, isBtnHovered ? '#b45309' : '#92400e');
+      } else {
+        btnGrad.addColorStop(0, isBtnHovered ? 'rgba(217, 119, 6, 0.85)' : `rgba(180, 83, 9, ${0.42 + pulse * 0.14})`);
+        btnGrad.addColorStop(1, isBtnHovered ? 'rgba(120, 53, 15, 0.92)' : `rgba(92, 38, 8, ${0.52 + pulse * 0.14})`);
+      }
+      ctx.fillStyle = btnGrad;
+      ctx.beginPath();
+      ctx.roundRect(btnX, btnY, btnW, btnH, 8);
+      ctx.fill();
+
+      // Soft outer border glow halo
+      ctx.strokeStyle = isLight
+        ? `rgba(180, 83, 9, ${isBtnHovered ? 0.34 : 0.18 * pulse})`
+        : (isBtnHovered ? 'rgba(253, 224, 71, 0.42)' : `rgba(212, 175, 55, ${0.28 * pulse})`);
+      ctx.lineWidth = isBtnHovered ? 6.5 : 4.2;
+      ctx.stroke();
+
+      ctx.strokeStyle = isLight
+        ? (isBtnHovered ? '#78350f' : '#92400e')
+        : (isBtnHovered ? '#fef08a' : '#e5be53');
+      ctx.lineWidth = isBtnHovered ? 1.9 : 1.4;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = isLight ? '#ffffff' : (isBtnHovered ? '#ffffff' : '#fef08a');
+      ctx.font = '700 13.5px "Outfit", "Inter", sans-serif';
+      ctx.fillText(t('commence_defense'), btnX + btnW * 0.5, btnY + btnH * 0.5 + 0.5);
+
+      ctx.restore();
     }
-    ctx.fillStyle = btnGrad;
-    ctx.beginPath();
-    ctx.roundRect(btnX, btnY, btnW, btnH, 6);
-    ctx.fill();
-
-    // Soft outer border glow halo (replaces shadowBlur)
-    ctx.strokeStyle = isLight
-      ? `rgba(180, 83, 9, ${isBtnHovered ? 0.34 : 0.18 * pulse})`
-      : (isBtnHovered ? 'rgba(253, 224, 71, 0.42)' : `rgba(212, 175, 55, ${0.26 * pulse})`);
-    ctx.lineWidth = isBtnHovered ? 7.0 : 4.5;
-    ctx.stroke();
-
-    ctx.strokeStyle = isLight
-      ? (isBtnHovered ? '#78350f' : '#92400e')
-      : (isBtnHovered ? '#fef08a' : '#d4af37');
-    ctx.lineWidth = isBtnHovered ? 2.0 : 1.4;
-    ctx.stroke();
-
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = isLight ? '#ffffff' : (isBtnHovered ? '#ffffff' : '#fef08a');
-    ctx.font = 'bold 12.5px "Cinzel", "Outfit", sans-serif';
-    ctx.fillText(t('commence_defense'), btnX + btnW * 0.5, btnY + btnH * 0.5 + 0.5);
-
-    ctx.restore();
   }
 
   private getWrappedParagraphs(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[][] {

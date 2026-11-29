@@ -156,6 +156,41 @@
 
             <!-- Pane 2: Realm Defense -->
             <div class="settings-tab-pane" id="pane-gameplay" role="tabpanel">
+              <!-- Difficulty Level Row -->
+              <div class="settings-row difficulty-settings-row">
+                <div class="setting-label-group">
+                  <span class="setting-icon">⚔️</span>
+                  <div class="setting-text-group">
+                    <span class="setting-name" data-i18n="difficultyTitle">Difficulty Level</span>
+                    <span class="setting-subdesc" data-i18n="difficultySubtitle">Controls how fast enemy hordes overwhelm your defenses</span>
+                  </div>
+                </div>
+                <div class="difficulty-control-group">
+                  <div class="difficulty-segmented" role="radiogroup" aria-label="Difficulty Level" data-i18n-aria="difficultyTitle">
+                    <button type="button" class="segmented-opt" data-difficulty="easy" role="radio" aria-checked="false" title="Gentle wave ramp-up, slower enemies, and longer breathers between assaults" data-i18n-title="difficultyEasyDesc">
+                      <span class="seg-icon">🌿</span>
+                      <span class="seg-label" data-i18n="difficultyEasy">Easy</span>
+                    </button>
+                    <button type="button" class="segmented-opt active" data-difficulty="normal" role="radio" aria-checked="true" title="Balanced escalation with steady Fimbulwinter pressure" data-i18n-title="difficultyNormalDesc">
+                      <span class="seg-icon">🛡️</span>
+                      <span class="seg-label" data-i18n="difficultyNormal">Normal</span>
+                    </button>
+                    <button type="button" class="segmented-opt" data-difficulty="hard" role="radio" aria-checked="false" title="Brisk waves, tougher invaders, and faster winter escalation" data-i18n-title="difficultyHardDesc">
+                      <span class="seg-icon">🔥</span>
+                      <span class="seg-label" data-i18n="difficultyHard">Hard</span>
+                    </button>
+                    <button type="button" class="segmented-opt" data-difficulty="extra_hard" role="radio" aria-checked="false" title="Relentless Fimbulwinter onslaught that rapidly overwhelms defenses" data-i18n-title="difficultyExtraHardDesc">
+                      <span class="seg-icon">💀</span>
+                      <span class="seg-label" data-i18n="difficultyExtraHard">Extra Hard</span>
+                    </button>
+                  </div>
+                  <div id="difficulty-desc-banner" class="difficulty-desc-banner is-normal" aria-live="polite">
+                    <span id="difficulty-desc-icon" class="diff-desc-icon" aria-hidden="true">🛡️</span>
+                    <span id="difficulty-desc-text" class="diff-desc-text">Balanced escalation with steady Fimbulwinter pressure</span>
+                  </div>
+                </div>
+              </div>
+
               <!-- Foreign Units Policy Row -->
               <div class="settings-row foreign-units-settings-row">
                 <div class="setting-label-group">
@@ -311,7 +346,11 @@
               <span class="capacity-level-badge" id="capacity-level-badge">Level 1</span>
               <span class="foreign-units-rule-badge" id="foreign-units-rule-badge" role="button" tabindex="0" title="Click to open settings">
                 <span class="badge-icon">🔒</span>
-                <span class="badge-text" data-i18n="foreignUnitsRestrictedBadge">Foreign Units: Restricted</span>
+                <span class="badge-text" data-i18n="foreignUnitsRestrictedBadge">Foreign Units: Disabled</span>
+              </span>
+              <span class="difficulty-rule-badge is-normal" id="difficulty-rule-badge" role="button" tabindex="0" title="Click to change difficulty level">
+                <span class="badge-icon">🛡️</span>
+                <span class="badge-text">Difficulty: Normal</span>
               </span>
             </div>
             <div class="equipped-slots" id="equipped-slots-preview">

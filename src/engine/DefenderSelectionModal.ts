@@ -17,7 +17,7 @@ import {
   isCurrencyProducer,
   isDefenderAllowedInRealm
 } from './DefenderRegistry';
-import { getForeignUnitsMode, getLimitedForeignWorlds, isForeignWorldAllowedInLimited, getInfiniteResourcesForLevel } from './GameConfig';
+import { getForeignUnitsMode, getLimitedForeignWorlds, isForeignWorldAllowedInLimited, getInfiniteResourcesForLevel, getDifficultyLevel } from './GameConfig';
 import { ForeignWorldsModal } from './ForeignWorldsModal';
 import { SoundManager } from './SoundManager';
 import { t } from '../i18n';
@@ -111,6 +111,7 @@ export class DefenderSelectionModal {
   private confirmPillEl: HTMLElement | null;
   private tabsContainerEl: HTMLElement | null;
   private foreignUnitsBadgeEl: HTMLElement | null;
+  private difficultyBadgeEl: HTMLElement | null;
 
   // Warning Modal Elements
   private warningModalEl: HTMLElement | null;
@@ -158,6 +159,7 @@ export class DefenderSelectionModal {
     this.confirmPillEl = document.getElementById('confirm-slots-pill');
     this.tabsContainerEl = document.getElementById('category-tabs');
     this.foreignUnitsBadgeEl = document.getElementById('foreign-units-rule-badge');
+    this.difficultyBadgeEl = document.getElementById('difficulty-rule-badge');
 
     this.warningModalEl = document.getElementById('squad-warning-modal');
     this.warningBackdropEl = this.warningModalEl?.querySelector('.squad-warning-backdrop') || null;
@@ -311,6 +313,18 @@ export class DefenderSelectionModal {
       }
     });
 
+    const openDifficultySettings = () => {
+      (window as any).__openSettings?.('gameplay');
+    };
+
+    this.difficultyBadgeEl?.addEventListener('click', openDifficultySettings);
+    this.difficultyBadgeEl?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openDifficultySettings();
+      }
+    });
+
     this.tabsContainerEl?.addEventListener('wheel', (e) => {
       if (!this.tabsContainerEl) return;
       if (this.tabsContainerEl.scrollWidth > this.tabsContainerEl.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
@@ -331,6 +345,10 @@ export class DefenderSelectionModal {
         this.updateModalHeaderAndButton();
         this.render();
       }
+    });
+
+    window.addEventListener('difficultysettingchanged', () => {
+      this.updateModalHeaderAndButton();
     });
 
     window.addEventListener('levelconfigchanged', () => {
@@ -715,6 +733,24 @@ export class DefenderSelectionModal {
         `;
         this.foreignUnitsBadgeEl.title = t('foreignUnitRestrictedTooltip') || 'Foreign defenders restricted when defending the home world';
       }
+    }
+
+    if (this.difficultyBadgeEl) {
+      const diff = getDifficultyLevel();
+      const diffConfig: Record<string, { icon: string; nameKey: string; descKey: string; cls: string }> = {
+        easy: { icon: '🌿', nameKey: 'difficultyEasy', descKey: 'difficultyEasyDesc', cls: 'is-easy' },
+        normal: { icon: '🛡️', nameKey: 'difficultyNormal', descKey: 'difficultyNormalDesc', cls: 'is-normal' },
+        hard: { icon: '🔥', nameKey: 'difficultyHard', descKey: 'difficultyHardDesc', cls: 'is-hard' },
+        extra_hard: { icon: '💀', nameKey: 'difficultyExtraHard', descKey: 'difficultyExtraHardDesc', cls: 'is-extra-hard' }
+      };
+      const cfg = diffConfig[diff] || diffConfig.normal;
+      const badgeLabel = (t('difficultyBadge') || 'Difficulty: {difficulty}').replace('{difficulty}', t(cfg.nameKey));
+      this.difficultyBadgeEl.className = `difficulty-rule-badge ${cfg.cls}`;
+      this.difficultyBadgeEl.innerHTML = `
+        <span class="badge-icon">${cfg.icon}</span>
+        <span class="badge-text">${badgeLabel}</span>
+      `;
+      this.difficultyBadgeEl.title = t(cfg.descKey) || t('difficultySubtitle');
     }
   }
 

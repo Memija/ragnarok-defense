@@ -20,6 +20,9 @@ import {
   getForeignUnitsMode,
   setForeignUnitsMode,
   type ForeignUnitsMode,
+  getDifficultyLevel,
+  setDifficultyLevel,
+  type DifficultyLevel,
   getInfiniteResourcesForLevel,
   setInfiniteResourcesForLevel,
   setInfiniteResourcesForAllLevels,
@@ -151,6 +154,7 @@ export function initUI() {
   let currentSettingsLevel: number | 'all' = 1;
   let updateLevelSettingsUI: () => void = () => {};
   let updateForeignUnitsUI: () => void = () => {};
+  let updateDifficultyUI: () => void = () => {};
   let closeLanguageDropdown: () => void = () => {};
 
   const openSettings = (initialTab?: string) => {
@@ -176,6 +180,7 @@ export function initUI() {
     updateSoundUI();
     updateLevelSettingsUI();
     updateForeignUnitsUI();
+    updateDifficultyUI();
     if (settingsModal) {
       settingsModal.classList.remove('hidden');
       settingsModal.style.pointerEvents = 'auto';
@@ -350,6 +355,7 @@ export function initUI() {
     updateSoundUI();
     updateLevelSettingsUI();
     updateForeignUnitsUI();
+    updateDifficultyUI();
 
     window.dispatchEvent(new CustomEvent('languagechange', { detail: { lang } }));
   };
@@ -454,6 +460,53 @@ export function initUI() {
 
   updateForeignUnitsUI();
   window.addEventListener('foreignunitssettingchanged', updateForeignUnitsUI);
+
+  // Difficulty Level Controls in Settings
+  const difficultyOptions = Array.from(document.querySelectorAll<HTMLButtonElement>('.difficulty-segmented .segmented-opt'));
+  const difficultyDescBanner = document.getElementById('difficulty-desc-banner');
+  const difficultyDescIcon = document.getElementById('difficulty-desc-icon');
+  const difficultyDescText = document.getElementById('difficulty-desc-text');
+
+  const difficultyMeta: Record<DifficultyLevel, { icon: string; descKey: string; badgeClass: string }> = {
+    easy: { icon: '🌿', descKey: 'difficultyEasyDesc', badgeClass: 'is-easy' },
+    normal: { icon: '🛡️', descKey: 'difficultyNormalDesc', badgeClass: 'is-normal' },
+    hard: { icon: '🔥', descKey: 'difficultyHardDesc', badgeClass: 'is-hard' },
+    extra_hard: { icon: '💀', descKey: 'difficultyExtraHardDesc', badgeClass: 'is-extra-hard' }
+  };
+
+  updateDifficultyUI = () => {
+    const difficulty = getDifficultyLevel();
+    const lang = document.body.dataset.lang || localStorage.getItem('ragnarok_lang') || 'en';
+    difficultyOptions.forEach(opt => {
+      const optDiff = opt.dataset.difficulty;
+      const isActive = optDiff === difficulty;
+      opt.classList.toggle('active', isActive);
+      opt.setAttribute('aria-checked', isActive ? 'true' : 'false');
+    });
+
+    const meta = difficultyMeta[difficulty];
+    if (difficultyDescBanner) {
+      difficultyDescBanner.className = `difficulty-desc-banner ${meta.badgeClass}`;
+    }
+    if (difficultyDescIcon) {
+      difficultyDescIcon.textContent = meta.icon;
+    }
+    if (difficultyDescText) {
+      difficultyDescText.textContent = t(meta.descKey, lang);
+    }
+  };
+
+  difficultyOptions.forEach(opt => {
+    opt.addEventListener('click', () => {
+      const diff = (opt.dataset.difficulty || 'normal') as DifficultyLevel;
+      soundManager.playClick();
+      setDifficultyLevel(diff);
+      updateDifficultyUI();
+    });
+  });
+
+  updateDifficultyUI();
+  window.addEventListener('difficultysettingchanged', updateDifficultyUI);
 
   const infiniteCurrencyBadge = document.getElementById('infinite-currency-badge');
 

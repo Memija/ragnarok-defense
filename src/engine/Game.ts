@@ -34,7 +34,7 @@ import { SoundManager } from './SoundManager';
 import { getSavedLoadout, CITY_LEVELS, getDefenderInfo, isCurrencyProducer, isDefenderAllowedInRealm, type DefenderInfo } from './DefenderRegistry';
 import { DEFENDER_ICONS, scopeSvgIds } from './DefenderIcons';
 import { getRealmCurrency, getRealmCurrencyName } from './Currency';
-import { getStartingCurrencyForLevel, getDefaultStartingCurrency, getInfiniteResourcesForLevel, getEffectiveDpr, getNextUnlockedCity } from './GameConfig';
+import { getStartingCurrencyForLevel, getDefaultStartingCurrency, getInfiniteResourcesForLevel, getEffectiveDpr, getNextUnlockedCity, getDifficultyLevel, getDifficultyProfile } from './GameConfig';
 import { EntitySpriteCache } from './EntitySpriteCache';
 import { t } from '../i18n';
 
@@ -694,6 +694,7 @@ export class Game {
 
     window.addEventListener('infiniteresourcessettingchanged', this.handleInfiniteResourcesSettingChange);
     window.addEventListener('levelconfigchanged', this.handleInfiniteResourcesSettingChange);
+    window.addEventListener('difficultysettingchanged', this.handleDifficultySettingChange);
     window.addEventListener('ragnarok-theme-changed', this.handleThemeChange);
   }
 
@@ -794,13 +795,35 @@ export class Game {
     if (this.gameState === 'playing') {
       const isInf = getInfiniteResourcesForLevel(this.level);
       if (isInf) {
-        if (this.spawnGraceTimer > 14000) {
-          this.spawnGraceTimer = 14000;
+        const infGrace = this.getInitialSpawnGraceMs();
+        if (this.spawnGraceTimer > infGrace) {
+          this.spawnGraceTimer = infGrace;
         }
-        if (this.interWaveTimer > 15000) {
-          this.interWaveTimer = 15000;
+        const maxInter = Math.round(15000 * getDifficultyProfile().interWaveMultiplier);
+        if (this.interWaveTimer > maxInter) {
+          this.interWaveTimer = maxInter;
         }
       }
+    }
+  };
+
+  handleDifficultySettingChange = () => {
+    if (this.gameState === 'playing') {
+      if (this.spawnGraceTimer > 0) {
+        const maxGrace = this.getInitialSpawnGraceMs();
+        if (this.spawnGraceTimer > maxGrace) {
+          this.spawnGraceTimer = maxGrace;
+        }
+      }
+      if (this.interWaveTimer > 0 && this.pendingWaveSpawns.length === 0) {
+        const maxInter = this.computeInterWaveDelayMs(this.currentWave);
+        if (this.interWaveTimer > maxInter) {
+          this.interWaveTimer = maxInter;
+        }
+      }
+    }
+    if (this.isPaused) {
+      this.draw();
     }
   };
 
@@ -873,25 +896,37 @@ export class Game {
   }
 
   public computeOrdnanceDamage(baseDamage: number): number {
+    const profile = getDifficultyProfile();
     const assessment = this.getResourceAssessment();
-    const dampen = 1 + this.ordnanceHeat * 0.55 + Math.max(0, assessment.winterDepth - 1.2) * 0.28;
+    const dampen = 1 + (this.ordnanceHeat * 0.55 + Math.max(0, assessment.winterDepth - 1.2) * 0.28) * profile.ordnanceDampenScale;
     return Math.max(45, Math.round(baseDamage / dampen));
   }
 
   public registerOrdnanceCast(heatAmount: number): void {
-    this.ordnanceHeat += heatAmount;
+    const profile = getDifficultyProfile();
+    this.ordnanceHeat += heatAmount * profile.ordnanceDampenScale;
     this.totalOrdnanceCast += 1;
     if (this.interWaveTimer > 4500 && this.ordnanceHeat >= 3.2) {
-      this.interWaveTimer = Math.max(4500, this.interWaveTimer - 2400);
+      this.interWaveTimer = Math.max(4500, this.interWaveTimer - Math.round(2400 * profile.ordnanceDampenScale));
     }
   }
 
   private getWinterOnsetWave(): number {
+    const profile = getDifficultyProfile();
     const clampedLevel = Math.max(1, Math.min(10, this.level));
-    return Math.min(8, 5 + Math.floor(clampedLevel / 3));
+    return Math.min(8, 5 + Math.floor(clampedLevel / 3)) + profile.winterOnsetWaveOffset;
+  }
+
+  private evaluateWinterDepthCurve(scaledWave: number): number {
+    if (scaledWave <= 1) return 0;
+    if (scaledWave <= 2) return (scaledWave - 1) * 0.25;
+    if (scaledWave <= 3) return 0.25 + (scaledWave - 2) * 0.30;
+    if (scaledWave <= 4) return 0.55 + (scaledWave - 3) * 0.40;
+    return 0.95 + (scaledWave - 4) * 0.72 + Math.pow(scaledWave - 4, 1.58) * 0.3;
   }
 
   private getResourceAssessment(forWave?: number): ResourceAssessment {
+    const profile = getDifficultyProfile();
     const wave = Math.max(1, forWave ?? Math.max(1, this.currentWave));
     const isInfinite = getInfiniteResourcesForLevel(this.level);
 
@@ -917,10 +952,11 @@ export class Game {
       this.peakResourcePower = Math.max(this.peakResourcePower, deployedCost);
       const effectiveDeployed = Math.max(deployedCost, this.peakResourcePower * 0.85);
       resourcePressure =
-        1.45 +
-        effectiveDeployed / 1050 +
-        this.ordnanceHeat * 0.45 +
-        this.totalOrdnanceCast * 0.14;
+        (1.45 +
+          effectiveDeployed / 1050 +
+          this.ordnanceHeat * 0.45 +
+          this.totalOrdnanceCast * 0.14) *
+        profile.resourcePressureScale;
     } else {
       const liveWealth = this.sun + deployedCost + producerCount * 95 + this.totalOrdnanceCast * 75;
       this.peakResourcePower = Math.max(this.peakResourcePower, liveWealth);
@@ -928,33 +964,26 @@ export class Game {
       const expectedWealth = defaultStart + (wave - 1) * 145;
       if (effectiveWealth >= expectedWealth) {
         const surplus = (effectiveWealth - expectedWealth) / Math.max(200, defaultStart * 1.3);
-        resourcePressure = Math.pow(surplus, 0.78) * 0.85 + this.ordnanceHeat * 0.32;
+        resourcePressure = (Math.pow(surplus, 0.78) * 0.85 + this.ordnanceHeat * 0.32) * profile.resourcePressureScale;
       } else {
         const deficitRatio = (expectedWealth - effectiveWealth) / Math.max(200, expectedWealth);
-        resourcePressure = -Math.min(0.25, deficitRatio * 0.3) + this.ordnanceHeat * 0.25;
+        resourcePressure = -Math.min(0.25, deficitRatio * 0.3) + this.ordnanceHeat * 0.25 * profile.resourcePressureScale;
       }
     }
 
-    let winterDepth = 0;
-    if (wave === 2) {
-      winterDepth = 0.25;
-    } else if (wave === 3) {
-      winterDepth = 0.55;
-    } else if (wave === 4) {
-      winterDepth = 0.95;
-    } else if (wave >= 5) {
-      winterDepth = 0.95 + (wave - 4) * 0.72 + Math.pow(wave - 4, 1.58) * 0.3;
-    }
+    const scaledWave = 1 + (wave - 1) * profile.winterRampSpeed;
+    let winterDepth = this.evaluateWinterDepthCurve(scaledWave);
 
     if (isInfinite || resourcePressure >= 2.2) {
-      winterDepth += (wave - 1) * (isInfinite ? 0.55 : 0.26);
+      winterDepth += (wave - 1) * (isInfinite ? 0.55 : 0.26) * profile.winterRampSpeed;
     }
 
     const posPressure = Math.max(0, resourcePressure);
     const empowerment =
-      posPressure * 0.48 +
-      winterDepth * 0.56 +
-      Math.max(0, winterDepth - 1.4) * posPressure * 0.22;
+      (posPressure * 0.48 +
+        winterDepth * 0.56 +
+        Math.max(0, winterDepth - 1.4) * posPressure * 0.22) *
+      profile.empowermentScale;
 
     return {
       isInfinite,
@@ -968,21 +997,24 @@ export class Game {
   }
 
   private getInitialSpawnGraceMs(): number {
+    const profile = getDifficultyProfile();
     const isInf = getInfiniteResourcesForLevel(this.level);
     if (isInf) {
-      return 14000;
+      return Math.round(14000 * profile.graceMultiplier);
     }
     const baseGrace = Math.max(25000, 32000 - (this.level - 1) * 750);
     const defaultStart = getDefaultStartingCurrency(this.level);
     const actualStart = Math.max(this.sun, getStartingCurrencyForLevel(this.level));
     if (actualStart > defaultStart * 1.25) {
       const wealthRatio = actualStart / Math.max(100, defaultStart);
-      return Math.max(15000, Math.round(baseGrace / (1 + (wealthRatio - 1) * 0.22)));
+      const adjusted = Math.max(15000, Math.round(baseGrace / (1 + (wealthRatio - 1) * 0.22)));
+      return Math.round(adjusted * profile.graceMultiplier);
     }
-    return baseGrace;
+    return Math.round(baseGrace * profile.graceMultiplier);
   }
 
   private generateWaveSpec(waveNumber: number): WaveSpec {
+    const profile = getDifficultyProfile();
     const clampedLevel = Math.max(1, Math.min(10, this.level));
     const onsetWave = this.getWinterOnsetWave();
     const assessment = this.getResourceAssessment(waveNumber);
@@ -1000,13 +1032,13 @@ export class Game {
       kind = (waveNumber - onsetWave) % 2 === 1 ? 'final' : 'major';
     } else if (waveNumber === onsetWave) {
       kind = 'major';
-    } else if (waveNumber >= 3 && (assessment.isInfinite || assessment.resourcePressure >= 2.6) && waveNumber % 2 === 1) {
+    } else if (waveNumber >= profile.earlyMajorMinWave && (assessment.isInfinite || assessment.resourcePressure >= 2.6) && waveNumber % 2 === 1) {
       kind = 'major';
     }
 
     const resourceCountMult = 1 + Math.min(2.35, Math.max(-0.18, assessment.resourcePressure * 0.27));
     const kindMult = kind === 'final' ? 1.32 : kind === 'major' ? 1.18 : 1.0;
-    const count = Math.min(96, Math.max(3, Math.round(baseline * resourceCountMult * kindMult)));
+    const count = Math.min(96, Math.max(3, Math.round(baseline * resourceCountMult * kindMult * profile.waveCountScale)));
 
     return { waveNumber, count, kind };
   }
@@ -1032,79 +1064,92 @@ export class Game {
   }
 
   private computeSalvoSize(spec: WaveSpec): number {
+    const profile = getDifficultyProfile();
     const assessment = this.getResourceAssessment(spec.waveNumber);
     const extraPressure = assessment.resourcePressure >= 3.2 || assessment.winterDepth >= 3.0 ? 1 : 0;
+    const cap = profile.maxSalvoSize;
     if (spec.kind === 'final') {
-      return Math.min(5, 3 + Math.floor(Math.random() * 3) + extraPressure);
+      return Math.min(cap, 3 + Math.floor(Math.random() * 3) + extraPressure);
     }
     if (spec.kind === 'major') {
-      return Math.min(5, 3 + Math.floor(Math.random() * 2) + extraPressure);
+      return Math.min(cap, 3 + Math.floor(Math.random() * 2) + extraPressure);
+    }
+    if (cap <= 3 && spec.waveNumber <= 2 && !assessment.isInfinite && assessment.resourcePressure < 1.0) {
+      return spec.count >= 6 && Math.random() > 0.5 ? 2 : 1;
     }
     if (spec.waveNumber === 1 && !assessment.isInfinite && assessment.resourcePressure < 1.0) {
-      return spec.count >= 8 && Math.random() > 0.5 ? 3 : 2;
+      return Math.min(cap, spec.count >= 8 && Math.random() > 0.5 ? 3 : 2);
     }
-    return Math.min(5, 2 + extraPressure + (spec.count >= 12 && Math.random() > 0.4 ? 1 : 0));
+    return Math.min(cap, 2 + extraPressure + (spec.count >= 12 && Math.random() > 0.4 ? 1 : 0));
   }
 
   private computeIntraSalvoGapMs(spec: WaveSpec): number {
+    const profile = getDifficultyProfile();
     const assessment = this.getResourceAssessment(spec.waveNumber);
     const haste = 1 + Math.min(0.85, assessment.empowerment * 0.08);
     if (spec.kind === 'final') {
-      return (280 + Math.random() * 320) / haste;
+      return ((280 + Math.random() * 320) / haste) * profile.spawnGapMultiplier;
     }
     if (spec.kind === 'major') {
-      return (340 + Math.random() * 380) / haste;
+      return ((340 + Math.random() * 380) / haste) * profile.spawnGapMultiplier;
     }
-    return (440 + Math.random() * 440) / haste;
+    return ((440 + Math.random() * 440) / haste) * profile.spawnGapMultiplier;
   }
 
   private computeInterSalvoGapMs(spec: WaveSpec): number {
+    const profile = getDifficultyProfile();
     const assessment = this.getResourceAssessment(spec.waveNumber);
     const haste = 1 + Math.min(1.4, assessment.empowerment * 0.12);
+    const gapMult = profile.spawnGapMultiplier;
     if (spec.kind === 'final') {
-      return Math.max(780, (2050 + Math.random() * 600) / haste);
+      return Math.max(780, (2050 + Math.random() * 600) / haste) * gapMult;
     }
     if (spec.kind === 'major') {
-      return Math.max(900, (2450 + Math.random() * 700) / haste);
+      return Math.max(900, (2450 + Math.random() * 700) / haste) * gapMult;
     }
     if (spec.waveNumber === 1) {
-      return Math.max(1500, (4300 + Math.random() * 850) / haste);
+      return Math.max(1500, (4300 + Math.random() * 850) / haste) * gapMult;
     }
     if (spec.waveNumber === 2) {
-      return Math.max(1350, (3800 + Math.random() * 800) / haste);
+      return Math.max(1350, (3800 + Math.random() * 800) / haste) * gapMult;
     }
     const base = Math.max(2400, 3500 - spec.waveNumber * 120);
-    return Math.max(1050, (base + Math.random() * 700) / haste);
+    return Math.max(1050, (base + Math.random() * 700) / haste) * gapMult;
   }
 
   private computeInterWaveDelayMs(completedWave: number): number {
+    const profile = getDifficultyProfile();
     const assessment = this.getResourceAssessment(completedWave + 1);
     const onsetWave = this.getWinterOnsetWave();
     const compress = 1 + Math.min(1.6, Math.max(0, assessment.empowerment - 0.5) * 0.16);
+    const mult = profile.interWaveMultiplier;
     if (completedWave >= onsetWave) {
-      return Math.max(13000, Math.round(34000 / compress));
+      return Math.round(Math.max(13000, Math.round(34000 / compress)) * mult);
     }
-    if (completedWave === 1) return Math.max(18000, Math.round(42000 / compress));
-    if (completedWave === 2) return Math.max(17000, Math.round(40000 / compress));
+    if (completedWave === 1) return Math.round(Math.max(18000, Math.round(42000 / compress)) * mult);
+    if (completedWave === 2) return Math.round(Math.max(17000, Math.round(40000 / compress)) * mult);
     const base = Math.max(33000, 39000 - (this.level - 1) * 400);
-    return Math.max(15000, Math.round(base / compress));
+    return Math.round(Math.max(15000, Math.round(base / compress)) * mult);
   }
 
   private computeStragglerDelayMs(completedWave: number): number {
+    const profile = getDifficultyProfile();
     const assessment = this.getResourceAssessment(completedWave + 1);
     const compress = 1 + Math.min(1.5, Math.max(0, assessment.empowerment - 0.5) * 0.18);
-    return Math.max(9000, Math.round(23000 / compress));
+    return Math.round(Math.max(9000, Math.round(23000 / compress)) * profile.interWaveMultiplier);
   }
 
   private computePostClearDelayMs(completedWave: number): number {
+    const profile = getDifficultyProfile();
     const assessment = this.getResourceAssessment(completedWave + 1);
     const onsetWave = this.getWinterOnsetWave();
     const compress = 1 + Math.min(1.8, Math.max(0, assessment.empowerment - 0.4) * 0.2);
+    const mult = profile.interWaveMultiplier;
     if (completedWave >= onsetWave) {
-      return Math.max(4500, Math.round(11500 / compress));
+      return Math.round(Math.max(4500, Math.round(11500 / compress)) * mult);
     }
-    if (completedWave <= 2) return Math.max(7000, Math.round(14500 / compress));
-    return Math.max(5500, Math.round(12500 / compress));
+    if (completedWave <= 2) return Math.round(Math.max(7000, Math.round(14500 / compress)) * mult);
+    return Math.round(Math.max(5500, Math.round(12500 / compress)) * mult);
   }
 
   private isHeavyEnemyKind(kind: EnemyUnitKind): boolean {
@@ -1154,10 +1199,12 @@ export class Game {
   }
 
   private pickEnemyUnitForWave(spec: WaveSpec, spawnIndex: number): EnemyUnitKind {
+    const profile = getDifficultyProfile();
     const { waveNumber, count, kind } = spec;
     const assessment = this.getResourceAssessment(waveNumber);
     const onsetWave = this.getWinterOnsetWave();
-    const effectiveWave = waveNumber + Math.floor(Math.max(0, assessment.resourcePressure) * 0.85);
+    const pacedWave = Math.max(1, Math.round(1 + (waveNumber - 1) * profile.rosterEscalationSpeed));
+    const effectiveWave = pacedWave + Math.floor(Math.max(0, assessment.resourcePressure) * 0.85);
     const effectiveStage =
       this.level +
       Math.floor(assessment.winterDepth * 1.15) +
@@ -1358,28 +1405,35 @@ export class Game {
   }
 
   private applyFimbulwinterScaling(attacker: Attacker, assessment: ResourceAssessment): void {
+    const profile = getDifficultyProfile();
     const e = Math.max(0, assessment.empowerment);
-    if (e <= 0.05) return;
+    const hasBaseScale =
+      profile.enemyHpMult !== 1 ||
+      profile.enemyDamageMult !== 1 ||
+      profile.enemySpeedMult !== 1;
+    if (e <= 0.05 && !hasBaseScale) return;
 
-    const hpMult = 1 + e * 0.55 + Math.pow(Math.max(0, e - 1.15), 1.75) * 0.4;
-    const dmgMult = 1 + e * 0.36 + Math.pow(Math.max(0, e - 1.4), 1.45) * 0.34;
-    const speedMult = 1 + Math.min(1.4, e * 0.095);
-    const rateDiv = 1 + Math.min(0.9, e * 0.085);
+    const empowerActive = e > 0.05;
+    const hpMult = profile.enemyHpMult * (empowerActive ? (1 + e * 0.55 + Math.pow(Math.max(0, e - 1.15), 1.75) * 0.4) : 1);
+    const dmgMult = profile.enemyDamageMult * (empowerActive ? (1 + e * 0.36 + Math.pow(Math.max(0, e - 1.4), 1.45) * 0.34) : 1);
+    const speedMult = profile.enemySpeedMult * (empowerActive ? (1 + Math.min(1.4, e * 0.095)) : 1);
+    const rateDiv = empowerActive ? (1 + Math.min(0.9, e * 0.085)) : 1;
 
-    attacker.maxHealth = Math.round(attacker.maxHealth * hpMult);
+    attacker.maxHealth = Math.max(10, Math.round(attacker.maxHealth * hpMult));
     attacker.health = attacker.maxHealth;
     attacker.trailHealth = attacker.maxHealth;
     if (attacker.armorThreshold > 0) {
-      attacker.armorThreshold = Math.round(attacker.armorThreshold * hpMult);
+      attacker.armorThreshold = Math.max(1, Math.round(attacker.armorThreshold * hpMult));
     }
 
-    attacker.damage = Math.max(attacker.damage, Math.round(attacker.damage * dmgMult));
+    attacker.damage = Math.max(1, Math.round(attacker.damage * dmgMult));
     attacker.speed = attacker.speed * speedMult;
-    attacker.attackRate = Math.max(460, Math.round(attacker.attackRate / rateDiv));
-
-    attacker.frostResistance = Math.min(0.95, attacker.frostResistance + e * 0.1);
-    attacker.stunResistance = Math.min(0.95, attacker.stunResistance + e * 0.11);
-    attacker.winterTier = e >= 5.5 ? 3 : e >= 2.6 ? 2 : e >= 1.1 ? 1 : 0;
+    if (empowerActive) {
+      attacker.attackRate = Math.max(460, Math.round(attacker.attackRate / rateDiv));
+      attacker.frostResistance = Math.min(0.95, attacker.frostResistance + e * 0.1);
+      attacker.stunResistance = Math.min(0.95, attacker.stunResistance + e * 0.11);
+      attacker.winterTier = e >= 5.5 ? 3 : e >= 2.6 ? 2 : e >= 1.1 ? 1 : 0;
+    }
   }
 
   private addIncomingLaneWarning(row: number, durationMs: number, isHeavy: boolean): void {
@@ -8113,6 +8167,19 @@ export class Game {
       ctx.font = 'bold 13px "Outfit", sans-serif';
       ctx.fillText(statsLine, cx, cy - 3);
 
+      const diffId = getDifficultyLevel();
+      const diffKey = diffId === 'extra_hard'
+        ? 'difficultyExtraHard'
+        : diffId === 'hard'
+        ? 'difficultyHard'
+        : diffId === 'easy'
+        ? 'difficultyEasy'
+        : 'difficultyNormal';
+      const diffLine = t('difficultyBadge').replace('{difficulty}', t(diffKey));
+      ctx.fillStyle = isLight ? '#475569' : 'rgba(148, 163, 184, 0.95)';
+      ctx.font = '600 12px "Outfit", sans-serif';
+      ctx.fillText(diffLine, cx, cy + 17);
+
       // Buttons
       // 1. Retry Button (Left)
       ctx.fillStyle = isLight ? '#dc2626' : 'rgba(183, 28, 28, 0.85)';
@@ -8479,6 +8546,7 @@ export class Game {
     window.removeEventListener('languagechange', this.handleLanguageChange);
     window.removeEventListener('infiniteresourcessettingchanged', this.handleInfiniteResourcesSettingChange);
     window.removeEventListener('levelconfigchanged', this.handleInfiniteResourcesSettingChange);
+    window.removeEventListener('difficultysettingchanged', this.handleDifficultySettingChange);
     window.removeEventListener('ragnarok-theme-changed', this.handleThemeChange);
     const sidebar = document.getElementById('sidebar');
     sidebar?.removeEventListener('click', this.handleSidebarClick);
