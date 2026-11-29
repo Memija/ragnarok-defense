@@ -8,6 +8,20 @@ import type { Game } from './engine/Game';
 import type { MapMenu } from './engine/MapMenu';
 import type { DefenderSelectionModal } from './engine/DefenderSelectionModal';
 
+// Fallback guard if a static host rewrites unknown routes to index.html
+const basePath = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '') || '/';
+const currentPath = window.location.pathname.replace(/\/+$/, '') || '/';
+const isKnownRootRoute =
+  currentPath === basePath ||
+  currentPath === `${basePath === '/' ? '' : basePath}/index.html`;
+
+if (!isKnownRootRoute) {
+  const target404 = `${basePath === '/' ? '' : basePath}/404.html?from=${encodeURIComponent(
+    window.location.pathname + window.location.search
+  )}`;
+  window.location.replace(target404);
+}
+
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d');
 
@@ -17,7 +31,7 @@ const menuCtx = menuCanvas?.getContext('2d');
 const mapCanvas = document.getElementById('map-canvas') as HTMLCanvasElement;
 const mapCtx = mapCanvas?.getContext('2d');
 
-if (ctx && canvas.parentElement && menuCtx && mapCtx) {
+if (isKnownRootRoute && ctx && canvas.parentElement && menuCtx && mapCtx) {
   let mapMenuPromise: Promise<typeof import('./engine/MapMenu')> | null = null;
   const loadMapMenuModule = () => (mapMenuPromise ??= import('./engine/MapMenu'));
 
