@@ -84,7 +84,7 @@ export class Batch {
   build(mats: Record<MatKey, THREE.Material>): THREE.Group {
     const group = new THREE.Group();
     const uvScale: Partial<Record<MatKey, number>> = {
-      stone: 0.26, stoneDark: 0.26, brick: 0.34, basalt: 0.16, rock: 0.16,
+      stone: 0.26, stoneDark: 0.26, brick: 0.34, basalt: 0.32, rock: 0.32,
       slate: 0.45, copper: 0.45, shingle: 0.45, wood: 0.5, woodDark: 0.5
     };
     for (const [key, list] of this.parts) {
@@ -956,7 +956,7 @@ function basin(w: WorldBuild) {
 
 function lavaCliff(w: WorldBuild) {
   const p = w.field.place(0.085, 0.53, 1.5);
-  w.lights.push({ key: 'lava', pos: p.clone().add(new THREE.Vector3(1.5, 1.5, 1)), color: '#ff5414', intensity: 80, distance: 24, flicker: 0.25 });
+  w.lights.push({ key: 'lava', pos: p.clone().add(new THREE.Vector3(1.5, 1.5, 1)), color: '#ff5414', intensity: 60, distance: 22, flicker: 0.25 });
   for (const [px, py] of [[0.05, 0.47], [0.085, 0.525], [0.085, 0.565], [0.098, 0.605]] as Pt[]) {
     w.emitters.push({ kind: 'embers', pos: w.field.place(px, py, 0.3), rate: 3, spread: 0.6, tag: 'lava' });
   }
@@ -1099,17 +1099,21 @@ function scatter(w: WorldBuild, nodes: ReadonlyArray<Pt>) {
   crystalCluster(w, 0.63, 0.07, 5, 0.6, 'crystalCyan', 805);
 }
 
-/** Assemble every architectural set-piece into the build context. */
-export function buildStructures(w: WorldBuild, nodes: ReadonlyArray<Pt>) {
+/** Assemble every architectural set-piece into the build context (yields between set-pieces). */
+export function* buildStructures(w: WorldBuild, nodes: ReadonlyArray<Pt>): Generator<void, void> {
   nidavellir(w);
+  yield;
   ivaldi(w);
   sindri(w);
   waterwheel(w);
+  yield;
   quarry(w);
   dvalin(w);
+  yield;
   viaduct(w);
   trainCars(w);
   sentinels(w);
+  yield;
   basin(w);
   lavaCliff(w);
   camp(w);
@@ -1127,6 +1131,8 @@ export function buildStructures(w: WorldBuild, nodes: ReadonlyArray<Pt>) {
   w.emitters.push({ kind: 'sparkle', pos: w.field.place(0.595, 0.3, 2.2), rate: 5, spread: 2.0, tag: 'crystal' });
   w.anchors.crystal = toMap(...(w.field.place(0.595, 0.3, 1.5).toArray() as [number, number, number]));
   zone(w, 0.595, 0.305, 0.05);
+  yield;
   towns(w);
+  yield;
   scatter(w, nodes);
 }

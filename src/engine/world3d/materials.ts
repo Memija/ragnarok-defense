@@ -12,7 +12,7 @@ function makeCanvas(size: number): [HTMLCanvasElement, CanvasRenderingContext2D]
 }
 
 /** Dressed dwarven ashlar masonry: staggered blocks, mortar joints, chisel bevels & grain. */
-function makeMasonryCanvas(): HTMLCanvasElement {
+function* makeMasonryCanvas(): Generator<void, HTMLCanvasElement> {
   const S = 512;
   const [c, ctx] = makeCanvas(S);
   const img = ctx.createImageData(S, S);
@@ -39,6 +39,7 @@ function makeMasonryCanvas(): HTMLCanvasElement {
     }
   }
   for (let y = 0; y < S; y++) {
+    if ((y & 15) === 15) yield;
     const r = Math.floor(y / rowH);
     const ly = y - r * rowH;
     const yd = Math.min(ly, rowH - ly);
@@ -73,15 +74,17 @@ function makeMasonryCanvas(): HTMLCanvasElement {
 }
 
 /** Natural cavern rock: layered fbm, mineral flecks & hairline cracks. */
-function makeRockCanvas(): HTMLCanvasElement {
-  const S = 512;
+function* makeRockCanvas(): Generator<void, HTMLCanvasElement> {
+  // 256² tile (4× cheaper than 512²); UVs sample it at twice the rate so on-screen detail is unchanged
+  const S = 256;
   const [c, ctx] = makeCanvas(S);
   const img = ctx.createImageData(S, S);
   for (let y = 0; y < S; y++) {
+    if ((y & 31) === 31) yield;
     for (let x = 0; x < S; x++) {
-      let v = 0.78 + fbm(x / 64, y / 64, 5, 101, 8) * 0.22 + fbm(x / 12, y / 12, 3, 103, 512 / 12) * 0.08;
-      v += vnoise(x / 2.2, y / 2.2, 107) * 0.04;
-      const fleck = vnoise(x / 3.1, y / 3.1, 109);
+      let v = 0.78 + fbm(x / 32, y / 32, 5, 101, 8) * 0.22 + fbm(x / 8, y / 8, 3, 103, 32) * 0.08;
+      v += vnoise(x / 1.4, y / 1.4, 107) * 0.04;
+      const fleck = vnoise(x / 1.6, y / 1.6, 109);
       if (fleck > 0.82) v += 0.12;
       const i4 = (y * S + x) * 4;
       const g = Math.max(0, Math.min(255, v * 235));
@@ -97,13 +100,13 @@ function makeRockCanvas(): HTMLCanvasElement {
     let x = rand(k * 3.1) * S;
     let y = rand(k * 5.7) * S;
     let a = rand(k * 9.9) * Math.PI * 2;
-    ctx.lineWidth = 0.8 + rand(k * 2.2) * 1.4;
+    ctx.lineWidth = 0.5 + rand(k * 2.2) * 0.8;
     ctx.beginPath();
     ctx.moveTo(x, y);
     for (let s = 0; s < 14; s++) {
       a += (rand(k * 31 + s) - 0.5) * 1.1;
-      x += Math.cos(a) * 9;
-      y += Math.sin(a) * 9;
+      x += Math.cos(a) * 4.5;
+      y += Math.sin(a) * 4.5;
       ctx.lineTo(x, y);
     }
     ctx.stroke();
@@ -138,13 +141,14 @@ function makeShingleCanvas(): HTMLCanvasElement {
 }
 
 /** Weathered timber planks with grain. */
-function makePlankCanvas(): HTMLCanvasElement {
+function* makePlankCanvas(): Generator<void, HTMLCanvasElement> {
   const S = 256;
   const [c, ctx] = makeCanvas(S);
   const img = ctx.createImageData(S, S);
   const planks: number[] = [];
   for (let x = 0; x < S; x += 26 + Math.floor(rand(x) * 22)) planks.push(x);
   for (let y = 0; y < S; y++) {
+    if ((y & 15) === 15) yield;
     for (let x = 0; x < S; x++) {
       let pi = 0;
       for (let i = 0; i < planks.length; i++) if (x >= planks[i]) pi = i;
@@ -181,11 +185,13 @@ export interface WorldTextures {
   plank: THREE.Texture; plankBump: THREE.Texture;
 }
 
-export function createTextures(): WorldTextures {
-  const m = makeMasonryCanvas();
-  const r = makeRockCanvas();
+/** Generates all procedural textures, yielding between row bands so the page never stalls. */
+export function* createTexturesSteps(): Generator<void, WorldTextures> {
+  const m = yield* makeMasonryCanvas();
+  const r = yield* makeRockCanvas();
   const s = makeShingleCanvas();
-  const p = makePlankCanvas();
+  yield;
+  const p = yield* makePlankCanvas();
   return {
     masonry: tex(m, true), masonryBump: tex(m, false),
     rock: tex(r, true), rockBump: tex(r, false),
@@ -225,7 +231,7 @@ export function createMaterials(t: WorldTextures): Record<MatKey, THREE.Material
     crystalViolet: std({ color: '#c9a2f5', emissive: '#8a3ee8', emissiveIntensity: 1.4, roughness: 0.15, metalness: 0.2 }),
     crystalGold: std({ color: '#ffd98a', emissive: '#e8960e', emissiveIntensity: 1.1, roughness: 0.2, metalness: 0.4 }),
     mushViolet: std({ color: '#b98ae6', emissive: '#7a2fe0', emissiveIntensity: 0.75, roughness: 0.55 }),
-    mushCyan: std({ color: '#8fd9e8', emissive: '#139fd0', emissiveIntensity: 0.75, roughness: 0.55 }),
+    mushCyan: std({ color: '#62b9cc', emissive: '#139fd0', emissiveIntensity: 0.75, roughness: 0.55 }),
     stem: std({ color: '#cbbfae', emissive: '#1e1830', emissiveIntensity: 0.3, roughness: 0.8 }),
     rune: new THREE.MeshBasicMaterial({ color: hdr(2.4, 0.95, 4.6) }),
     ember: new THREE.MeshBasicMaterial({ color: hdr(4.0, 1.2, 0.2) })
@@ -328,8 +334,8 @@ export function createLavaMaterial(): THREE.ShaderMaterial {
         float t = uTime;
         float n = snoise(vec2(across * 3.0, along * 0.7 - t * 0.22));
         float crust = smoothstep(0.15, 0.7, snoise(vec2(across * 7.0 + 2.0, along * 1.6 - t * 0.1)));
-        vec3 hot = vec3(6.0, 2.0, 0.3);
-        vec3 warm = vec3(1.8, 0.35, 0.05);
+        vec3 hot = vec3(3.4, 1.15, 0.18);
+        vec3 warm = vec3(1.25, 0.26, 0.04);
         vec3 col = mix(hot, warm, smoothstep(-0.4, 0.8, n));
         col = mix(col, vec3(0.06, 0.025, 0.02), crust * (0.85 - edge * 0.35));
         col *= uHeat * (0.85 + 0.15 * sin(t * 2.3 + along));

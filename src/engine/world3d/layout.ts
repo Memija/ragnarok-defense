@@ -185,57 +185,65 @@ export function sampleTerrain(px: number, py: number, s: TerrainSample): Terrain
   const spur = ridged(u * 3.3, v * 3.3, 4, 31);
   h += Math.max(0, spur - 0.6) * 8.5;
 
-  // Cavern walls framing the realm
-  const topEdge = py + fbm(u * 3.2, 7.1, 3, 41) * 0.05;
-  const tw = smooth(0.17, -0.08, topEdge);
-  const leftEdge = px + fbm(3.3, v * 4.2, 3, 47) * 0.025;
-  const lw = smooth(0.085, -0.06, leftEdge);
-  const rightEdge = px + fbm(9.1, v * 4.0, 3, 59) * 0.022;
-  const rw = smooth(0.955, 1.08, rightEdge);
-  h += tw * tw * (15 + fbm(u * 4.4, v * 4.4, 4, 43) * 6 + ridged(u * 7, v * 7, 3, 44) * 4);
-  h += lw * lw * (15 + fbm(u * 5, v * 5, 3, 53) * 5);
-  h += rw * rw * (14 + fbm(u * 5, v * 5, 3, 57) * 5);
+  // Cavern walls framing the realm (noise only evaluated where a wall can actually rise)
+  let tw = 0, lw = 0, rw = 0;
+  if (py < 0.225) {
+    tw = smooth(0.17, -0.08, py + fbm(u * 3.2, 7.1, 3, 41) * 0.05);
+    if (tw > 0) h += tw * tw * (15 + fbm(u * 4.4, v * 4.4, 4, 43) * 6 + ridged(u * 7, v * 7, 3, 44) * 4);
+  }
+  if (px < 0.115) {
+    lw = smooth(0.085, -0.06, px + fbm(3.3, v * 4.2, 3, 47) * 0.025);
+    if (lw > 0) h += lw * lw * (15 + fbm(u * 5, v * 5, 3, 53) * 5);
+  }
+  if (px > 0.93) {
+    rw = smooth(0.955, 1.08, px + fbm(9.1, v * 4.0, 3, 59) * 0.022);
+    if (rw > 0) h += rw * rw * (14 + fbm(u * 5, v * 5, 3, 57) * 5);
+  }
   s.wall = Math.max(tw, lw, rw);
 
   // Dvalin's mountain on the eastern flank
-  const md = Math.hypot((px - 0.995) / 0.125, (py - 0.53) / 0.23) + fbm(u * 4, v * 4, 3, 61) * 0.16;
-  const m = smooth(1.05, 0.22, md);
-  h += m * (9.5 + ridged(u * 5.5, v * 5.5, 4, 67) * 4.5);
+  const mdRaw = Math.hypot((px - 0.995) / 0.125, (py - 0.53) / 0.23);
+  let m = 0;
+  if (mdRaw < 1.22) {
+    m = smooth(1.05, 0.22, mdRaw + fbm(u * 4, v * 4, 3, 61) * 0.16);
+    if (m > 0) h += m * (9.5 + ridged(u * 5.5, v * 5.5, 4, 67) * 4.5);
+  }
   s.mountain = m;
 
   // Nidavellir citadel plateau
-  const pd = Math.hypot((px - 0.2) / 0.168, (py - 0.335) / 0.172);
-  const pm = smooth(1.0, 0.78, pd);
-  h = lerp(h, 3.3 + fbm(u * 22, v * 22, 2, 71) * 0.1, pm);
+  const pm = smooth(1.0, 0.78, Math.hypot((px - 0.2) / 0.168, (py - 0.335) / 0.172));
+  if (pm > 0) h = lerp(h, 3.3 + fbm(u * 22, v * 22, 2, 71) * 0.1, pm);
   s.plateau = pm;
 
   // Sindri's forge yard
-  const fd = Math.hypot((px - 0.715) / 0.09, (py - 0.665) / 0.105);
-  const fm = smooth(1.0, 0.68, fd);
-  h = lerp(h, 1.95 + fbm(u * 20, v * 20, 2, 73) * 0.08, fm);
+  const fm = smooth(1.0, 0.68, Math.hypot((px - 0.715) / 0.09, (py - 0.665) / 0.105));
+  if (fm > 0) h = lerp(h, 1.95 + fbm(u * 20, v * 20, 2, 73) * 0.08, fm);
   s.yard = fm;
 
   // Jarnsmida terraced quarry pit
-  const qdx = (px - QUARRY.px) * MAP_W;
-  const qdz = ((py - QUARRY.py) * MAP_SH) / SIN_P;
   const R = QUARRY.r;
-  const qr = Math.hypot(qdx, qdz) + fbm(u * 7, v * 7, 3, 75) * 0.45;
-  h += smooth(R * 1.5, R * 1.02, qr) * smooth(R * 0.9, R * 1.02, qr) * 1.1;
-  if (qr < R * 1.02) {
-    const t = Math.max(0, 1 - qr / R);
-    const k = t * 6;
-    const lvl = Math.floor(k) + smooth(0.74, 1.0, k - Math.floor(k));
-    const pit = 2.9 - lvl * 1.35;
-    h = lerp(h, pit, smooth(R * 1.02, R * 0.95, qr));
+  const qRaw = Math.hypot((px - QUARRY.px) * MAP_W, ((py - QUARRY.py) * MAP_SH) / SIN_P);
+  s.quarry = 0;
+  if (qRaw < R * 1.5 + 0.5) {
+    const qr = qRaw + fbm(u * 7, v * 7, 3, 75) * 0.45;
+    h += smooth(R * 1.5, R * 1.02, qr) * smooth(R * 0.9, R * 1.02, qr) * 1.1;
+    if (qr < R * 1.02) {
+      const t = Math.max(0, 1 - qr / R);
+      const k = t * 6;
+      const lvl = Math.floor(k) + smooth(0.74, 1.0, k - Math.floor(k));
+      h = lerp(h, 2.9 - lvl * 1.35, smooth(R * 1.02, R * 0.95, qr));
+    }
+    s.quarry = smooth(R * 1.1, R * 0.92, qr);
   }
-  s.quarry = smooth(R * 1.1, R * 0.92, qr);
 
   // Lower cavern basin beneath Andvari's falls
-  const cliffY = 0.682 + fbm(u * 5, 3.7, 3, 79) * 0.016;
-  const xm = smooth(0.15, 0.21, px) * smooth(0.585, 0.52, px);
-  const bm = smooth(cliffY, cliffY + 0.09, py) * xm;
-  h = lerp(h, -6.2 + fbm(u * 6, v * 6, 3, 83) * 0.55, bm);
-  s.basin = bm;
+  s.basin = 0;
+  if (py > 0.665 && px > 0.15 && px < 0.585) {
+    const cliffY = 0.682 + fbm(u * 5, 3.7, 3, 79) * 0.016;
+    const bm = smooth(cliffY, cliffY + 0.09, py) * smooth(0.15, 0.21, px) * smooth(0.585, 0.52, px);
+    if (bm > 0) h = lerp(h, -6.2 + fbm(u * 6, v * 6, 3, 83) * 0.55, bm);
+    s.basin = bm;
+  }
 
   // Molten fissure
   nearestOnFlow(px, py, LAVA, hitA);

@@ -366,7 +366,8 @@ if (isKnownRootRoute && ctx && canvas.parentElement && menuCtx && mapCtx) {
     requestAnimationFrame(() => {
       const warmChunks = () => {
         SoundManager.getInstance().warmUp();
-        void loadMapMenuModule();
+        // Pre-forge the 3D Svartalfheim world in idle time so the realm map opens instantly
+        void loadMapMenuModule().then(({ MapMenu: MapMenuClass }) => MapMenuClass.prewarmWorld());
         void loadRegistryModule();
         void getDefenderModal();
         void loadGameModule();

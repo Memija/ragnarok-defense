@@ -85,95 +85,9 @@ interface WorldToast {
   maxAge: number;
 }
 
-export class MapMenu {
-  canvas: HTMLCanvasElement;
-  ctx: CanvasRenderingContext2D;
-  realmId: string;
-  onSelectCity: (city: string) => void;
-  animationId: number = 0;
-  isActive: boolean = false;
-  isPaused: boolean = false;
-
-  private static emberSpriteCache = new Map<string, HTMLCanvasElement>();
-  private wrapCache = new Map<string, string[][]>();
-
-  // Fully procedural real-time 3D Svartalfheim world (no background images)
-  private world3d: SvartalfheimWorld3D | null = null;
-
-  // Offscreen render caches (cleared on stop() or resize/theme/lang change)
-  private cachedVignette: { canvas: HTMLCanvasElement; key: string } | null = null;
-  private cachedBanner: { canvas: HTMLCanvasElement; key: string; x: number; y: number; w: number; h: number; pad: number } | null = null;
-  private cachedCard: { canvas: HTMLCanvasElement; key: string; cardW: number; cardH: number; boxY: number; boxH: number; pad: number } | null = null;
-  private cachedPedestalSprites = new Map<string, { canvas: HTMLCanvasElement; w: number; h: number; ox: number; oy: number }>();
-  private cachedCrestBaseSprites = new Map<string, { canvas: HTMLCanvasElement; size: number; hasStaticInterior: boolean }>();
-  private cachedBadgeSprites = new Map<string, { canvas: HTMLCanvasElement; w: number; h: number }>();
-  private cachedPlaqueSprites = new Map<string, { canvas: HTMLCanvasElement; plaqueW: number; plaqueH: number; pad: number }>();
-  private static glowSprites = new Map<string, HTMLCanvasElement>();
-
-  private clearRenderCaches() {
-    this.cachedVignette = null;
-    this.cachedBanner = null;
-    this.cachedCard = null;
-    this.cachedPedestalSprites.clear();
-    this.cachedCrestBaseSprites.clear();
-    this.cachedBadgeSprites.clear();
-    this.cachedPlaqueSprites.clear();
-  }
-
-  private static getSoftGlowSprite(key: string, c0: string, c1: string, stop1: number): HTMLCanvasElement {
-    let sprite = MapMenu.glowSprites.get(key);
-    if (sprite) return sprite;
-    sprite = document.createElement('canvas');
-    sprite.width = 128;
-    sprite.height = 128;
-    const sctx = sprite.getContext('2d')!;
-    const grad = sctx.createRadialGradient(64, 64, 4, 64, 64, 64);
-    grad.addColorStop(0, c0);
-    grad.addColorStop(stop1, c1);
-    grad.addColorStop(1, 'rgba(0,0,0,0)');
-    sctx.fillStyle = grad;
-    sctx.fillRect(0, 0, 128, 128);
-    MapMenu.glowSprites.set(key, sprite);
-    return sprite;
-  }
-
-  private drawScreenAtmosphere(ctx: CanvasRenderingContext2D, w: number, h: number, isLight: boolean) {
-    const key = `${w}|${h}|${isLight ? 1 : 0}`;
-    if (!this.cachedVignette || this.cachedVignette.key !== key) {
-      const off = document.createElement('canvas');
-      off.width = Math.max(1, Math.ceil(w));
-      off.height = Math.max(1, Math.ceil(h));
-      const vctx = off.getContext('2d')!;
-
-      const cx = w * 0.5;
-      const cy = h * 0.48;
-      const maxR = Math.hypot(w, h) * 0.58;
-      const vig = vctx.createRadialGradient(cx, cy, maxR * 0.54, cx, cy, maxR);
-      if (!isLight) {
-        vig.addColorStop(0, 'rgba(6, 4, 3, 0)');
-        vig.addColorStop(0.76, 'rgba(6, 4, 3, 0.14)');
-        vig.addColorStop(1, 'rgba(4, 3, 2, 0.48)');
-      } else {
-        vig.addColorStop(0, 'rgba(69, 26, 3, 0)');
-        vig.addColorStop(0.80, 'rgba(69, 26, 3, 0.05)');
-        vig.addColorStop(1, 'rgba(69, 26, 3, 0.20)');
-      }
-      vctx.fillStyle = vig;
-      vctx.fillRect(0, 0, w, h);
-
-      const topScrim = vctx.createLinearGradient(0, 0, 0, 86);
-      topScrim.addColorStop(0, isLight ? 'rgba(69, 26, 3, 0.18)' : 'rgba(6, 4, 3, 0.54)');
-      topScrim.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      vctx.fillStyle = topScrim;
-      vctx.fillRect(0, 0, w, 86);
-
-      this.cachedVignette = { canvas: off, key };
-    }
-    ctx.drawImage(this.cachedVignette.canvas, 0, 0, w, h);
-  }
-
-  // Richly detailed locations ordered strictly by campaign difficulty (Level 1 to 7)
-  locations: LocationNode[] = [
+/** Svartalfheim strongholds ordered strictly by campaign difficulty (Level 1 to 7). */
+function createSvartalfheimLocations(): LocationNode[] {
+  return [
     {
       id: 'althjofs-wheel',
       name: "Althjof's Wheel",
@@ -300,6 +214,107 @@ export class MapMenu {
       accentColor: '#ffd700', secondaryColor: '#b45309'
     }
   ];
+}
+
+export class MapMenu {
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+  realmId: string;
+  onSelectCity: (city: string) => void;
+  animationId: number = 0;
+  isActive: boolean = false;
+  isPaused: boolean = false;
+
+  private static emberSpriteCache = new Map<string, HTMLCanvasElement>();
+  private wrapCache = new Map<string, string[][]>();
+
+  // Fully procedural real-time 3D Svartalfheim world (no background images)
+  private world3d: SvartalfheimWorld3D | null = null;
+  private worldAnchorsApplied = false;
+
+  // Offscreen render caches (cleared on stop() or resize/theme/lang change)
+  private cachedVignette: { canvas: HTMLCanvasElement; key: string } | null = null;
+  private cachedBanner: { canvas: HTMLCanvasElement; key: string; x: number; y: number; w: number; h: number; pad: number } | null = null;
+  private cachedCard: { canvas: HTMLCanvasElement; key: string; cardW: number; cardH: number; boxY: number; boxH: number; pad: number } | null = null;
+  private cachedPedestalSprites = new Map<string, { canvas: HTMLCanvasElement; w: number; h: number; ox: number; oy: number }>();
+  private cachedCrestBaseSprites = new Map<string, { canvas: HTMLCanvasElement; size: number; hasStaticInterior: boolean }>();
+  private cachedBadgeSprites = new Map<string, { canvas: HTMLCanvasElement; w: number; h: number }>();
+  private cachedPlaqueSprites = new Map<string, { canvas: HTMLCanvasElement; plaqueW: number; plaqueH: number; pad: number }>();
+  private static glowSprites = new Map<string, HTMLCanvasElement>();
+
+  private clearRenderCaches() {
+    this.cachedVignette = null;
+    this.cachedBanner = null;
+    this.cachedCard = null;
+    this.cachedPedestalSprites.clear();
+    this.cachedCrestBaseSprites.clear();
+    this.cachedBadgeSprites.clear();
+    this.cachedPlaqueSprites.clear();
+  }
+
+  private static getSoftGlowSprite(key: string, c0: string, c1: string, stop1: number): HTMLCanvasElement {
+    let sprite = MapMenu.glowSprites.get(key);
+    if (sprite) return sprite;
+    sprite = document.createElement('canvas');
+    sprite.width = 128;
+    sprite.height = 128;
+    const sctx = sprite.getContext('2d')!;
+    const grad = sctx.createRadialGradient(64, 64, 4, 64, 64, 64);
+    grad.addColorStop(0, c0);
+    grad.addColorStop(stop1, c1);
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    sctx.fillStyle = grad;
+    sctx.fillRect(0, 0, 128, 128);
+    MapMenu.glowSprites.set(key, sprite);
+    return sprite;
+  }
+
+  private drawScreenAtmosphere(ctx: CanvasRenderingContext2D, w: number, h: number, isLight: boolean) {
+    const key = `${w}|${h}|${isLight ? 1 : 0}`;
+    if (!this.cachedVignette || this.cachedVignette.key !== key) {
+      const off = document.createElement('canvas');
+      off.width = Math.max(1, Math.ceil(w));
+      off.height = Math.max(1, Math.ceil(h));
+      const vctx = off.getContext('2d')!;
+
+      const cx = w * 0.5;
+      const cy = h * 0.48;
+      const maxR = Math.hypot(w, h) * 0.58;
+      const vig = vctx.createRadialGradient(cx, cy, maxR * 0.54, cx, cy, maxR);
+      if (!isLight) {
+        vig.addColorStop(0, 'rgba(6, 4, 3, 0)');
+        vig.addColorStop(0.76, 'rgba(6, 4, 3, 0.14)');
+        vig.addColorStop(1, 'rgba(4, 3, 2, 0.48)');
+      } else {
+        vig.addColorStop(0, 'rgba(69, 26, 3, 0)');
+        vig.addColorStop(0.80, 'rgba(69, 26, 3, 0.05)');
+        vig.addColorStop(1, 'rgba(69, 26, 3, 0.20)');
+      }
+      vctx.fillStyle = vig;
+      vctx.fillRect(0, 0, w, h);
+
+      const topScrim = vctx.createLinearGradient(0, 0, 0, 86);
+      topScrim.addColorStop(0, isLight ? 'rgba(69, 26, 3, 0.18)' : 'rgba(6, 4, 3, 0.54)');
+      topScrim.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      vctx.fillStyle = topScrim;
+      vctx.fillRect(0, 0, w, 86);
+
+      this.cachedVignette = { canvas: off, key };
+    }
+    ctx.drawImage(this.cachedVignette.canvas, 0, 0, w, h);
+  }
+
+  // Richly detailed locations ordered strictly by campaign difficulty (Level 1 to 7)
+  locations: LocationNode[] = createSvartalfheimLocations();
+
+  /**
+   * Start forging the 3D realm quietly in idle time (e.g. while the player is on the main menu),
+   * so the map opens instantly with the living world already built.
+   */
+  static prewarmWorld() {
+    const world = SvartalfheimWorld3D.get(createSvartalfheimLocations().map(l => [l.px, l.py] as [number, number]));
+    world?.buildInBackground();
+  }
 
   hoveredCity: LocationNode | null = null;
   lastHoveredCityId: string | null = null;
@@ -719,10 +734,16 @@ export class MapMenu {
     return this.getFrontierCity();
   }
 
-  /** Boot (or reuse) the shared real-time 3D world and glue interactive landmarks to its real geometry. */
+  /** Boot (or reuse) the shared real-time 3D world; it forges itself incrementally over a few frames. */
   private initWorld3D() {
     this.world3d = SvartalfheimWorld3D.get(this.locations.map(l => [l.px, l.py] as [number, number]));
-    if (!this.world3d) return;
+    this.worldAnchorsApplied = false;
+  }
+
+  /** Glue interactive landmarks to the real 3D geometry once the world has finished building. */
+  private applyWorldAnchors() {
+    if (!this.world3d || !this.world3d.ready || this.worldAnchorsApplied) return;
+    this.worldAnchorsApplied = true;
     const anchorFor: Partial<Record<WorldLandmark['id'], string>> = {
       lava_vein: 'lava',
       mushroom_grove: 'mushroom',
@@ -1366,15 +1387,15 @@ export class MapMenu {
         }
       )
       : null;
-    if (worldFrame) {
+    const reveal = worldFrame && this.world3d ? this.world3d.reveal : 0;
+    if (reveal < 1) this.drawWorldBackdrop(ctx, w, h, time, isLight, !this.world3d || this.world3d.ready);
+    if (worldFrame && reveal > 0) {
+      ctx.save();
+      ctx.globalAlpha = reveal;
       ctx.drawImage(worldFrame, 0, 0, w, h);
-    } else {
-      const fb = ctx.createLinearGradient(0, 0, 0, h);
-      fb.addColorStop(0, isLight ? '#c8b89a' : '#14110f');
-      fb.addColorStop(1, isLight ? '#8c7a5b' : '#090706');
-      ctx.fillStyle = fb;
-      ctx.fillRect(0, 0, w, h);
+      ctx.restore();
     }
+    this.applyWorldAnchors();
 
     ctx.save();
     ctx.translate(cx + cam.panX, cy + cam.panY);
@@ -1463,6 +1484,24 @@ export class MapMenu {
     this.drawMapControls(ctx, w, h, isLight);
   }
 
+
+  /** Cavern backdrop shown while the 3D world forges (and as a fallback without WebGL). */
+  private drawWorldBackdrop(ctx: CanvasRenderingContext2D, w: number, h: number, time: number, isLight: boolean, loaded: boolean) {
+    const g = ctx.createRadialGradient(w * 0.5, h * 0.55, 0, w * 0.5, h * 0.55, Math.hypot(w, h) * 0.6);
+    g.addColorStop(0, isLight ? '#cdb48c' : '#1a1714');
+    g.addColorStop(1, isLight ? '#8f7653' : '#070605');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    if (loaded) return;
+    // Gentle breathing forge-glow while the world is being built
+    const glow = MapMenu.getSoftGlowSprite('gate', 'rgba(251, 191, 36, 1)', 'rgba(217, 119, 6, 0.34)', 0.55);
+    ctx.save();
+    ctx.globalCompositeOperation = isLight ? 'source-over' : 'lighter';
+    ctx.globalAlpha = (isLight ? 0.12 : 0.1) * (0.7 + Math.sin(time * 2.4) * 0.3);
+    const r = Math.min(w, h) * 0.45;
+    ctx.drawImage(glow, w * 0.5 - r, h * 0.55 - r, r * 2, r * 2);
+    ctx.restore();
+  }
 
   private drawLandmarkIndicators(ctx: CanvasRenderingContext2D, w: number, h: number, time: number, isLight: boolean) {
     const tau = Math.PI * 2;

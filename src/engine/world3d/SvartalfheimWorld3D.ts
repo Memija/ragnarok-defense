@@ -11,8 +11,8 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { createTextures, createMaterials, createWaterMaterial, createLavaMaterial } from './materials';
-import { buildTerrain, buildWaterGeometry, worldRibbon } from './terrain';
+import { createTexturesSteps, createMaterials, createWaterMaterial, createLavaMaterial } from './materials';
+import { buildTerrainSteps, buildWaterGeometry, worldRibbon } from './terrain';
 import { buildStructures, Batch, type WorldBuild, type EmitterSpec, type AnimRefs } from './structures';
 import { ParticlePool } from './particles';
 import { MAP_W, SIN_P, COS_P, toWorld, type Pt } from './layout';
@@ -49,6 +49,16 @@ interface LiveEmitter extends EmitterSpec { acc: number }
 
 const lerpColor = (out: THREE.Color, a: THREE.Color, b: THREE.Color, t: number) => out.copy(a).lerp(b, t);
 
+/** Dark (cavern night) → Light (sunlit cavern) palette, allocated once. */
+const THEME = {
+  hemiSky: [new THREE.Color('#4a5a7a'), new THREE.Color('#fff2da')],
+  hemiGround: [new THREE.Color('#21170f'), new THREE.Color('#8a6a44')],
+  sun: [new THREE.Color('#a8bfff'), new THREE.Color('#ffe9c4')],
+  fog: [new THREE.Color('#0b1119'), new THREE.Color('#d6c09a')],
+  deep: [new THREE.Color('#042531'), new THREE.Color('#145f6e')],
+  shallow: [new THREE.Color('#1597ab'), new THREE.Color('#4cbfc6')]
+} as const;
+
 export class SvartalfheimWorld3D {
   private static instance: SvartalfheimWorld3D | null = null;
   private static failed = false;
@@ -68,7 +78,12 @@ export class SvartalfheimWorld3D {
   }
 
   readonly canvas: HTMLCanvasElement;
-  readonly anchors: Record<string, Pt>;
+  /** Map-space anchors of built landmarks (filled once the world is ready). */
+  anchors: Record<string, Pt> = {};
+  /** True once the world is fully built, shaders are compiled and frames can be shown. */
+  ready = false;
+  private revealT = 0;
+  private readyAt = 0;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly camera: THREE.OrthographicCamera;
@@ -81,14 +96,18 @@ export class SvartalfheimWorld3D {
   private readonly emitters: LiveEmitter[] = [];
   private readonly fx: ParticlePool;
   private readonly smoke: ParticlePool;
-  private readonly glow: ParticlePool;
-  private readonly mats: Record<string, THREE.Material>;
-  private readonly water: THREE.ShaderMaterial;
-  private readonly falls: THREE.ShaderMaterial;
-  private readonly lava: THREE.ShaderMaterial;
-  private readonly anim: Partial<AnimRefs>;
-  private readonly trainLen: number;
-  private readonly trainCum: number[];
+  private glow!: ParticlePool;
+  private mats!: Record<string, THREE.Material>;
+  private water!: THREE.ShaderMaterial;
+  private falls!: THREE.ShaderMaterial;
+  private lava!: THREE.ShaderMaterial;
+  private anim: Partial<AnimRefs> = {};
+  private trainLen = 1;
+  private trainCum: number[] = [0];
+  private job: Generator<void, void> | null;
+  private compiling = false;
+  private idleScheduled = false;
+  private readonly buildStart = performance.now();
   private trainS = 0;
   private trainDir = 1;
   private trainWait = 0;
@@ -103,7 +122,7 @@ export class SvartalfheimWorld3D {
   private engineSmokeAcc = 0;
   private lost = false;
   private sizeKey = '';
-  private readonly tmpColor = new THREE.Color();
+  private readonly tmpVec = new THREE.Vector3();
 
   private constructor(nodes: ReadonlyArray<Pt>) {
     this.canvas = document.createElement('canvas');
@@ -119,13 +138,54 @@ export class SvartalfheimWorld3D {
     this.fog = new THREE.Fog('#0b1119', 182, 300);
     this.scene.fog = this.fog;
     this.scene.background = new THREE.Color('#0b1119');
+
+    // Lighting rig
+    this.hemi = new THREE.HemisphereLight('#3d4c68', '#1a120c', 0.6);
+    this.sun = new THREE.DirectionalLight('#9fb9ff', 1.0);
+    this.sun.position.set(-38, 82, 10);
+    this.sun.target.position.set(0, 0, 0);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    const sc = this.sun.shadow.camera;
+    sc.left = -72; sc.right = 72; sc.top = 62; sc.bottom = -62; sc.near = 10; sc.far = 240;
+    this.sun.shadow.bias = -0.0005;
+    this.sun.shadow.normalBias = 0.05;
+    this.scene.add(this.hemi, this.sun, this.sun.target);
+
+    this.smoke = new ParticlePool(900, false);
+    this.fx = new ParticlePool(2400, true);
+    this.scene.add(this.smoke.points, this.fx.points);
+
+    // Camera & post-processing
+    this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 600);
+    this.camera.position.set(0, CAM_DIST * SIN_P, CAM_DIST * COS_P);
+    this.camera.lookAt(0, 0, 0);
+    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+    this.composer = new EffectComposer(this.renderer, rt);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6, 0.45, 0.9);
+    this.composer.addPass(this.bloom);
+    this.composer.addPass(new OutputPass());
+
+    // The heavy world generation runs incrementally across frames so opening the map never freezes
+    this.job = this.buildSteps(nodes);
+  }
+
+  /** Fade-in factor (0..1) for compositing the world over the loading backdrop. */
+  get reveal(): number {
+    return this.ready ? this.revealT : 0;
+  }
+
+  private *buildSteps(nodes: ReadonlyArray<Pt>): Generator<void, void> {
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     pmrem.dispose();
+    yield;
 
-    const textures = createTextures();
+    const textures = yield* createTexturesSteps();
     const mats = createMaterials(textures);
     this.mats = mats;
+    yield;
 
     const terrainMat = new THREE.MeshStandardMaterial({
       vertexColors: true,
@@ -135,8 +195,9 @@ export class SvartalfheimWorld3D {
       roughness: 0.95,
       side: THREE.DoubleSide
     });
-    const { field, mesh } = buildTerrain(terrainMat);
+    const { field, mesh } = yield* buildTerrainSteps(terrainMat);
     this.scene.add(mesh);
+    yield;
 
     const root = new THREE.Group();
     this.scene.add(root);
@@ -153,10 +214,11 @@ export class SvartalfheimWorld3D {
       anim: {},
       flume: []
     };
-    buildStructures(build, nodes);
+    yield* buildStructures(build, nodes);
+    yield;
     root.add(build.B.build(mats));
     this.anim = build.anim;
-    this.anchors = build.anchors;
+    yield;
 
     // Flowing water, roaring falls & molten lava
     this.water = createWaterMaterial({ speed: 0.9, alongScale: 1, foam: 1, streak: 1 });
@@ -187,19 +249,6 @@ export class SvartalfheimWorld3D {
       this.scene.add(dm);
     }
 
-    // Lighting rig
-    this.hemi = new THREE.HemisphereLight('#3d4c68', '#1a120c', 0.6);
-    this.scene.add(this.hemi);
-    this.sun = new THREE.DirectionalLight('#9fb9ff', 1.0);
-    this.sun.position.set(-38, 82, 10);
-    this.sun.target.position.set(0, 0, 0);
-    this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
-    const sc = this.sun.shadow.camera;
-    sc.left = -72; sc.right = 72; sc.top = 62; sc.bottom = -62; sc.near = 10; sc.far = 240;
-    this.sun.shadow.bias = -0.0005;
-    this.sun.shadow.normalBias = 0.05;
-    this.scene.add(this.sun, this.sun.target);
     for (const L of build.lights) {
       const light = new THREE.PointLight(L.color, L.intensity, L.distance, 1.6);
       light.position.copy(L.pos);
@@ -207,16 +256,14 @@ export class SvartalfheimWorld3D {
       this.lights.push({ light, base: L.intensity, flicker: L.flicker, key: L.key, phase: rand(L.pos.x + L.pos.z) * 10 });
     }
 
-    // Particles
-    this.smoke = new ParticlePool(900, false);
-    this.fx = new ParticlePool(2400, true);
+    // Particles: static lantern halos + emitters, pre-warmed so smoke & mist are alive on first sight
     this.glow = new ParticlePool(Math.max(1, build.glows.length), true);
-    this.scene.add(this.smoke.points, this.fx.points, this.glow.points);
+    this.scene.add(this.glow.points);
     for (const g of build.glows) {
       this.glow.spawn({ x: g.pos.x, y: g.pos.y, z: g.pos.z, life: Infinity, size0: g.size, color: [g.color[0] * 1.25, g.color[1] * 1.25, g.color[2] * 1.25], alpha: g.alpha, phase: g.phase });
     }
     for (const e of build.emitters) this.emitters.push({ ...e, acc: rand(e.pos.x * 7 + e.pos.z) });
-    // Pre-warm smoke, mist & spores so the world is alive from the first frame
+    yield;
     for (let i = 0; i < 90; i++) this.updateParticles(0.1, i * 0.1, this.neutralState(), 0);
 
     // Train path bookkeeping
@@ -225,19 +272,78 @@ export class SvartalfheimWorld3D {
     for (let i = 1; i < path.length; i++) this.trainCum.push(this.trainCum[i - 1] + path[i].distanceTo(path[i - 1]));
     this.trainLen = this.trainCum[this.trainCum.length - 1] || 1;
     this.trainS = this.trainLen * 0.25;
-
-    // Camera & post-processing
-    this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 600);
-    this.camera.position.set(0, CAM_DIST * SIN_P, CAM_DIST * COS_P);
-    this.camera.lookAt(0, 0, 0);
-    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
-    this.composer = new EffectComposer(this.renderer, rt);
-    this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6, 0.45, 0.9);
-    this.composer.addPass(this.bloom);
-    this.composer.addPass(new OutputPass());
+    this.anchors = build.anchors;
   }
 
+  /** Advance the incremental build within a per-frame time budget. */
+  private advanceBuild(budgetMs: number) {
+    if (!this.job) return;
+    const end = performance.now() + budgetMs;
+    do {
+      if (this.job.next().done) {
+        this.job = null;
+        this.startCompile();
+        return;
+      }
+    } while (performance.now() < end);
+  }
+
+  /** Keep forging the world in small idle-time slices without disturbing whatever is on screen. */
+  buildInBackground() {
+    if (this.idleScheduled || !this.job) return;
+    this.idleScheduled = true;
+    type IdleDeadline = { timeRemaining(): number };
+    const ric: (cb: (d: IdleDeadline) => void, o?: { timeout: number }) => void =
+      (window as unknown as { requestIdleCallback?: typeof ric }).requestIdleCallback?.bind(window) ??
+      ((cb) => { setTimeout(() => cb({ timeRemaining: () => 8 }), 32); });
+    ric((deadline) => {
+      this.idleScheduled = false;
+      if (!this.job) return;
+      this.advanceBuild(Math.max(4, Math.min(14, deadline.timeRemaining())));
+      this.buildInBackground();
+    }, { timeout: 250 });
+  }
+
+  /** Render a single off-screen frame at the expected map size so GPU uploads happen ahead of time. */
+  private warmRender() {
+    const rect = document.body.getBoundingClientRect();
+    const w = Math.max(1, Math.round(rect.width));
+    const h = Math.max(1, Math.round(rect.height));
+    const pr = Math.min(Math.min(window.devicePixelRatio || 1, 2), this.qualityCap);
+    this.sizeKey = `${w}|${h}|${pr}`;
+    this.renderer.setPixelRatio(pr);
+    this.renderer.setSize(w, h, false);
+    this.composer.setPixelRatio(pr);
+    this.composer.setSize(w, h);
+    this.composer.render(0.016);
+  }
+
+  /** Compile every shader off the critical path (parallel compile where supported), then reveal. */
+  private startCompile() {
+    this.compiling = true;
+    const done = () => {
+      if (!this.compiling) return;
+      this.compiling = false;
+      // One hidden warm-up frame uploads textures & shadow maps before the player ever sees the map
+      try { this.warmRender(); } catch { /* best effort */ }
+      this.ready = true;
+      this.readyAt = performance.now();
+      this.emaDt = 0.016;
+      this.framesSinceQuality = 0;
+      performance.measure('svartalfheim3d-build', { start: this.buildStart, end: performance.now() });
+    };
+    try {
+      // Compile against the post-processing target the scene really renders into (linear HDR, no
+      // tone mapping) so the programs match and nothing recompiles on the first visible frame.
+      const prev = this.renderer.getRenderTarget();
+      this.renderer.setRenderTarget(this.composer.renderTarget1);
+      const pending = this.renderer.compileAsync(this.scene, this.camera);
+      this.renderer.setRenderTarget(prev);
+      pending.then(done, done);
+    } catch {
+      done();
+    }
+  }
   private neutralState(): World3DState {
     return { lavaFlare: 0, mushroomFlare: 0, crystalFlare: 0, statueFlare: 0, bridgeFlare: 0, wheelBoost: 0, forgeFlare: 0, quarryBoost: 0 };
   }
@@ -251,6 +357,12 @@ export class SvartalfheimWorld3D {
   /** Render one frame matched to the MapMenu camera. Returns the WebGL canvas, or null if unavailable. */
   render(view: World3DView, state: World3DState): HTMLCanvasElement | null {
     if (this.lost || view.w <= 0 || view.h <= 0) return null;
+    if (!this.ready) {
+      // The player is looking at the map and waiting: forge with a generous budget so it finishes fast
+      this.advanceBuild(40);
+      return null;
+    }
+    this.revealT = Math.min(1, (performance.now() - this.readyAt) / 700);
     // Adaptive resolution: step down on slow GPUs, keep crisp on fast ones
     this.emaDt += (Math.min(0.1, view.dt) - this.emaDt) * 0.04;
     this.framesSinceQuality++;
@@ -295,22 +407,21 @@ export class SvartalfheimWorld3D {
 
   private applyTheme(t: number, state: World3DState) {
     this.themeT = t;
-    const c = this.tmpColor;
-    lerpColor(this.hemi.color, new THREE.Color('#4a5a7a'), new THREE.Color('#fff2da'), t);
-    lerpColor(this.hemi.groundColor, new THREE.Color('#21170f'), new THREE.Color('#8a6a44'), t);
+    const P = THEME;
+    lerpColor(this.hemi.color, P.hemiSky[0], P.hemiSky[1], t);
+    lerpColor(this.hemi.groundColor, P.hemiGround[0], P.hemiGround[1], t);
     this.hemi.intensity = 0.9 + t * 1.2;
-    lerpColor(this.sun.color, new THREE.Color('#a8bfff'), new THREE.Color('#ffe9c4'), t);
+    lerpColor(this.sun.color, P.sun[0], P.sun[1], t);
     this.sun.intensity = 1.5 + t * 2.4;
     this.scene.environmentIntensity = 0.18 + t * 0.35;
-    lerpColor(c, new THREE.Color('#0b1119'), new THREE.Color('#d6c09a'), t);
-    this.fog.color.copy(c);
-    (this.scene.background as THREE.Color).copy(c);
+    lerpColor(this.fog.color, P.fog[0], P.fog[1], t);
+    (this.scene.background as THREE.Color).copy(this.fog.color);
     this.bloom.strength = 0.6 - t * 0.38;
     this.bloom.threshold = 0.9 + t * 0.08;
     this.renderer.toneMappingExposure = 1.05 + t * 0.12;
     const wu = this.water.uniforms;
-    lerpColor(wu.uDeep.value, new THREE.Color('#042531'), new THREE.Color('#145f6e'), t);
-    lerpColor(wu.uShallow.value, new THREE.Color('#1597ab'), new THREE.Color('#4cbfc6'), t);
+    lerpColor(wu.uDeep.value, P.deep[0], P.deep[1], t);
+    lerpColor(wu.uShallow.value, P.shallow[0], P.shallow[1], t);
     wu.uGlow.value = 0.95 - t * 0.12;
     const fu = this.falls.uniforms;
     fu.uDeep.value.copy(wu.uDeep.value);
@@ -324,7 +435,7 @@ export class SvartalfheimWorld3D {
     this.water.uniforms.uTime.value = time;
     this.falls.uniforms.uTime.value = time;
     this.lava.uniforms.uTime.value = time;
-    this.lava.uniforms.uHeat.value = 1 + st.lavaFlare * 0.9;
+    this.lava.uniforms.uHeat.value = (1 + st.lavaFlare * 0.9) * (1 - this.themeT * 0.3);
 
     const a = this.anim;
     if (a.wheel) a.wheel.rotation.z -= (0.55 + st.wheelBoost * 2.2) * dt;
@@ -412,13 +523,13 @@ export class SvartalfheimWorld3D {
       if (this.trainS >= maxS) { this.trainS = maxS; this.trainDir = -1; this.trainWait = 2.5; }
       else if (this.trainS <= minS) { this.trainS = minS; this.trainDir = 1; this.trainWait = 2.5; }
     }
-    const v = new THREE.Vector3();
+    const v = this.tmpVec;
     for (let c = 0; c < cars.length; c++) {
-      // Engine always leads in the direction of travel
-      const offset = this.trainDir > 0 ? c * spacing : (cars.length - 1 - c) * spacing - span;
-      const ry = this.sampleTrain(this.trainS - offset, v);
+      // Push-pull consist: the engine stays at the Nidavellir end and the wagons keep their order,
+      // so reversing at either terminus never makes cars jump around the engine.
+      const ry = this.sampleTrain(this.trainS - c * spacing, v);
       cars[c].position.set(v.x, v.y + 0.02, v.z);
-      cars[c].rotation.y = ry + (this.trainDir > 0 ? 0 : Math.PI);
+      cars[c].rotation.y = ry;
     }
     if (this.trainWait <= 0) {
       this.engineSmokeAcc += dt * (5 + this.trainBoost * 8);

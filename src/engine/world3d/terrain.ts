@@ -20,13 +20,15 @@ const PAL = {
   char: C('#2a1c18'), ember: C('#8a2e12'), mountain: C('#5f5751')
 };
 
-export function buildTerrain(material: THREE.Material): { field: HeightField; mesh: THREE.Mesh } {
+/** Sculpts the terrain incrementally (yields between row bands) and returns the height field & mesh. */
+export function* buildTerrainSteps(material: THREE.Material): Generator<void, { field: HeightField; mesh: THREE.Mesh }> {
   const s: TerrainSample = { h: 0, river: 0, riverHw: 0, canal: 0, canalHw: 0, basin: 0, quarry: 0, plateau: 0, lava: 0, road: 0, mountain: 0, yard: 0, wall: 0 };
   const N = COLS * ROWS;
   const heights = new Float32Array(N);
   const mask = new Float32Array(N * 11);
   const x0 = -0.09, x1 = 1.09, y0 = -0.12, y1 = 1.14;
   for (let r = 0; r < ROWS; r++) {
+    if ((r & 7) === 7) yield;
     const py = y0 + ((y1 - y0) * r) / (ROWS - 1);
     for (let c = 0; c < COLS; c++) {
       const px = x0 + ((x1 - x0) * c) / (COLS - 1);
@@ -58,8 +60,8 @@ export function buildTerrain(material: THREE.Material): { field: HeightField; me
       const i = r * COLS + c;
       toWorld(px, py, heights[i], v);
       pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z;
-      uv[i * 2] = v.x * 0.12;
-      uv[i * 2 + 1] = v.z * 0.12;
+      uv[i * 2] = v.x * 0.24;
+      uv[i * 2 + 1] = v.z * 0.24;
     }
   }
   const idx = new Uint32Array((COLS - 1) * (ROWS - 1) * 6);
@@ -76,12 +78,14 @@ export function buildTerrain(material: THREE.Material): { field: HeightField; me
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   geo.setIndex(new THREE.BufferAttribute(idx, 1));
   geo.computeVertexNormals();
+  yield;
 
   const nrm = geo.attributes.normal as THREE.BufferAttribute;
   const col = new Float32Array(N * 3);
   const tmp = new THREE.Color();
   const tmp2 = new THREE.Color();
   for (let r = 0; r < ROWS; r++) {
+    if ((r & 15) === 15) yield;
     const py = y0 + ((y1 - y0) * r) / (ROWS - 1);
     for (let c = 0; c < COLS; c++) {
       const px = x0 + ((x1 - x0) * c) / (COLS - 1);
