@@ -1,5 +1,5 @@
 import fs from 'node:fs'
-import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { IncomingMessage, OutgoingHttpHeaders, ServerResponse } from 'node:http'
 import path from 'node:path'
 import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
@@ -13,85 +13,106 @@ const SECURITY_HEADERS = {
   'Cross-Origin-Resource-Policy': 'same-origin',
 } as const
 
-function isBypassedRoute(rawUrl: string, isDev: boolean): boolean {
-  if (rawUrl === '/' || rawUrl === '/index.html' || rawUrl === '/404.html') {
-    return true
+const HTML_ENTRY_ROUTES = new Set(['/index.html', '/404.html'])
+
+function applyResponseHeaders(res: ServerResponse, headers: OutgoingHttpHeaders | undefined): void {
+  if (!headers) {
+    return
   }
-  if (!isDev) {
-    return false
+  for (const [name, value] of Object.entries(headers)) {
+    if (value !== undefined) {
+      res.setHeader(name, value)
+    }
   }
-  return (
-    rawUrl.startsWith('/@') ||
-    rawUrl.startsWith('/__') ||
-    rawUrl.startsWith('/src/') ||
-    rawUrl.startsWith('/node_modules/')
-  )
 }
 
 function serve404Plugin(): Plugin {
-  const createMiddleware = (rootDir: string, pagePath: string, isDev: boolean) => {
-    return (req: IncomingMessage, res: ServerResponse, next: () => void) => {
-      if (req.method !== 'GET' && req.method !== 'HEAD') {
-        next()
-        return
-      }
-      const accept = String(req.headers?.accept || '')
-      if (!accept.includes('text/html')) {
-        next()
-        return
-      }
+  const createNotFoundMiddleware = (
+    pagePath: string | null,
+    headers: OutgoingHttpHeaders | undefined,
+    cacheHtml: boolean,
+  ) => {
+    let cachedPage: Buffer | null | undefined
 
-      const rawUrl = (req.url || '/').split('?')[0]
-      if (isBypassedRoute(rawUrl, isDev)) {
-        next()
-        return
+    const read404Page = (): Buffer | null => {
+      if (!pagePath) {
+        return null
       }
-
-      let decodedUrl = rawUrl
+      if (cacheHtml && cachedPage !== undefined) {
+        return cachedPage
+      }
       try {
-        decodedUrl = decodeURIComponent(rawUrl)
+        const content = fs.readFileSync(pagePath)
+        if (cacheHtml) {
+          cachedPage = content
+        }
+        return content
       } catch {
-        // Keep rawUrl if malformed percent-encoding; treat as missing route
+        if (cacheHtml) {
+          cachedPage = null
+        }
+        return null
       }
+    }
 
-      const relPath = decodedUrl.replace(/^\/+/, '')
-      const rootPrefix = rootDir.endsWith(path.sep) ? rootDir : `${rootDir}${path.sep}`
-      const candidate = path.resolve(rootDir, relPath)
-      if (
-        candidate.startsWith(rootPrefix) &&
-        fs.existsSync(candidate) &&
-        fs.statSync(candidate).isFile()
-      ) {
+    return (req: IncomingMessage, res: ServerResponse, next: () => void) => {
+      const cleanUrl = (req.url || '/').split('?')[0]
+      const isReadMethod = req.method === 'GET' || req.method === 'HEAD'
+
+      if (isReadMethod && HTML_ENTRY_ROUTES.has(cleanUrl)) {
         next()
         return
       }
 
-      if (fs.existsSync(pagePath)) {
-        res.statusCode = 404
-        res.setHeader('Content-Type', 'text/html; charset=utf-8')
-        res.end(req.method === 'HEAD' ? undefined : fs.readFileSync(pagePath, 'utf-8'))
-        return
+      applyResponseHeaders(res, headers)
+      res.setHeader('Cache-Control', 'no-cache')
+      res.statusCode = 404
+
+      const accept = String(req.headers?.accept || '')
+      if (isReadMethod && accept.includes('text/html')) {
+        const html = read404Page()
+        if (html) {
+          res.setHeader('Content-Type', 'text/html; charset=utf-8')
+          res.end(req.method === 'HEAD' ? undefined : html)
+          return
+        }
       }
 
-      next()
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8')
+      res.end(req.method === 'HEAD' ? undefined : 'Not Found')
     }
   }
 
   return {
     name: 'ragnarok-404-page',
     configureServer(server) {
-      const publicDir = path.resolve(server.config.root, 'public')
-      server.middlewares.use(createMiddleware(publicDir, path.join(publicDir, '404.html'), true))
+      if (server.config.mode === 'test') {
+        return
+      }
+      const pagePath = server.config.publicDir
+        ? path.join(server.config.publicDir, '404.html')
+        : null
+      return () => {
+        server.middlewares.use(
+          createNotFoundMiddleware(pagePath, server.config.server.headers, false),
+        )
+      }
     },
     configurePreviewServer(server) {
       const distDir = path.resolve(server.config.root, server.config.build.outDir)
-      server.middlewares.use(createMiddleware(distDir, path.join(distDir, '404.html'), false))
+      const pagePath = path.join(distDir, '404.html')
+      return () => {
+        server.middlewares.use(
+          createNotFoundMiddleware(pagePath, server.config.preview.headers, true),
+        )
+      }
     },
   }
 }
 
 // https://vite.dev/config/
 export default defineConfig({
+  appType: 'mpa',
   plugins: [serve404Plugin()],
   resolve: {
     tsconfigPaths: true,
@@ -99,6 +120,9 @@ export default defineConfig({
   server: {
     port: 5173,
     headers: SECURITY_HEADERS,
+    warmup: {
+      clientFiles: ['./index.html', './src/main.ts', './src/styles/index.less'],
+    },
   },
   preview: {
     port: 4173,
@@ -108,7 +132,7 @@ export default defineConfig({
   build: {
     target: 'baseline-widely-available',
     cssCodeSplit: true,
-    cssMinify: true,
+    cssMinify: 'lightningcss',
     chunkSizeWarningLimit: 650,
     sourcemap: false,
     rolldownOptions: {
@@ -127,38 +151,47 @@ export default defineConfig({
   },
   test: {
     globals: true,
-    environment: 'jsdom',
-    setupFiles: './src/test/setup.ts',
-    css: false,
     clearMocks: true,
     restoreMocks: true,
+    unstubEnvs: true,
+    unstubGlobals: true,
     testTimeout: 15000,
-    include: ['src/**/*.{test,spec}.ts', 'scripts/**/*.{test,spec}.{js,mjs}'],
     reporters: ['default', 'vitest-sonar-reporter'],
     outputFile: {
       'vitest-sonar-reporter': './coverage/sonar-report.xml',
     },
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'app',
+          environment: 'jsdom',
+          setupFiles: './src/test/setup.ts',
+          css: false,
+          include: ['src/**/*.{test,spec}.ts'],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'scripts',
+          environment: 'node',
+          include: ['scripts/**/*.{test,spec}.{js,mjs}'],
+        },
+      },
+    ],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'text-summary', 'lcov', 'json-summary'],
       reportsDirectory: './coverage',
+      include: ['src/**/*.ts'],
+      exclude: ['src/test/**', 'src/types/**', '**/*.test.ts', '**/*.spec.ts', '**/*.d.ts'],
       thresholds: {
         lines: 80,
         statements: 80,
         functions: 80,
         branches: 70,
       },
-      exclude: [
-        'node_modules/**',
-        'dist/**',
-        'src/test/**',
-        'src/types/**',
-        '**/*.test.ts',
-        '**/*.spec.ts',
-        'scripts/**',
-        'legacy_assets/**',
-        '**/*.d.ts',
-      ],
     },
   },
 })
