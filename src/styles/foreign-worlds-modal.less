@@ -1,0 +1,555 @@
+/* Limited Foreign Realms Selection Modal */
+.foreign-worlds-modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 10005;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    opacity 0.3s ease,
+    visibility 0.3s ease;
+
+  &.hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .foreign-worlds-backdrop {
+    position: absolute;
+    inset: 0;
+    background: var(--modal-backdrop-bg);
+  }
+
+  .foreign-worlds-content {
+    position: relative;
+    will-change: transform;
+    contain: layout style paint;
+    width: 95%;
+    max-width: 760px;
+    max-height: 88vh;
+    background: var(--modal-bg);
+    border: 2px solid var(--panel-border);
+    border-radius: 20px;
+    padding: 24px 28px;
+    box-shadow: var(--modal-shadow);
+    z-index: 10;
+    color: var(--text-color);
+    animation: modal-appear 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    overflow: hidden;
+
+    .close-btn {
+      position: absolute;
+      top: 14px;
+      right: 18px;
+      z-index: 50;
+      width: 40px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      border: none;
+      color: var(--close-btn-color);
+      font-size: 2rem;
+      line-height: 1;
+      cursor: pointer;
+      transition: all 0.25s ease;
+      padding: 0;
+      border-radius: 8px;
+
+      &:hover {
+        color: #ff5252;
+        text-shadow: 0 0 12px #ff5252;
+        transform: rotate(90deg) scale(1.15);
+      }
+    }
+
+    .modal-header {
+      text-align: center;
+      margin-bottom: 0;
+
+      .runic-tag {
+        font-family: var(--font-subheading);
+        font-size: 0.85rem;
+        letter-spacing: 8px;
+        color: var(--modal-runic-color);
+        opacity: 0.85;
+        margin-bottom: 4px;
+        text-shadow: 0 0 10px rgba(255, 213, 79, 0.5);
+      }
+
+      .logo-title {
+        font-family: var(--font-heading);
+        font-size: 1.55rem;
+        font-weight: 900;
+        letter-spacing: 1.5px;
+        color: var(--logo-color);
+        text-shadow: var(--logo-shadow);
+      }
+
+      .selection-subtitle {
+        margin: 6px 0 0 0;
+        font-size: 0.88rem;
+        color: var(--modal-sub-color);
+        opacity: 0.85;
+      }
+
+      .gold-divider {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-top: 8px;
+        font-size: 0.75rem;
+        color: var(--panel-border);
+        letter-spacing: 4px;
+        opacity: 0.7;
+
+        &::before,
+        &::after {
+          content: '';
+          flex: 1;
+          height: 1px;
+          background: linear-gradient(90deg, transparent, var(--panel-border), transparent);
+        }
+        span {
+          padding: 0 10px;
+        }
+      }
+    }
+
+    .foreign-worlds-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--modal-status-bg);
+      border: 1px solid var(--modal-status-border);
+      border-radius: 12px;
+      padding: 8px 16px;
+      gap: 12px;
+
+      .foreign-worlds-count-info {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.9rem;
+
+        .toolbar-label {
+          font-weight: 600;
+          color: var(--modal-status-label);
+        }
+
+        .toolbar-count {
+          font-family: var(--font-heading);
+          font-weight: 800;
+          color: #38bdf8;
+          font-size: 1.05rem;
+        }
+      }
+
+      .foreign-worlds-toolbar-actions {
+        display: flex;
+        gap: 8px;
+
+        .troops-tool-btn {
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          padding: 5px 12px;
+          border-radius: 6px;
+          border: 1px solid var(--frost-ice-border);
+          background: var(--frost-bg-button);
+          color: var(--text-color);
+          font-size: 0.78rem;
+          font-weight: 600;
+          cursor: pointer;
+          transition: all 0.2s ease;
+
+          &:hover {
+            background: var(--frost-bg-hover);
+            border-color: #38bdf8;
+            color: #bae6fd;
+          }
+        }
+      }
+    }
+
+    .foreign-worlds-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 12px;
+      overflow-y: auto;
+      max-height: 50vh;
+      padding: 4px;
+
+      &::-webkit-scrollbar {
+        width: 6px;
+      }
+      &::-webkit-scrollbar-track {
+        background: rgba(0, 0, 0, 0.2);
+        border-radius: 3px;
+      }
+      &::-webkit-scrollbar-thumb {
+        background: var(--panel-border);
+        border-radius: 3px;
+      }
+
+      .world-select-card {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 14px;
+        border-radius: 14px;
+        border: 1.5px solid var(--world-border, var(--panel-border));
+        background: var(--world-bg, rgba(0, 0, 0, 0.25));
+        cursor: pointer;
+        user-select: none;
+        transition: all 0.2s ease;
+        opacity: 0.65;
+        position: relative;
+        overflow: hidden;
+
+        &::before {
+          content: '';
+          position: absolute;
+          left: 0;
+          top: 0;
+          bottom: 0;
+          width: 4px;
+          background: var(--world-color, #38bdf8);
+          opacity: 0;
+          transition: opacity 0.2s ease;
+        }
+
+        &:hover {
+          opacity: 0.9;
+          border-color: var(--world-color, #38bdf8);
+          transform: translateY(-1.5px);
+          box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+
+          &::before {
+            opacity: 0.7;
+          }
+        }
+
+        &.is-selected {
+          opacity: 1;
+          border-color: var(--world-color, #38bdf8);
+          box-shadow:
+            0 0 16px var(--world-border, rgba(56, 189, 248, 0.3)),
+            inset 0 0 12px var(--world-bg, rgba(56, 189, 248, 0.1));
+
+          &::before {
+            opacity: 1;
+          }
+
+          .card-checkbox {
+            background: var(--world-color, #38bdf8);
+            border-color: var(--world-color, #38bdf8);
+            color: #080d17;
+          }
+        }
+
+        .card-checkbox {
+          width: 22px;
+          height: 22px;
+          border-radius: 6px;
+          border: 1.5px solid var(--panel-border);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 0.85rem;
+          font-weight: 900;
+          flex-shrink: 0;
+          transition: all 0.2s ease;
+        }
+
+        .world-avatar-frame {
+          width: 48px;
+          height: 48px;
+          border-radius: 12px;
+          background: rgba(0, 0, 0, 0.35);
+          border: 1.5px solid var(--world-border, var(--panel-border));
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          position: relative;
+          flex-shrink: 0;
+
+          .world-icon {
+            font-size: 1.7rem;
+            line-height: 1;
+          }
+
+          .world-rune-sub {
+            position: absolute;
+            bottom: -2px;
+            right: 2px;
+            font-size: 0.75rem;
+            color: var(--world-color, #fbbf24);
+            font-family: var(--font-subheading);
+            font-weight: 800;
+            text-shadow: 0 0 6px var(--world-color, #fbbf24);
+          }
+        }
+
+        .world-info {
+          flex-grow: 1;
+          min-width: 0;
+
+          .world-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+
+            .world-name {
+              font-family: var(--font-heading);
+              font-size: 0.95rem;
+              font-weight: 700;
+              color: var(--world-color, #f59e0b);
+              white-space: nowrap;
+              overflow: hidden;
+              text-overflow: ellipsis;
+            }
+
+            .world-badge-tag {
+              display: inline-flex;
+              align-items: center;
+              padding: 2px 7px;
+              border-radius: 12px;
+              font-size: 0.68rem;
+              font-weight: 700;
+              border: 1px solid var(--world-border, var(--panel-border));
+              background: var(--world-bg, rgba(0, 0, 0, 0.2));
+              color: var(--text-color);
+              flex-shrink: 0;
+            }
+          }
+
+          .world-subdesc {
+            font-size: 0.74rem;
+            color: var(--text-muted);
+            margin-top: 2px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+          }
+
+          .world-troops-preview {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            margin-top: 4px;
+            font-size: 0.72rem;
+            color: var(--text-color);
+            opacity: 0.85;
+
+            .troops-tag-icon {
+              font-size: 0.75rem;
+              flex-shrink: 0;
+            }
+
+            .troops-list-text {
+              white-space: nowrap;
+              overflow: hidden;
+              text-overflow: ellipsis;
+            }
+          }
+        }
+      }
+    }
+
+    .foreign-worlds-footer {
+      display: flex;
+      justify-content: flex-end;
+      padding-top: 4px;
+
+      .foreign-worlds-done-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        background: linear-gradient(135deg, #0284c7 0%, #0369a1 50%, #075985 100%);
+        border: 1.5px solid #38bdf8;
+        color: #ffffff;
+        padding: 10px 24px;
+        border-radius: 12px;
+        font-family: var(--font-heading);
+        font-size: 0.95rem;
+        font-weight: 700;
+        letter-spacing: 0.5px;
+        cursor: pointer;
+        box-shadow:
+          0 4px 16px rgba(0, 0, 0, 0.4),
+          0 0 16px rgba(56, 189, 248, 0.4);
+        transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+
+        &:hover {
+          background: linear-gradient(135deg, #0369a1 0%, #0284c7 100%);
+          border-color: #7dd3fc;
+          box-shadow: 0 6px 22px rgba(56, 189, 248, 0.6);
+          transform: translateY(-2px);
+        }
+      }
+    }
+  }
+}
+
+/* Light Mode Overrides for Foreign Worlds Modal */
+body[data-active-theme='light'] {
+  .foreign-worlds-modal {
+    .foreign-worlds-content {
+      background: linear-gradient(150deg, #ffffff 0%, #f8fafc 45%, #f0f9ff 100%);
+      border-color: rgba(2, 132, 199, 0.5);
+      box-shadow:
+        0 25px 70px rgba(15, 23, 42, 0.18),
+        0 0 25px rgba(56, 189, 248, 0.2);
+      color: #0f172a;
+
+      .modal-header {
+        .runic-tag {
+          color: #0284c7;
+          text-shadow: none;
+          font-weight: 800;
+        }
+        .logo-title {
+          color: #0c4a6e;
+          text-shadow: 0 1px 2px rgba(56, 189, 248, 0.25);
+        }
+        .selection-subtitle {
+          color: #475569;
+          opacity: 1;
+        }
+        .gold-divider {
+          color: #0284c7;
+          &::before,
+          &::after {
+            background: linear-gradient(90deg, transparent, rgba(2, 132, 199, 0.35), transparent);
+          }
+        }
+      }
+
+      .foreign-worlds-toolbar {
+        background: #ffffff;
+        border-color: rgba(2, 132, 199, 0.28);
+        box-shadow: 0 2px 10px rgba(2, 132, 199, 0.06);
+
+        .toolbar-label {
+          color: #334155;
+        }
+
+        .toolbar-count {
+          color: #0284c7;
+        }
+
+        .troops-tool-btn {
+          background: #f0f9ff;
+          border-color: rgba(2, 132, 199, 0.35);
+          color: #0369a1;
+
+          &:hover {
+            background: #e0f2fe;
+            border-color: #0284c7;
+            color: #0c4a6e;
+          }
+        }
+      }
+
+      .foreign-worlds-grid {
+        &::-webkit-scrollbar-track {
+          background: rgba(2, 132, 199, 0.08);
+        }
+        &::-webkit-scrollbar-thumb {
+          background: rgba(2, 132, 199, 0.35);
+        }
+
+        .world-select-card {
+          background: #ffffff;
+          border-color: var(--world-border-light, #cbd5e1);
+          box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+          opacity: 0.78;
+
+          &::before {
+            background: var(--world-color-light, #0284c7);
+          }
+
+          &:hover {
+            opacity: 0.95;
+            border-color: var(--world-color-light, #0284c7);
+            background: #f8fafc;
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.1);
+          }
+
+          &.is-selected {
+            opacity: 1;
+            background: var(--world-bg-light, #f0f9ff);
+            border-color: var(--world-color-light, #0284c7);
+            box-shadow:
+              0 4px 16px rgba(15, 23, 42, 0.1),
+              inset 0 0 12px rgba(255, 255, 255, 0.6);
+
+            .card-checkbox {
+              background: var(--world-color-light, #0284c7);
+              border-color: var(--world-color-light, #0369a1);
+              color: #ffffff;
+            }
+          }
+
+          .world-avatar-frame {
+            background: var(--world-bg-light, #f0f9ff);
+            border-color: var(--world-border-light, #0284c7);
+
+            .world-rune-sub {
+              color: var(--world-color-light, #0284c7);
+              text-shadow: none;
+            }
+          }
+
+          .card-checkbox {
+            border-color: #94a3b8;
+            background: #f8fafc;
+          }
+
+          .world-info {
+            .world-header {
+              .world-name {
+                color: var(--world-color-light, #0f172a);
+                font-weight: 800;
+              }
+              .world-badge-tag {
+                background: #ffffff;
+                border-color: var(--world-border-light, #cbd5e1);
+                color: var(--world-color-light, #334155);
+              }
+            }
+            .world-subdesc {
+              color: #475569;
+            }
+            .world-troops-preview {
+              color: #1e293b;
+              opacity: 0.95;
+            }
+          }
+        }
+      }
+
+      .foreign-worlds-footer .foreign-worlds-done-btn {
+        background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+        border-color: #38bdf8;
+        box-shadow: 0 4px 14px rgba(2, 132, 199, 0.35);
+
+        &:hover {
+          background: linear-gradient(135deg, #0369a1 0%, #0c4a6e 100%);
+          box-shadow: 0 6px 20px rgba(2, 132, 199, 0.5);
+        }
+      }
+    }
+  }
+}

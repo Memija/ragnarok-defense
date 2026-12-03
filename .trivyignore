@@ -1,0 +1,5 @@
+# Trivy Ignore Configuration
+# https://trivy.dev/docs/latest/configuration/filtering/#trivyignore
+#
+# Keep this file empty unless a verified unfixable CVE requires a documented,
+# time-bounded exception (with exp:YYYY-MM-DD).

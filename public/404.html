@@ -1,18 +1,12 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>404 — Niflheim · Ragnarök Defense</title>
-
-    <!-- Google Fonts matching main app -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Outfit:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
+    <meta name="description" content="Lost in Niflheim — Page not found in Ragnarök Defense." />
+    <meta name="color-scheme" content="dark light" />
 
     <style>
       :root {
@@ -33,14 +27,17 @@
         --mist-color-strong: rgba(207, 250, 254, 0.22);
         --snow-color: rgba(224, 249, 255, 0.85);
 
-        --panel-bg: linear-gradient(162deg, rgba(10, 29, 43, 0.92) 0%, rgba(6, 18, 29, 0.96) 56%, rgba(4, 12, 21, 0.98) 100%);
+        --panel-bg: linear-gradient(
+          162deg,
+          rgba(10, 29, 43, 0.92) 0%,
+          rgba(6, 18, 29, 0.96) 56%,
+          rgba(4, 12, 21, 0.98) 100%
+        );
         --panel-border: rgba(165, 243, 252, 0.42);
         --panel-inner: rgba(224, 250, 255, 0.14);
         --panel-shadow:
-          0 30px 80px rgba(0, 0, 0, 0.82),
-          0 0 48px rgba(34, 211, 238, 0.18),
-          inset 0 1px 0 rgba(236, 254, 255, 0.24),
-          inset 0 -18px 34px rgba(14, 116, 144, 0.12);
+          0 30px 80px rgba(0, 0, 0, 0.82), 0 0 48px rgba(34, 211, 238, 0.18),
+          inset 0 1px 0 rgba(236, 254, 255, 0.24), inset 0 -18px 34px rgba(14, 116, 144, 0.12);
         --icicle-fill: rgba(207, 250, 254, 0.62);
         --icicle-stroke: rgba(236, 254, 255, 0.72);
         --fissure-stroke: rgba(165, 243, 252, 0.22);
@@ -51,7 +48,8 @@
         --frost-accent: #5eead4;
         --frost-soft: rgba(165, 243, 252, 0.18);
         --code-grad: linear-gradient(180deg, #ffffff 0%, #cffafe 42%, #67e8f9 78%, #22d3ee 100%);
-        --code-glow: drop-shadow(0 0 24px rgba(103, 232, 249, 0.48)) drop-shadow(0 2px 6px rgba(2, 12, 20, 0.75));
+        --code-glow: drop-shadow(0 0 24px rgba(103, 232, 249, 0.48))
+          drop-shadow(0 2px 6px rgba(2, 12, 20, 0.75));
         --path-bg: rgba(4, 15, 24, 0.78);
         --path-border: rgba(165, 243, 252, 0.34);
         --path-text: #cffafe;
@@ -61,9 +59,14 @@
         --btn-primary-hover: linear-gradient(135deg, #06b6d4 0%, #0d9488 100%);
         --btn-primary-border: #a5f3fc;
         --btn-primary-text: #f0fdfa;
-        --btn-primary-shadow: 0 8px 26px rgba(14, 116, 144, 0.48), inset 0 1px 0 rgba(236, 254, 255, 0.34);
+        --btn-primary-shadow:
+          0 8px 26px rgba(14, 116, 144, 0.48), inset 0 1px 0 rgba(236, 254, 255, 0.34);
         --btn-sec-bg: linear-gradient(145deg, rgba(13, 35, 50, 0.9) 0%, rgba(7, 20, 31, 0.95) 100%);
-        --btn-sec-hover: linear-gradient(145deg, rgba(19, 50, 70, 0.96) 0%, rgba(11, 30, 46, 0.98) 100%);
+        --btn-sec-hover: linear-gradient(
+          145deg,
+          rgba(19, 50, 70, 0.96) 0%,
+          rgba(11, 30, 46, 0.98) 100%
+        );
         --btn-sec-border: rgba(165, 243, 252, 0.36);
         --btn-sec-text: #cffafe;
 
@@ -77,7 +80,7 @@
         --icicle-tip: rgba(103, 232, 249, 0.14);
       }
 
-      body[data-active-theme="light"] {
+      body[data-active-theme='light'] {
         /* Niflheim Light — Polar Whiteout, Translucent Glacier Ice & Fjord Teal */
         --bg-page: linear-gradient(180deg, #f5feff 0%, #e1f8fc 44%, #c4edf7 78%, #a6dfee 100%);
         --aurora-a: rgba(34, 211, 238, 0.22);
@@ -94,14 +97,17 @@
         --mist-color-strong: rgba(240, 253, 255, 0.72);
         --snow-color: rgba(255, 255, 255, 0.94);
 
-        --panel-bg: linear-gradient(162deg, rgba(255, 255, 255, 0.94) 0%, rgba(240, 253, 255, 0.95) 56%, rgba(224, 248, 253, 0.94) 100%);
+        --panel-bg: linear-gradient(
+          162deg,
+          rgba(255, 255, 255, 0.94) 0%,
+          rgba(240, 253, 255, 0.95) 56%,
+          rgba(224, 248, 253, 0.94) 100%
+        );
         --panel-border: rgba(14, 116, 144, 0.42);
         --panel-inner: rgba(255, 255, 255, 0.92);
         --panel-shadow:
-          0 26px 64px rgba(8, 51, 68, 0.18),
-          0 0 34px rgba(34, 211, 238, 0.2),
-          inset 0 1px 0 rgba(255, 255, 255, 1),
-          inset 0 -16px 28px rgba(165, 243, 252, 0.28);
+          0 26px 64px rgba(8, 51, 68, 0.18), 0 0 34px rgba(34, 211, 238, 0.2),
+          inset 0 1px 0 rgba(255, 255, 255, 1), inset 0 -16px 28px rgba(165, 243, 252, 0.28);
         --icicle-fill: rgba(186, 238, 250, 0.92);
         --icicle-stroke: rgba(14, 116, 144, 0.34);
         --fissure-stroke: rgba(14, 116, 144, 0.18);
@@ -122,7 +128,8 @@
         --btn-primary-hover: linear-gradient(135deg, #0891b2 0%, #0d9488 100%);
         --btn-primary-border: #0e7490;
         --btn-primary-text: #ffffff;
-        --btn-primary-shadow: 0 8px 22px rgba(14, 116, 144, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+        --btn-primary-shadow:
+          0 8px 22px rgba(14, 116, 144, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.32);
         --btn-sec-bg: rgba(255, 255, 255, 0.92);
         --btn-sec-hover: #ecfeff;
         --btn-sec-border: rgba(14, 116, 144, 0.38);
@@ -147,7 +154,14 @@
         margin: 0;
         padding: 0;
         min-height: 100%;
-        font-family: 'Outfit', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        font-family:
+          'Outfit',
+          system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
         background: var(--bg-page);
         color: var(--text-main);
         overflow-x: hidden;
@@ -190,7 +204,12 @@
         height: 46vh;
         top: -16vh;
         left: 6vw;
-        background: radial-gradient(ellipse, var(--aurora-a) 0%, var(--aurora-c) 50%, transparent 74%);
+        background: radial-gradient(
+          ellipse,
+          var(--aurora-a) 0%,
+          var(--aurora-c) 50%,
+          transparent 74%
+        );
         animation: aurora-sway 18s ease-in-out infinite alternate;
       }
 
@@ -258,13 +277,21 @@
       }
 
       @keyframes mist-drift-a {
-        from { transform: translate3d(-4%, 0, 0); }
-        to { transform: translate3d(4%, -6px, 0); }
+        from {
+          transform: translate3d(-4%, 0, 0);
+        }
+        to {
+          transform: translate3d(4%, -6px, 0);
+        }
       }
 
       @keyframes mist-drift-b {
-        from { transform: translate3d(4%, 0, 0); }
-        to { transform: translate3d(-4%, 4px, 0); }
+        from {
+          transform: translate3d(4%, 0, 0);
+        }
+        to {
+          transform: translate3d(-4%, 4px, 0);
+        }
       }
 
       /* Driving Fimbulwinter Rime Snowflakes & Diamond Dust */
@@ -305,13 +332,21 @@
       }
 
       @keyframes snow-fall-far {
-        from { transform: translate3d(0, -180px, 0); }
-        to { transform: translate3d(-70px, 180px, 0); }
+        from {
+          transform: translate3d(0, -180px, 0);
+        }
+        to {
+          transform: translate3d(-70px, 180px, 0);
+        }
       }
 
       @keyframes snow-fall-near {
-        from { transform: translate3d(0, -220px, 0); }
-        to { transform: translate3d(-120px, 220px, 0); }
+        from {
+          transform: translate3d(0, -220px, 0);
+        }
+        to {
+          transform: translate3d(-120px, 220px, 0);
+        }
       }
 
       /* Creeping Fimbulwinter Rime Vignette around screen edges */
@@ -362,7 +397,11 @@
         justify-content: center;
         cursor: pointer;
         box-shadow: 0 4px 18px rgba(0, 0, 0, 0.28);
-        transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+        transition:
+          transform 0.2s ease,
+          border-color 0.2s ease,
+          background 0.2s ease,
+          box-shadow 0.2s ease;
       }
 
       .theme-toggle-btn:hover {
@@ -406,7 +445,14 @@
         left: 0;
         right: 0;
         height: 3px;
-        background: linear-gradient(90deg, transparent, var(--frost-accent), var(--crystal-hi), var(--rune-color), transparent);
+        background: linear-gradient(
+          90deg,
+          transparent,
+          var(--frost-accent),
+          var(--crystal-hi),
+          var(--rune-color),
+          transparent
+        );
         opacity: 0.92;
       }
 
@@ -497,13 +543,22 @@
       }
 
       @keyframes slow-spin {
-        from { transform: rotate(0deg); }
-        to { transform: rotate(360deg); }
+        from {
+          transform: rotate(0deg);
+        }
+        to {
+          transform: rotate(360deg);
+        }
       }
 
       @keyframes crystal-hover {
-        0%, 100% { transform: translateY(0px); }
-        50% { transform: translateY(-2.5px); }
+        0%,
+        100% {
+          transform: translateY(0px);
+        }
+        50% {
+          transform: translateY(-2.5px);
+        }
       }
 
       .error-code {
@@ -542,7 +597,13 @@
 
       .error-title {
         margin: 0 0 10px;
-        font-family: 'Outfit', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        font-family:
+          'Outfit',
+          system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          'Segoe UI',
+          sans-serif;
         font-size: clamp(1.32rem, 3.8vw, 1.72rem);
         font-weight: 700;
         letter-spacing: 0.01em;
@@ -607,7 +668,11 @@
         letter-spacing: 0.03em;
         text-decoration: none;
         cursor: pointer;
-        transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+        transition:
+          transform 0.18s ease,
+          box-shadow 0.18s ease,
+          background 0.18s ease,
+          border-color 0.18s ease;
       }
 
       .action-btn:hover {
@@ -627,7 +692,9 @@
 
       .btn-primary:hover {
         background: var(--btn-primary-hover);
-        box-shadow: 0 10px 28px rgba(8, 145, 178, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.38);
+        box-shadow:
+          0 10px 28px rgba(8, 145, 178, 0.48),
+          inset 0 1px 0 rgba(255, 255, 255, 0.38);
       }
 
       .btn-secondary {
@@ -689,19 +756,19 @@
   </head>
   <body>
     <script>
-      (function () {
+      ;(function () {
         try {
-          var savedTheme = localStorage.getItem('ragnarok_theme') || 'system';
+          var savedTheme = localStorage.getItem('ragnarok_theme') || 'system'
           var activeTheme =
             savedTheme === 'system'
               ? window.matchMedia('(prefers-color-scheme: dark)').matches
                 ? 'dark'
                 : 'light'
-              : savedTheme;
-          document.body.dataset.theme = savedTheme;
-          document.body.dataset.activeTheme = activeTheme;
+              : savedTheme
+          document.body.dataset.theme = savedTheme
+          document.body.dataset.activeTheme = activeTheme
         } catch (_) {}
-      })();
+      })()
     </script>
 
     <!-- Full-viewport Niflheim Glacier, Mist & Rime Backdrop -->
@@ -709,7 +776,12 @@
       <div class="aurora-curtain"></div>
 
       <!-- Layered Niflheim Jagged Glacier Peaks -->
-      <svg class="glacier-horizon" viewBox="0 0 1440 360" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+      <svg
+        class="glacier-horizon"
+        viewBox="0 0 1440 360"
+        preserveAspectRatio="none"
+        xmlns="http://www.w3.org/2000/svg"
+      >
         <!-- Far glacier range -->
         <path
           d="M0 360 L0 228 L96 154 L182 212 L286 108 L382 192 L476 138 L576 218 L692 152 L796 214 L916 102 L1026 194 L1138 126 L1254 202 L1362 140 L1440 198 L1440 360 Z"
@@ -767,32 +839,74 @@
       <div class="rime-vignette"></div>
 
       <!-- Delicate Corner Ice-Shard Clusters -->
-      <svg class="corner-frost corner-frost-tl" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <svg
+        class="corner-frost corner-frost-tl"
+        viewBox="0 0 180 180"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+      >
         <polygon points="0,0 110,0 44,24 18,46 0,112" fill="currentColor" opacity="0.14" />
         <polygon points="0,0 74,0 26,28 0,76" fill="currentColor" opacity="0.18" />
         <polygon points="44,24 72,16 58,38 36,36" fill="currentColor" opacity="0.16" />
         <polygon points="18,46 38,44 26,68 12,62" fill="currentColor" opacity="0.14" />
-        <path d="M0 112 L18 46 L44 24 L110 0" stroke="currentColor" stroke-width="1" opacity="0.45" />
+        <path
+          d="M0 112 L18 46 L44 24 L110 0"
+          stroke="currentColor"
+          stroke-width="1"
+          opacity="0.45"
+        />
       </svg>
-      <svg class="corner-frost corner-frost-br" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <svg
+        class="corner-frost corner-frost-br"
+        viewBox="0 0 180 180"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+      >
         <polygon points="0,0 110,0 44,24 18,46 0,112" fill="currentColor" opacity="0.14" />
         <polygon points="0,0 74,0 26,28 0,76" fill="currentColor" opacity="0.18" />
         <polygon points="44,24 72,16 58,38 36,36" fill="currentColor" opacity="0.16" />
         <polygon points="18,46 38,44 26,68 12,62" fill="currentColor" opacity="0.14" />
-        <path d="M0 112 L18 46 L44 24 L110 0" stroke="currentColor" stroke-width="1" opacity="0.45" />
+        <path
+          d="M0 112 L18 46 L44 24 L110 0"
+          stroke="currentColor"
+          stroke-width="1"
+          opacity="0.45"
+        />
       </svg>
     </div>
 
-    <button id="theme-toggle" class="theme-toggle-btn" type="button" aria-label="Toggle Theme" title="Toggle Theme">
-      <svg id="theme-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <button
+      id="theme-toggle"
+      class="theme-toggle-btn"
+      type="button"
+      aria-label="Toggle Theme"
+      title="Toggle Theme"
+    >
+      <svg
+        id="theme-icon"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.9"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
         <circle cx="12" cy="12" r="4"></circle>
-        <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
+        <path
+          d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"
+        ></path>
       </svg>
     </button>
 
     <main class="not-found-tablet" role="main">
       <!-- Hanging translucent glacier icicles along top rim -->
-      <svg class="tablet-icicles" viewBox="0 0 600 28" preserveAspectRatio="none" aria-hidden="true">
+      <svg
+        class="tablet-icicles"
+        viewBox="0 0 600 28"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
         <defs>
           <linearGradient id="icicle-grad" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stop-color="var(--icicle-top)" />
@@ -806,11 +920,20 @@
       </svg>
 
       <!-- Subtle crystalline rime facets at monolith corners -->
-      <svg class="tablet-fissures" viewBox="0 0 600 540" preserveAspectRatio="none" aria-hidden="true">
+      <svg
+        class="tablet-fissures"
+        viewBox="0 0 600 540"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
         <polygon points="0,0 56,0 16,20 0,58" fill="var(--fissure-stroke)" opacity="0.48" />
         <polygon points="600,0 544,0 584,20 600,58" fill="var(--fissure-stroke)" opacity="0.48" />
         <polygon points="0,540 52,540 16,522 0,486" fill="var(--fissure-stroke)" opacity="0.38" />
-        <polygon points="600,540 548,540 584,522 600,486" fill="var(--fissure-stroke)" opacity="0.38" />
+        <polygon
+          points="600,540 548,540 584,522 600,486"
+          fill="var(--fissure-stroke)"
+          opacity="0.38"
+        />
       </svg>
 
       <div class="tablet-content">
@@ -821,7 +944,15 @@
           <svg class="crest-svg" viewBox="0 0 96 96" fill="none" xmlns="http://www.w3.org/2000/svg">
             <!-- Rotating hexagonal frost compass ring -->
             <g class="crest-ring-outer">
-              <circle cx="48" cy="48" r="41" stroke="var(--rune-color)" stroke-width="1.3" stroke-dasharray="5 7" opacity="0.65" />
+              <circle
+                cx="48"
+                cy="48"
+                r="41"
+                stroke="var(--rune-color)"
+                stroke-width="1.3"
+                stroke-dasharray="5 7"
+                opacity="0.65"
+              />
               <polygon
                 points="48,11 80,29.5 80,66.5 48,85 16,66.5 16,29.5"
                 stroke="var(--frost-accent)"
@@ -830,13 +961,26 @@
                 opacity="0.58"
               />
               <!-- 6 tiny frost spikes -->
-              <path d="M48 4V11M48 85V92M10 26L16 29.5M80 66.5L86 70M86 26L80 29.5M16 66.5L10 70" stroke="var(--rune-color)" stroke-width="1.4" stroke-linecap="round" opacity="0.72" />
+              <path
+                d="M48 4V11M48 85V92M10 26L16 29.5M80 66.5L86 70M86 26L80 29.5M16 66.5L10 70"
+                stroke="var(--rune-color)"
+                stroke-width="1.4"
+                stroke-linecap="round"
+                opacity="0.72"
+              />
             </g>
 
             <!-- Levitating faceted Niflheim Mist Crystal -->
             <g class="crest-crystal">
               <!-- Outer ice crystal facets -->
-              <polygon points="48,19 67,40 61,67 48,77 35,67 29,40" fill="var(--crystal-deep)" opacity="0.28" stroke="var(--rune-color)" stroke-width="1.5" stroke-linejoin="round" />
+              <polygon
+                points="48,19 67,40 61,67 48,77 35,67 29,40"
+                fill="var(--crystal-deep)"
+                opacity="0.28"
+                stroke="var(--rune-color)"
+                stroke-width="1.5"
+                stroke-linejoin="round"
+              />
               <!-- Left sunlit crystal plane -->
               <polygon points="48,19 48,77 35,67 29,40" fill="var(--crystal-mid)" opacity="0.34" />
               <!-- Upper specular ice facet -->
@@ -844,10 +988,28 @@
               <!-- Lower glacial depth facet -->
               <polygon points="48,46 67,40 61,67 48,77" fill="var(--crystal-low)" opacity="0.28" />
               <!-- Frost fracture across the crystal -->
-              <path d="M31 55L44 47L51 51L65 39" stroke="var(--crack-color)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.82" />
+              <path
+                d="M31 55L44 47L51 51L65 39"
+                stroke="var(--crack-color)"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                opacity="0.82"
+              />
               <!-- Central Isa (ᛁ) Ice Rune — Niflheim's realm rune -->
-              <path d="M48 28V68" stroke="var(--isa-rune)" stroke-width="2.8" stroke-linecap="round" />
-              <path d="M43 32L48 27L53 32M43 64L48 69L53 64" stroke="var(--frost-accent)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+              <path
+                d="M48 28V68"
+                stroke="var(--isa-rune)"
+                stroke-width="2.8"
+                stroke-linecap="round"
+              />
+              <path
+                d="M43 32L48 27L53 32M43 64L48 69L53 64"
+                stroke="var(--frost-accent)"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
             </g>
           </svg>
         </div>
@@ -858,7 +1020,8 @@
 
         <h2 id="nf-title" class="error-title">Lost in the Mists of Niflheim</h2>
         <p id="nf-desc" class="error-desc">
-          Beyond the frozen reaches of Yggdrasil lies only primordial ice and fog. The path you sought has vanished beneath the glaciers.
+          Beyond the frozen reaches of Yggdrasil lies only primordial ice and fog. The path you
+          sought has vanished beneath the glaciers.
         </p>
 
         <div id="lost-path-wrap" class="lost-path-pill">
@@ -868,8 +1031,20 @@
 
         <div class="actions">
           <a id="nf-home-btn" class="action-btn btn-primary" href="/">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 2.4C9.15 2.4 7.15 4.05 6.85 6.45C4.85 6.95 3.65 8.75 4.05 10.7C4.4 12.4 6.0 13.5 7.95 13.5H16.05C18.0 13.5 19.6 12.4 19.95 10.7C20.35 8.75 19.15 6.95 17.15 6.45C16.85 4.05 14.85 2.4 12 2.4Z" />
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path
+                d="M12 2.4C9.15 2.4 7.15 4.05 6.85 6.45C4.85 6.95 3.65 8.75 4.05 10.7C4.4 12.4 6.0 13.5 7.95 13.5H16.05C18.0 13.5 19.6 12.4 19.95 10.7C20.35 8.75 19.15 6.95 17.15 6.45C16.85 4.05 14.85 2.4 12 2.4Z"
+              />
               <path d="M12 8.5V21M12 17.8L7.5 21M12 17.8L16.5 21" />
             </svg>
             <span id="nf-home-text">Return to Yggdrasil</span>
@@ -880,12 +1055,14 @@
           </button>
         </div>
 
-        <div id="nf-brand" class="footer-brand">Ragnarök Defense · Niflheim · Realm of Ice &amp; Mist</div>
+        <div id="nf-brand" class="footer-brand">
+          Ragnarök Defense · Niflheim · Realm of Ice &amp; Mist
+        </div>
       </div>
     </main>
 
     <script>
-      (function () {
+      ;(function () {
         var COPY = {
           en: {
             docTitle: '404 — Niflheim · Ragnarök Defense',
@@ -895,7 +1072,7 @@
             home: 'Return to Yggdrasil',
             back: 'Go Back',
             brand: 'Ragnarök Defense · Niflheim · Realm of Ice & Mist',
-            toggleTheme: 'Toggle Theme'
+            toggleTheme: 'Toggle Theme',
           },
           de: {
             docTitle: '404 — Niflheim · Ragnarök Defense',
@@ -905,7 +1082,7 @@
             home: 'Zurück zu Yggdrasil',
             back: 'Zurück',
             brand: 'Ragnarök Defense · Niflheim · Reich aus Eis und Nebel',
-            toggleTheme: 'Design wechseln'
+            toggleTheme: 'Design wechseln',
           },
           id: {
             docTitle: '404 — Niflheim · Ragnarök Defense',
@@ -915,7 +1092,7 @@
             home: 'Kembali ke Yggdrasil',
             back: 'Kembali',
             brand: 'Ragnarök Defense · Niflheim · Alam Es dan Kabut',
-            toggleTheme: 'Ganti Tema'
+            toggleTheme: 'Ganti Tema',
           },
           bs: {
             docTitle: '404 — Niflheim · Ragnarök Defense',
@@ -925,7 +1102,7 @@
             home: 'Povratak na Yggdrasil',
             back: 'Nazad',
             brand: 'Ragnarök Defense · Niflheim · Carstvo Leda i Magle',
-            toggleTheme: 'Promijeni temu'
+            toggleTheme: 'Promijeni temu',
           },
           pl: {
             docTitle: '404 — Niflheim · Ragnarök Defense',
@@ -935,7 +1112,7 @@
             home: 'Powrót do Yggdrasila',
             back: 'Wróć',
             brand: 'Ragnarök Defense · Niflheim · Kraina Lodu i Mgły',
-            toggleTheme: 'Zmień motyw'
+            toggleTheme: 'Zmień motyw',
           },
           'sr-Cyrl': {
             docTitle: '404 — Нифлхејм · Ragnarök Defense',
@@ -945,70 +1122,70 @@
             home: 'Повратак на Игдрасил',
             back: 'Назад',
             brand: 'Ragnarök Defense · Нифлхејм · Царство Леда и Магле',
-            toggleTheme: 'Промени тему'
-          }
-        };
+            toggleTheme: 'Промени тему',
+          },
+        }
 
-        var lang = 'en';
+        var lang = 'en'
         try {
-          var savedLang = localStorage.getItem('ragnarok_lang');
-          if (savedLang && COPY[savedLang]) lang = savedLang;
+          var savedLang = localStorage.getItem('ragnarok_lang')
+          if (savedLang && COPY[savedLang]) lang = savedLang
         } catch (_) {}
 
-        var c = COPY[lang] || COPY.en;
-        document.documentElement.lang = lang;
-        document.title = c.docTitle;
-        document.getElementById('nf-title').textContent = c.title;
-        document.getElementById('nf-desc').textContent = c.desc;
-        document.getElementById('nf-path-label').textContent = c.pathLabel;
-        document.getElementById('nf-home-text').textContent = c.home;
-        document.getElementById('nf-back-text').textContent = c.back;
-        document.getElementById('nf-brand').textContent = c.brand;
+        var c = COPY[lang] || COPY.en
+        document.documentElement.lang = lang
+        document.title = c.docTitle
+        document.getElementById('nf-title').textContent = c.title
+        document.getElementById('nf-desc').textContent = c.desc
+        document.getElementById('nf-path-label').textContent = c.pathLabel
+        document.getElementById('nf-home-text').textContent = c.home
+        document.getElementById('nf-back-text').textContent = c.back
+        document.getElementById('nf-brand').textContent = c.brand
 
         // Show the requested unknown path safely (works for direct 404 or ?from=... SPA fallback)
-        var params = new URLSearchParams(window.location.search);
-        var fromParam = params.get('from');
-        var displayPath = fromParam || (window.location.pathname + window.location.search);
-        var pathEl = document.getElementById('nf-path-value');
-        var pathWrap = document.getElementById('lost-path-wrap');
+        var params = new URLSearchParams(window.location.search)
+        var fromParam = params.get('from')
+        var displayPath = fromParam || window.location.pathname + window.location.search
+        var pathEl = document.getElementById('nf-path-value')
+        var pathWrap = document.getElementById('lost-path-wrap')
         if (displayPath && displayPath !== '/404.html') {
-          pathEl.textContent = displayPath;
-          pathEl.title = displayPath;
+          pathEl.textContent = displayPath
+          pathEl.title = displayPath
         } else if (pathWrap) {
-          pathWrap.style.display = 'none';
+          pathWrap.style.display = 'none'
         }
 
         // Show Go Back button only when there is browser history to return to
-        var backBtn = document.getElementById('nf-back-btn');
+        var backBtn = document.getElementById('nf-back-btn')
         if (backBtn && window.history.length > 1) {
-          backBtn.classList.remove('hidden');
+          backBtn.classList.remove('hidden')
           backBtn.addEventListener('click', function () {
-            window.history.back();
-          });
+            window.history.back()
+          })
         }
 
         // Theme toggle synced with main app's ragnarok_theme storage key
-        var themeBtn = document.getElementById('theme-toggle');
-        var themeIcon = document.getElementById('theme-icon');
+        var themeBtn = document.getElementById('theme-toggle')
+        var themeIcon = document.getElementById('theme-icon')
         function renderThemeIcon() {
-          var isLight = document.body.dataset.activeTheme === 'light';
-          themeBtn.title = c.toggleTheme;
-          themeBtn.setAttribute('aria-label', c.toggleTheme);
+          var isLight = document.body.dataset.activeTheme === 'light'
+          themeBtn.title = c.toggleTheme
+          themeBtn.setAttribute('aria-label', c.toggleTheme)
           themeIcon.innerHTML = isLight
             ? '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>'
-            : '<circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>';
+            : '<circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>'
         }
-        renderThemeIcon();
+        renderThemeIcon()
         themeBtn.addEventListener('click', function () {
-          var next = document.body.dataset.activeTheme === 'light' ? 'dark' : 'light';
-          document.body.dataset.theme = next;
-          document.body.dataset.activeTheme = next;
+          var next = document.body.dataset.activeTheme === 'light' ? 'dark' : 'light'
+          document.body.dataset.theme = next
+          document.body.dataset.activeTheme = next
           try {
-            localStorage.setItem('ragnarok_theme', next);
+            localStorage.setItem('ragnarok_theme', next)
           } catch (_) {}
-          renderThemeIcon();
-        });
-      })();
+          renderThemeIcon()
+        })
+      })()
     </script>
   </body>
 </html>

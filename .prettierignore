@@ -1,0 +1,25 @@
+# Dependencies & lockfiles
+node_modules
+package-lock.json
+
+# Build & legacy archived assets
+dist
+dist-ssr
+legacy_assets
+
+# Coverage & audit reports
+coverage
+coverage-ts
+.firebase
+.lighthouseci
+lighthouse-reports
+zap-reports
+sarif-results
+codeql-db
+cyclonedx.sbom.json
+spdx.sbom.json
+*.sarif
+
+# Verbatim SPDX license & attribution text
+LICENSE
+NOTICE

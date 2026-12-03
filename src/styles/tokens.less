@@ -1,0 +1,201 @@
+:root {
+  font-family:
+    'Outfit',
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  color-scheme: light dark;
+  color: #f0f4f8;
+
+  /* Typography */
+  --font-heading:
+    'Outfit', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-subheading: 'Outfit', system-ui, sans-serif;
+  --font-ui: 'Outfit', system-ui, sans-serif;
+
+  /* Theme: Dark (Default Cosmic Realm) */
+  --bg-overlay: rgba(6, 11, 20, 0.88);
+  --panel-bg: linear-gradient(180deg, rgba(14, 23, 40, 0.96) 0%, rgba(8, 14, 26, 0.99) 100%);
+  --panel-border: rgba(56, 189, 248, 0.55);
+  --panel-border-glow: rgba(56, 189, 248, 0.35);
+  --header-footer-bg: rgba(9, 15, 26, 0.96);
+  --text-color: #f0f4f8;
+  --text-muted: rgba(240, 244, 248, 0.7);
+  --text-gold: #7dd3fc;
+
+  --top-bar-bg: linear-gradient(180deg, rgba(12, 19, 32, 0.97) 0%, rgba(7, 12, 22, 0.95) 100%);
+  --sidebar-bg: linear-gradient(180deg, rgba(14, 23, 40, 0.97) 0%, rgba(8, 14, 26, 0.99) 100%);
+  --accent-color: #ef4444;
+  --accent-gold: #38bdf8;
+  --accent-cyan: #00e5ff;
+
+  .unit-svg-icon {
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none;
+    overflow: visible;
+  }
+
+  --modal-bg: linear-gradient(150deg, rgba(14, 23, 40, 0.97) 0%, rgba(8, 14, 26, 0.99) 100%);
+  --modal-shadow:
+    0 25px 65px rgba(0, 0, 0, 0.88), 0 0 35px rgba(56, 189, 248, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  --row-bg: rgba(255, 255, 255, 0.04);
+  --row-hover-bg: rgba(56, 189, 248, 0.12);
+  --row-hover-shadow: 0 0 20px rgba(56, 189, 248, 0.25);
+
+  --select-bg: linear-gradient(180deg, rgba(16, 28, 48, 0.92) 0%, rgba(9, 16, 28, 0.96) 100%);
+  --select-hover-bg: linear-gradient(
+    180deg,
+    rgba(24, 44, 72, 0.95) 0%,
+    rgba(14, 26, 44, 0.98) 100%
+  );
+  --select-divider: rgba(56, 189, 248, 0.2);
+
+  --logo-color: #f0f9ff;
+  --logo-shadow: 0 0 20px rgba(56, 189, 248, 0.7);
+  --close-btn-color: rgba(240, 244, 248, 0.7);
+  --footer-color: rgba(240, 244, 248, 0.6);
+
+  /* Frost & Celestial Ice Theme Tokens (Title, Settings, Sound) */
+  --frost-ice-primary: #38bdf8;
+  --frost-ice-secondary: #0284c7;
+  --frost-ice-deep: #0369a1;
+  --frost-ice-glow: rgba(56, 189, 248, 0.45);
+  --frost-ice-glow-intense: rgba(56, 189, 248, 0.75);
+  --frost-ice-border: rgba(56, 189, 248, 0.65);
+  --frost-ice-border-light: rgba(147, 197, 253, 0.85);
+  --frost-rune-color: #7dd3fc;
+  --frost-text-luminous: #f0f9ff;
+  --frost-text-ice: #bae6fd;
+  --frost-bg-panel: linear-gradient(150deg, rgba(14, 23, 40, 0.97) 0%, rgba(8, 14, 26, 0.99) 100%);
+  --frost-bg-button: linear-gradient(145deg, rgba(16, 28, 48, 0.95) 0%, rgba(9, 16, 28, 0.98) 100%);
+  --frost-bg-hover: linear-gradient(145deg, rgba(24, 44, 72, 0.98) 0%, rgba(14, 26, 44, 1) 100%);
+  --frost-box-shadow:
+    0 4px 20px rgba(0, 0, 0, 0.65), 0 0 18px rgba(56, 189, 248, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  --frost-modal-shadow:
+    0 25px 65px rgba(0, 0, 0, 0.88), 0 0 35px rgba(56, 189, 248, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+
+  /* Modal & Defender Card Theming (Dark Celestial Frost & Obsidian) */
+  --modal-backdrop-bg: rgba(4, 7, 14, 0.88);
+  --modal-backdrop-blur: none;
+  --modal-title-color: #f0f9ff;
+  --modal-sub-color: #94a3b8;
+  --modal-runic-color: var(--frost-rune-color);
+  --modal-border-color: var(--frost-ice-border);
+  --modal-divider: linear-gradient(90deg, transparent, var(--frost-ice-border), transparent);
+
+  --modal-status-bg: linear-gradient(150deg, rgba(14, 23, 40, 0.88) 0%, rgba(9, 15, 26, 0.94) 100%);
+  --modal-status-border: rgba(56, 189, 248, 0.25);
+  --modal-status-label: #cbd5e1;
+  --modal-status-value: #38bdf8;
+  --modal-status-value-shadow: 0 0 12px rgba(56, 189, 248, 0.55);
+  --modal-level-bg: rgba(56, 189, 248, 0.14);
+  --modal-level-color: #bae6fd;
+  --modal-level-border: rgba(56, 189, 248, 0.45);
+  --modal-token-empty-bg: rgba(8, 14, 24, 0.7);
+  --modal-token-empty-border: rgba(56, 189, 248, 0.25);
+  --modal-token-filled-bg: linear-gradient(
+    135deg,
+    rgba(14, 165, 233, 0.22) 0%,
+    rgba(2, 132, 199, 0.38) 100%
+  );
+  --modal-token-filled-border: #38bdf8;
+  --modal-token-num-bg: #070e1a;
+  --modal-token-num-color: #bae6fd;
+  --modal-token-num-border: rgba(56, 189, 248, 0.6);
+
+  --modal-tab-bg: rgba(14, 22, 36, 0.65);
+  --modal-tab-border: rgba(56, 189, 248, 0.2);
+  --modal-tab-color: #94a3b8;
+  --modal-tab-count-bg: rgba(4, 8, 16, 0.6);
+  --modal-tab-count-color: #7dd3fc;
+  --modal-tab-active-bg: linear-gradient(
+    135deg,
+    rgba(14, 165, 233, 0.25) 0%,
+    rgba(2, 132, 199, 0.38) 100%
+  );
+  --modal-tab-active-border: #38bdf8;
+  --modal-tab-active-color: #f0f9ff;
+  --modal-tab-active-shadow: 0 0 16px rgba(56, 189, 248, 0.38);
+
+  --modal-section-title: #f8fafc;
+  --modal-section-sub: #94a3b8;
+  --modal-section-divider: rgba(56, 189, 248, 0.15);
+  --modal-home-badge-bg: rgba(56, 189, 248, 0.14);
+  --modal-home-badge-border: rgba(56, 189, 248, 0.45);
+  --modal-home-badge-color: #7dd3fc;
+  --modal-home-badge-shadow: 0 0 12px rgba(56, 189, 248, 0.25);
+
+  --modal-card-bg: linear-gradient(150deg, rgba(16, 26, 42, 0.88) 0%, rgba(9, 15, 25, 0.95) 100%);
+  --modal-card-border: rgba(56, 189, 248, 0.2);
+  --modal-card-shadow: 0 6px 18px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --modal-card-icon-frame-bg: radial-gradient(
+    circle,
+    rgba(56, 189, 248, 0.12) 0%,
+    rgba(0, 0, 0, 0.45) 100%
+  );
+  --modal-card-icon-frame-border: rgba(56, 189, 248, 0.25);
+  --modal-card-name: #f8fafc;
+  --modal-card-origin: #94a3b8;
+  --modal-card-desc: #cbd5e1;
+  --modal-card-cost-bg: rgba(6, 11, 20, 0.75);
+  --modal-card-cost-color: #bae6fd;
+  --modal-card-cost-border: rgba(56, 189, 248, 0.35);
+  --modal-card-slot-bg: rgba(7, 12, 22, 0.92);
+  --modal-card-slot-color: #7dd3fc;
+  --modal-card-slot-border: rgba(56, 189, 248, 0.65);
+  --modal-card-hover-bg: linear-gradient(
+    150deg,
+    rgba(22, 36, 58, 0.92) 0%,
+    rgba(12, 20, 34, 0.96) 100%
+  );
+  --modal-card-hover-border: rgba(56, 189, 248, 0.65);
+  --modal-card-selected-bg: linear-gradient(
+    150deg,
+    rgba(14, 165, 233, 0.24) 0%,
+    rgba(8, 20, 36, 0.96) 100%
+  );
+  --modal-card-selected-border: #38bdf8;
+
+  --modal-btn-aux-bg: linear-gradient(145deg, rgba(16, 26, 44, 0.9) 0%, rgba(9, 15, 26, 0.95) 100%);
+  --modal-btn-aux-border: rgba(56, 189, 248, 0.3);
+  --modal-btn-aux-color: #e2e8f0;
+
+  /* In-Game Sidebar & Top Bar Theming */
+  --sidebar-card-bg: linear-gradient(145deg, rgba(18, 28, 45, 0.9) 0%, rgba(10, 16, 28, 0.96) 100%);
+  --sidebar-card-border: rgba(56, 189, 248, 0.22);
+  --sidebar-card-shadow: 0 4px 10px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --sidebar-card-name: #f0f9ff;
+  --sidebar-card-cost-bg: rgba(6, 11, 20, 0.85);
+  --sidebar-card-cost-color: #bae6fd;
+  --sidebar-card-cost-border: rgba(56, 189, 248, 0.35);
+  --sidebar-hotkey-bg: #08111e;
+  --sidebar-hotkey-color: #7dd3fc;
+  --sidebar-hotkey-border: rgba(56, 189, 248, 0.5);
+  --sidebar-roster-btn-bg: rgba(56, 189, 248, 0.15);
+  --sidebar-roster-btn-color: #7dd3fc;
+  --sidebar-roster-btn-border: rgba(56, 189, 248, 0.45);
+
+  --topbar-box-bg: linear-gradient(145deg, rgba(14, 23, 40, 0.92) 0%, rgba(8, 14, 26, 0.96) 100%);
+  --topbar-box-border: var(--frost-ice-border);
+  --topbar-box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5), 0 0 12px rgba(56, 189, 248, 0.15);
+  --topbar-label-color: #7dd3fc;
+  --topbar-val-color: #ffffff;
+  --topbar-val-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+  --topbar-sun-color: #bae6fd;
+  --topbar-subtext-color: #94a3b8;
+  --topbar-btn-bg: linear-gradient(145deg, rgba(16, 28, 48, 0.95) 0%, rgba(9, 16, 28, 0.98) 100%);
+  --topbar-btn-color: #f0f9ff;
+  --topbar-btn-border: var(--frost-ice-border);
+  --topbar-btn-hover-bg: var(--frost-bg-hover);
+  --topbar-btn-hover-color: #ffffff;
+  --topbar-btn-hover-border: #7dd3fc;
+  --topbar-btn-hover-shadow: 0 4px 16px rgba(0, 0, 0, 0.4), 0 0 16px rgba(56, 189, 248, 0.45);
+}

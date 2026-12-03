@@ -1,0 +1,102 @@
+/* Reset and Global Viewport */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background-color: #0c1017;
+  color: var(--text-color);
+  overflow: hidden;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition:
+    background 0.4s ease,
+    color 0.4s ease;
+}
+
+/* Dynamic Realm Theme Backgrounds */
+body.theme-midgard {
+  background: radial-gradient(circle at 50% 30%, #172d20 0%, #0c1a12 60%, #050d09 100%);
+}
+body.theme-asgard {
+  background: radial-gradient(circle at 50% 20%, #33260c 0%, #1c1405 60%, #0a0702 100%);
+}
+body.theme-helheim {
+  background: radial-gradient(circle at 50% 80%, #192730 0%, #0e161c 60%, #05080a 100%);
+}
+body.theme-jotunheim {
+  background: radial-gradient(circle at 50% 30%, #0b253d 0%, #051421 60%, #020910 100%);
+}
+body.theme-vanaheim {
+  background: radial-gradient(circle at 50% 40%, #17321f 0%, #0c1c11 60%, #050f09 100%);
+}
+body.theme-alfheim {
+  background: radial-gradient(circle at 50% 30%, #330c25 0%, #1e0515 60%, #0d0209 100%);
+}
+body.theme-svartalfheim {
+  background: radial-gradient(circle at 50% 50%, #2f1e10 0%, #190f07 60%, #0a0603 100%);
+}
+body.location-althjofs-wheel {
+  background: radial-gradient(circle at 50% 50%, #0d1e22 0%, #081216 60%, #030608 100%);
+}
+body.location-andvaris-falls {
+  background: radial-gradient(circle at 50% 50%, #0c1f2e 0%, #07131d 60%, #03070b 100%);
+}
+body.theme-niflheim {
+  background: radial-gradient(circle at 50% 70%, #0d1b29 0%, #060e16 60%, #03060a 100%);
+}
+body.theme-muspelheim {
+  background: radial-gradient(circle at 50% 80%, #421400 0%, #210800 60%, #0b0200 100%);
+}
+
+/* Light Mode Dynamic Realm Theme Backgrounds */
+body[data-active-theme='light'].theme-midgard {
+  background: radial-gradient(circle at 50% 30%, #f0fdf4 0%, #e0f2fe 65%, #dbeafe 100%);
+}
+body[data-active-theme='light'].theme-asgard {
+  background: radial-gradient(circle at 50% 20%, #fffbeb 0%, #fef3c7 65%, #fde68a 100%);
+}
+body[data-active-theme='light'].theme-helheim {
+  background: radial-gradient(circle at 50% 80%, #f8fafc 0%, #f1f5f9 65%, #e2e8f0 100%);
+}
+body[data-active-theme='light'].theme-jotunheim {
+  background: radial-gradient(circle at 50% 30%, #f0f9ff 0%, #e0f2fe 65%, #bae6fd 100%);
+}
+body[data-active-theme='light'].theme-vanaheim {
+  background: radial-gradient(circle at 50% 40%, #f0fdf4 0%, #dcfce7 65%, #bbf7d0 100%);
+}
+body[data-active-theme='light'].theme-alfheim {
+  background: radial-gradient(circle at 50% 30%, #fdf2f8 0%, #fce7f3 65%, #e0f2fe 100%);
+}
+body[data-active-theme='light'].theme-svartalfheim {
+  background: radial-gradient(circle at 50% 50%, #fffbeb 0%, #fef3c7 65%, #ffedd5 100%);
+}
+body[data-active-theme='light'].location-althjofs-wheel {
+  background: radial-gradient(circle at 50% 50%, #f0fdfa 0%, #ccfbf1 65%, #e0f2fe 100%);
+}
+body[data-active-theme='light'].location-andvaris-falls {
+  background: radial-gradient(circle at 50% 50%, #f0f9ff 0%, #e0f2fe 65%, #bae6fd 100%);
+}
+body[data-active-theme='light'].theme-niflheim {
+  background: radial-gradient(circle at 50% 70%, #f0fdfa 0%, #e0f2fe 65%, #cffafe 100%);
+}
+body[data-active-theme='light'].theme-muspelheim {
+  background: radial-gradient(circle at 50% 80%, #fff7ed 0%, #ffedd5 65%, #fed7aa 100%);
+}
+
+/* Main App Wrapper */
+#app-layout {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+}

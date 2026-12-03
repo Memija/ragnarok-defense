@@ -1,63 +1,161 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark light" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Ragnarok Defense — Defend the Nine Realms</title>
-    
-    <!-- Google Fonts: Nordic Mythic & Modern Game UI (Optimized weight subsets) -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Outfit:wght@500;600;700&display=swap" />
-    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-    <noscript>
-      <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet" />
-    </noscript>
+    <link rel="manifest" href="/site.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Ragnarök Defense" />
+    <meta name="theme-color" content="#080d17" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f0f9ff" media="(prefers-color-scheme: light)" />
+    <meta
+      name="description"
+      content="Ragnarök Defense — Local-first Norse mythology tower defense web game. Defend Yggdrasil and the Nine Realms against Fimbulwinter."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Ragnarök Defense — Defend the Nine Realms" />
+    <meta
+      property="og:description"
+      content="Local-first Norse mythology tower defense web game built with TypeScript, HTML5 Canvas 2D, and Three.js."
+    />
+    <title>Ragnarök Defense — Defend the Nine Realms</title>
 
     <style>
       /* Prevent FOUC (Flash of Unstyled Content) during load */
-      body { margin: 0; background-color: #080d17; overflow: hidden; }
-      body[data-active-theme="light"] { background-color: #f0f9ff; }
-      #app-layout { opacity: 0; transition: opacity 0.4s ease-in-out; }
-      .hidden { display: none !important; }
+      body {
+        margin: 0;
+        background-color: #080d17;
+        overflow: hidden;
+      }
+      body[data-active-theme='light'] {
+        background-color: #f0f9ff;
+      }
+      #app-layout {
+        opacity: 0;
+        transition: opacity 0.4s ease-in-out;
+      }
+      .hidden {
+        display: none !important;
+      }
     </style>
+    <script>
+      try {
+        const supportedLang = /^(en|de|id|bs|pl|sr-Cyrl)$/
+        const storedLang = localStorage.getItem('ragnarok_lang')
+        if (storedLang && supportedLang.test(storedLang)) {
+          document.documentElement.lang = storedLang
+        }
+      } catch {}
+    </script>
   </head>
   <body>
+    <noscript>Ragnarök Defense requires JavaScript to run locally in your browser.</noscript>
     <script>
-      (function() {
+      ;(function () {
         try {
-          var t = localStorage.getItem('ragnarok_theme') || 'system';
-          document.body.dataset.theme = t;
-          document.body.dataset.activeTheme = t === 'system'
-            ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
-            : t;
+          var t = localStorage.getItem('ragnarok_theme') || 'system'
+          document.body.dataset.theme = t
+          document.body.dataset.activeTheme =
+            t === 'system'
+              ? window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light'
+              : t
         } catch (e) {}
-      })();
+      })()
     </script>
-    <div id="app-layout">
-      <!-- Ornate Settings & Sound Buttons -->
+    <main id="app-layout">
       <!-- Ornate Settings & Sound Buttons (Norse Runic Medallions) -->
       <div class="top-action-buttons">
-        <button id="sound-toggle" class="sound-toggle-btn runic-medallion-btn" aria-label="Toggle Sound" title="Toggle Sound (M)" data-i18n-title="toggleSound" data-i18n-aria="toggleSound">
+        <button
+          type="button"
+          id="sound-toggle"
+          class="sound-toggle-btn runic-medallion-btn"
+          aria-label="Toggle Sound"
+          title="Toggle Sound (M)"
+          data-i18n-title="toggleSound"
+          data-i18n-aria="toggleSound"
+        >
           <span class="medallion-bezel"></span>
           <span class="sound-icon-wrap" aria-hidden="true">
-            <svg class="medallion-svg sound-svg" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path class="horn-shape" d="M11 5L6 9H2V15H6L11 19V5Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-              <path class="wave-1" d="M15.54 8.46C16.48 9.4 17 10.65 17 12C17 13.35 16.48 14.6 15.54 15.54" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-              <path class="wave-2" d="M19.07 4.93C20.94 6.8 22 9.33 22 12C22 14.67 20.94 17.2 19.07 19.07" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-              <line class="mute-slash" x1="21" y1="3" x2="3" y2="21" stroke="#ef4444" stroke-width="2" stroke-linecap="round"/>
+            <svg
+              class="medallion-svg sound-svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                class="horn-shape"
+                d="M11 5L6 9H2V15H6L11 19V5Z"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <path
+                class="wave-1"
+                d="M15.54 8.46C16.48 9.4 17 10.65 17 12C17 13.35 16.48 14.6 15.54 15.54"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+              />
+              <path
+                class="wave-2"
+                d="M19.07 4.93C20.94 6.8 22 9.33 22 12C22 14.67 20.94 17.2 19.07 19.07"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+              />
+              <line
+                class="mute-slash"
+                x1="21"
+                y1="3"
+                x2="3"
+                y2="21"
+                stroke="#ef4444"
+                stroke-width="2"
+                stroke-linecap="round"
+              />
             </svg>
           </span>
           <span class="settings-pulse"></span>
         </button>
-        <button id="settings-btn" class="settings-btn runic-medallion-btn" aria-label="Settings" title="Game Settings" data-i18n-title="gameSettings" data-i18n-aria="settings">
+        <button
+          type="button"
+          id="settings-btn"
+          class="settings-btn runic-medallion-btn"
+          aria-label="Settings"
+          title="Game Settings"
+          data-i18n-title="gameSettings"
+          data-i18n-aria="settings"
+        >
           <span class="medallion-bezel"></span>
           <span class="settings-gem-wrap" aria-hidden="true">
-            <svg class="medallion-svg gear-svg" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="1.8"/>
-              <path d="M12 2V5M12 19V22M2 12H5M19 12H22M4.93 4.93L7.05 7.05M16.95 16.95L19.07 19.07M4.93 19.07L7.05 16.95M16.95 7.05L19.07 4.93" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-              <circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2 3"/>
+            <svg
+              class="medallion-svg gear-svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="1.8" />
+              <path
+                d="M12 2V5M12 19V22M2 12H5M19 12H22M4.93 4.93L7.05 7.05M16.95 16.95L19.07 19.07M4.93 19.07L7.05 16.95M16.95 7.05L19.07 4.93"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+              />
+              <circle
+                cx="12"
+                cy="12"
+                r="8"
+                stroke="currentColor"
+                stroke-width="1.2"
+                stroke-dasharray="2 3"
+              />
             </svg>
           </span>
           <span class="settings-pulse"></span>
@@ -65,58 +163,156 @@
       </div>
 
       <!-- Ancient Runic Settings Tablet Modal -->
-      <div id="settings-modal" class="settings-modal hidden">
+      <div
+        id="settings-modal"
+        class="settings-modal hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="settings-modal-title"
+      >
         <div class="settings-modal-backdrop"></div>
         <div class="settings-modal-content">
-          <button id="close-settings-btn" class="close-btn" aria-label="Close Settings" title="Close Settings" data-i18n-title="closeSettings" data-i18n-aria="closeSettings">&times;</button>
-          
+          <button
+            type="button"
+            id="close-settings-btn"
+            class="close-btn"
+            aria-label="Close Settings"
+            title="Close Settings"
+            data-i18n-title="closeSettings"
+            data-i18n-aria="closeSettings"
+          >
+            &times;
+          </button>
+
           <div class="modal-header">
-            <div class="runic-tag">ᛟ ᚱ ᚨ ᚷ ᚾ ᚨ ᚱ ᛟ ᚲ ᛟ</div>
+            <div class="runic-tag" aria-hidden="true">ᛟ ᚱ ᚨ ᚷ ᚾ ᚨ ᚱ ᛟ ᚲ ᛟ</div>
             <div class="logo">
-              <span class="logo-title" data-i18n="title">Ragnarök Defense</span>
+              <span id="settings-modal-title" class="logo-title" data-i18n="title"
+                >Ragnarök Defense</span
+              >
             </div>
-            <div class="gold-divider"><span>✧ ᚱ ✧</span></div>
+            <div class="gold-divider" aria-hidden="true"><span>✧ ᚱ ✧</span></div>
           </div>
 
           <!-- Mythic Runic Tablet Navigation Tabs -->
-          <div class="settings-nav-tabs" role="tablist" aria-label="Settings Categories" data-i18n-aria="settingsCategories">
-            <button type="button" class="settings-tab-btn active" data-tab="audio" role="tab" aria-selected="true">
-              <span class="tab-rune">ᚠ</span>
-              <span class="tab-label" data-i18n="tabAudioDisplay">Audio & Display</span>
+          <div
+            class="settings-nav-tabs"
+            role="tablist"
+            aria-label="Settings Categories"
+            data-i18n-aria="settingsCategories"
+          >
+            <button
+              type="button"
+              id="tab-audio"
+              class="settings-tab-btn active"
+              data-tab="audio"
+              role="tab"
+              aria-selected="true"
+              aria-controls="pane-audio"
+            >
+              <span class="tab-rune" aria-hidden="true">ᚠ</span>
+              <span class="tab-label" data-i18n="tabAudioDisplay">Audio &amp; Display</span>
             </button>
-            <button type="button" class="settings-tab-btn" data-tab="gameplay" role="tab" aria-selected="false">
-              <span class="tab-rune">ᛏ</span>
+            <button
+              type="button"
+              id="tab-gameplay"
+              class="settings-tab-btn"
+              data-tab="gameplay"
+              role="tab"
+              aria-selected="false"
+              aria-controls="pane-gameplay"
+            >
+              <span class="tab-rune" aria-hidden="true">ᛏ</span>
               <span class="tab-label" data-i18n="tabRealmDefense">Realm Defense</span>
             </button>
-            <button type="button" class="settings-tab-btn" data-tab="levels" role="tab" aria-selected="false">
-              <span class="tab-rune">ᛊ</span>
+            <button
+              type="button"
+              id="tab-levels"
+              class="settings-tab-btn"
+              data-tab="levels"
+              role="tab"
+              aria-selected="false"
+              aria-controls="pane-levels"
+            >
+              <span class="tab-rune" aria-hidden="true">ᛊ</span>
               <span class="tab-label" data-i18n="tabLevelRules">Level Rules</span>
             </button>
           </div>
-          
+
           <div class="settings-body">
             <!-- Pane 1: Audio & Display -->
-            <div class="settings-tab-pane active" id="pane-audio" role="tabpanel">
+            <div
+              class="settings-tab-pane active"
+              id="pane-audio"
+              role="tabpanel"
+              aria-labelledby="tab-audio"
+            >
               <!-- Master Volume Slider Row -->
               <div class="settings-row audio-volume-row">
                 <div class="setting-label-group">
-                  <span class="setting-icon">🔊</span>
+                  <span class="setting-icon" aria-hidden="true">🔊</span>
                   <div class="setting-text-group">
                     <span class="setting-name" data-i18n="masterVolume">Master Volume</span>
-                    <span class="setting-subdesc" data-i18n="masterVolumeDesc">Sound effects & synthesizer volume</span>
+                    <span class="setting-subdesc" data-i18n="masterVolumeDesc"
+                      >Sound effects &amp; synthesizer volume</span
+                    >
                   </div>
                 </div>
                 <div class="audio-volume-controls">
-                  <button type="button" id="volume-mute-btn" class="volume-quick-btn" title="Mute Sound" aria-label="Mute Sound" data-i18n-title="muteSound" data-i18n-aria="muteSound">
+                  <button
+                    type="button"
+                    id="volume-mute-btn"
+                    class="volume-quick-btn"
+                    title="Mute Sound"
+                    aria-label="Mute Sound"
+                    data-i18n-title="muteSound"
+                    data-i18n-aria="muteSound"
+                  >
                     <span id="volume-mute-icon" class="volume-mute-icon-wrap" aria-hidden="true">
-                      <svg class="vol-btn-svg" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path class="horn-shape" d="M11 5L6 9H2V15H6L11 19V5Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-                        <path class="wave-1" d="M15.54 8.46C16.48 9.4 17 10.65 17 12C17 13.35 16.48 14.6 15.54 15.54" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-                        <line class="mute-slash" x1="21" y1="3" x2="3" y2="21" stroke="#ef4444" stroke-width="2" stroke-linecap="round"/>
+                      <svg
+                        class="vol-btn-svg"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        xmlns="http://www.w3.org/2000/svg"
+                      >
+                        <path
+                          class="horn-shape"
+                          d="M11 5L6 9H2V15H6L11 19V5Z"
+                          stroke="currentColor"
+                          stroke-width="1.8"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        />
+                        <path
+                          class="wave-1"
+                          d="M15.54 8.46C16.48 9.4 17 10.65 17 12C17 13.35 16.48 14.6 15.54 15.54"
+                          stroke="currentColor"
+                          stroke-width="1.8"
+                          stroke-linecap="round"
+                        />
+                        <line
+                          class="mute-slash"
+                          x1="21"
+                          y1="3"
+                          x2="3"
+                          y2="21"
+                          stroke="#ef4444"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                        />
                       </svg>
                     </span>
                   </button>
-                  <input type="range" id="master-volume-slider" class="volume-slider" min="0" max="100" value="80" aria-label="Master Volume" data-i18n-aria="masterVolume" />
+                  <input
+                    type="range"
+                    id="master-volume-slider"
+                    class="volume-slider"
+                    min="0"
+                    max="100"
+                    value="80"
+                    aria-label="Master Volume"
+                    data-i18n-aria="masterVolume"
+                  />
                   <span id="volume-percent-display" class="volume-percent-badge">80%</span>
                 </div>
               </div>
@@ -124,20 +320,40 @@
               <!-- Language Row -->
               <div class="settings-row language-row">
                 <div class="setting-label-group">
-                  <span class="setting-icon">🌐</span>
+                  <span class="setting-icon" aria-hidden="true">🌐</span>
                   <span class="setting-name" data-i18n="language">Language</span>
                 </div>
                 <div class="custom-select" id="lang-select">
-                  <div class="select-selected">
-                    <img src="/flags/gb.png" alt="EN" /> <span>English</span>
+                  <div
+                    class="select-selected"
+                    role="button"
+                    tabindex="0"
+                    aria-haspopup="listbox"
+                    aria-expanded="false"
+                  >
+                    <img src="/flags/gb.png" alt="" width="20" height="14" /> <span>English</span>
                   </div>
-                  <div class="select-items select-hide">
-                    <div data-lang="en"><img src="/flags/gb.png" alt="EN" /> <span>English</span></div>
-                    <div data-lang="de"><img src="/flags/de.png" alt="DE" /> <span>Deutsch</span></div>
-                    <div data-lang="id"><img src="/flags/id.png" alt="ID" /> <span>Bahasa Indonesia</span></div>
-                    <div data-lang="bs"><img src="/flags/ba.png" alt="BA" /> <span>Bosanski</span></div>
-                    <div data-lang="pl"><img src="/flags/pl.png" alt="PL" /> <span>Polski</span></div>
-                    <div data-lang="sr-Cyrl"><img src="/flags/rs.png" alt="RS" /> <span>Српски</span></div>
+                  <div class="select-items select-hide" role="listbox">
+                    <div data-lang="en" role="option" aria-selected="true" tabindex="-1">
+                      <img src="/flags/gb.png" alt="" width="20" height="14" /> <span>English</span>
+                    </div>
+                    <div data-lang="de" role="option" aria-selected="false" tabindex="-1">
+                      <img src="/flags/de.png" alt="" width="20" height="14" /> <span>Deutsch</span>
+                    </div>
+                    <div data-lang="id" role="option" aria-selected="false" tabindex="-1">
+                      <img src="/flags/id.png" alt="" width="20" height="14" />
+                      <span>Bahasa Indonesia</span>
+                    </div>
+                    <div data-lang="bs" role="option" aria-selected="false" tabindex="-1">
+                      <img src="/flags/ba.png" alt="" width="20" height="14" />
+                      <span>Bosanski</span>
+                    </div>
+                    <div data-lang="pl" role="option" aria-selected="false" tabindex="-1">
+                      <img src="/flags/pl.png" alt="" width="20" height="14" /> <span>Polski</span>
+                    </div>
+                    <div data-lang="sr-Cyrl" role="option" aria-selected="false" tabindex="-1">
+                      <img src="/flags/rs.png" alt="" width="20" height="14" /> <span>Српски</span>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -145,48 +361,106 @@
               <!-- Theme Row -->
               <div class="settings-row">
                 <div class="setting-label-group">
-                  <span class="setting-icon">🎨</span>
+                  <span class="setting-icon" aria-hidden="true">🎨</span>
                   <span class="setting-name" data-i18n="theme">Theme</span>
                 </div>
-                <button id="theme-toggle" class="theme-btn" aria-label="Toggle Theme" data-i18n-aria="toggleTheme">
+                <button
+                  type="button"
+                  id="theme-toggle"
+                  class="theme-btn"
+                  title="Toggle Theme"
+                  data-i18n-title="toggleTheme"
+                >
                   <span class="theme-btn-text">☀️ Light Mode</span>
                 </button>
               </div>
             </div>
 
             <!-- Pane 2: Realm Defense -->
-            <div class="settings-tab-pane" id="pane-gameplay" role="tabpanel">
+            <div
+              class="settings-tab-pane"
+              id="pane-gameplay"
+              role="tabpanel"
+              aria-labelledby="tab-gameplay"
+            >
               <!-- Difficulty Level Row -->
               <div class="settings-row difficulty-settings-row">
                 <div class="setting-label-group">
-                  <span class="setting-icon">⚔️</span>
+                  <span class="setting-icon" aria-hidden="true">⚔️</span>
                   <div class="setting-text-group">
                     <span class="setting-name" data-i18n="difficultyTitle">Difficulty Level</span>
-                    <span class="setting-subdesc" data-i18n="difficultySubtitle">Controls how fast enemy hordes overwhelm your defenses</span>
+                    <span class="setting-subdesc" data-i18n="difficultySubtitle"
+                      >Controls how fast enemy hordes overwhelm your defenses</span
+                    >
                   </div>
                 </div>
                 <div class="difficulty-control-group">
-                  <div class="difficulty-segmented" role="radiogroup" aria-label="Difficulty Level" data-i18n-aria="difficultyTitle">
-                    <button type="button" class="segmented-opt" data-difficulty="easy" role="radio" aria-checked="false" title="Gentle wave ramp-up, slower enemies, and longer breathers between assaults" data-i18n-title="difficultyEasyDesc">
-                      <span class="seg-icon">🌿</span>
+                  <div
+                    class="difficulty-segmented"
+                    role="radiogroup"
+                    aria-label="Difficulty Level"
+                    data-i18n-aria="difficultyTitle"
+                  >
+                    <button
+                      type="button"
+                      class="segmented-opt"
+                      data-difficulty="easy"
+                      role="radio"
+                      aria-checked="false"
+                      title="Gentle wave ramp-up, slower enemies, and longer breathers between assaults"
+                      data-i18n-title="difficultyEasyDesc"
+                    >
+                      <span class="seg-icon" aria-hidden="true">🌿</span>
                       <span class="seg-label" data-i18n="difficultyEasy">Easy</span>
                     </button>
-                    <button type="button" class="segmented-opt active" data-difficulty="normal" role="radio" aria-checked="true" title="Balanced escalation with steady Fimbulwinter pressure" data-i18n-title="difficultyNormalDesc">
-                      <span class="seg-icon">🛡️</span>
+                    <button
+                      type="button"
+                      class="segmented-opt active"
+                      data-difficulty="normal"
+                      role="radio"
+                      aria-checked="true"
+                      title="Balanced escalation with steady Fimbulwinter pressure"
+                      data-i18n-title="difficultyNormalDesc"
+                    >
+                      <span class="seg-icon" aria-hidden="true">🛡️</span>
                       <span class="seg-label" data-i18n="difficultyNormal">Normal</span>
                     </button>
-                    <button type="button" class="segmented-opt" data-difficulty="hard" role="radio" aria-checked="false" title="Brisk waves, tougher invaders, and faster winter escalation" data-i18n-title="difficultyHardDesc">
-                      <span class="seg-icon">🔥</span>
+                    <button
+                      type="button"
+                      class="segmented-opt"
+                      data-difficulty="hard"
+                      role="radio"
+                      aria-checked="false"
+                      title="Brisk waves, tougher invaders, and faster winter escalation"
+                      data-i18n-title="difficultyHardDesc"
+                    >
+                      <span class="seg-icon" aria-hidden="true">🔥</span>
                       <span class="seg-label" data-i18n="difficultyHard">Hard</span>
                     </button>
-                    <button type="button" class="segmented-opt" data-difficulty="extra_hard" role="radio" aria-checked="false" title="Relentless Fimbulwinter onslaught that rapidly overwhelms defenses" data-i18n-title="difficultyExtraHardDesc">
-                      <span class="seg-icon">💀</span>
+                    <button
+                      type="button"
+                      class="segmented-opt"
+                      data-difficulty="extra_hard"
+                      role="radio"
+                      aria-checked="false"
+                      title="Relentless Fimbulwinter onslaught that rapidly overwhelms defenses"
+                      data-i18n-title="difficultyExtraHardDesc"
+                    >
+                      <span class="seg-icon" aria-hidden="true">💀</span>
                       <span class="seg-label" data-i18n="difficultyExtraHard">Extra Hard</span>
                     </button>
                   </div>
-                  <div id="difficulty-desc-banner" class="difficulty-desc-banner is-normal" aria-live="polite">
-                    <span id="difficulty-desc-icon" class="diff-desc-icon" aria-hidden="true">🛡️</span>
-                    <span id="difficulty-desc-text" class="diff-desc-text">Balanced escalation with steady Fimbulwinter pressure</span>
+                  <div
+                    id="difficulty-desc-banner"
+                    class="difficulty-desc-banner is-normal"
+                    aria-live="polite"
+                  >
+                    <span id="difficulty-desc-icon" class="diff-desc-icon" aria-hidden="true"
+                      >🛡️</span
+                    >
+                    <span id="difficulty-desc-text" class="diff-desc-text"
+                      >Balanced escalation with steady Fimbulwinter pressure</span
+                    >
                   </div>
                 </div>
               </div>
@@ -194,51 +468,117 @@
               <!-- Foreign Units Policy Row -->
               <div class="settings-row foreign-units-settings-row">
                 <div class="setting-label-group">
-                  <span class="setting-icon">🛡️</span>
+                  <span class="setting-icon" aria-hidden="true">🛡️</span>
                   <div class="setting-text-group">
-                    <span class="setting-name" data-i18n="foreignUnitsTitle">Defending Home World</span>
-                    <span class="setting-subdesc" data-i18n="foreignUnitsSubtitle">Foreign realm defenders allowed during home world defense</span>
+                    <span class="setting-name" data-i18n="foreignUnitsTitle"
+                      >Defending Home World</span
+                    >
+                    <span class="setting-subdesc" data-i18n="foreignUnitsSubtitle"
+                      >Foreign realm defenders allowed during home world defense</span
+                    >
                   </div>
                 </div>
                 <div class="foreign-units-control-group">
-                  <div class="foreign-units-segmented" role="radiogroup" aria-label="Foreign Units Policy" data-i18n-aria="foreignUnitsPolicy">
-                    <button type="button" class="segmented-opt" data-mode="disable" aria-checked="true" title="Disable foreign units (Native defenders only)" data-i18n-title="foreignUnitsDisableTooltip">
-                      <span class="seg-icon">🔒</span>
+                  <div
+                    class="foreign-units-segmented"
+                    role="radiogroup"
+                    aria-label="Foreign Units Policy"
+                    data-i18n-aria="foreignUnitsPolicy"
+                  >
+                    <button
+                      type="button"
+                      class="segmented-opt"
+                      data-mode="disable"
+                      role="radio"
+                      aria-checked="true"
+                      title="Disable foreign units (Native defenders only)"
+                      data-i18n-title="foreignUnitsDisableTooltip"
+                    >
+                      <span class="seg-icon" aria-hidden="true">🔒</span>
                       <span class="seg-label" data-i18n="foreignUnitsDisable">Disable</span>
                     </button>
-                    <button type="button" class="segmented-opt" data-mode="limited" aria-checked="false" title="Allow custom selected foreign units" data-i18n-title="foreignUnitsLimitedTooltip">
-                      <span class="seg-icon">⚖️</span>
+                    <button
+                      type="button"
+                      class="segmented-opt"
+                      data-mode="limited"
+                      role="radio"
+                      aria-checked="false"
+                      title="Allow custom selected foreign units"
+                      data-i18n-title="foreignUnitsLimitedTooltip"
+                    >
+                      <span class="seg-icon" aria-hidden="true">⚖️</span>
                       <span class="seg-label" data-i18n="foreignUnitsLimited">Limited</span>
                     </button>
-                    <button type="button" class="segmented-opt" data-mode="allow" aria-checked="false" title="Allow all foreign units" data-i18n-title="foreignUnitsAllowTooltip">
-                      <span class="seg-icon">⚔️</span>
+                    <button
+                      type="button"
+                      class="segmented-opt"
+                      data-mode="allow"
+                      role="radio"
+                      aria-checked="false"
+                      title="Allow all foreign units"
+                      data-i18n-title="foreignUnitsAllowTooltip"
+                    >
+                      <span class="seg-icon" aria-hidden="true">⚔️</span>
                       <span class="seg-label" data-i18n="foreignUnitsAllow">Allow</span>
                     </button>
                   </div>
-                  <button type="button" id="configure-foreign-units-btn" class="configure-foreign-units-btn" title="Customize Allowed Realms" aria-label="Customize Allowed Realms" data-i18n-title="configureForeignWorlds" data-i18n-aria="configureForeignWorlds">
-                    <span class="cfg-icon">⚙️</span>
-                    <span class="cfg-text" data-i18n="configureForeignWorlds">Customize Realms</span>
+                  <button
+                    type="button"
+                    id="configure-foreign-units-btn"
+                    class="configure-foreign-units-btn"
+                    title="Customize Realms"
+                    data-i18n-title="configureForeignWorlds"
+                  >
+                    <span class="cfg-icon" aria-hidden="true">⚙️</span>
+                    <span class="cfg-text" data-i18n="configureForeignWorlds"
+                      >Customize Realms</span
+                    >
                   </button>
                 </div>
               </div>
             </div>
 
             <!-- Pane 3: Level Rules -->
-            <div class="settings-tab-pane" id="pane-levels" role="tabpanel">
+            <div
+              class="settings-tab-pane"
+              id="pane-levels"
+              role="tabpanel"
+              aria-labelledby="tab-levels"
+            >
               <!-- Level Configuration Section -->
               <div class="settings-section level-config-section">
                 <div class="settings-section-header">
                   <div class="setting-label-group">
-                    <span class="setting-icon">⚙️</span>
+                    <span class="setting-icon" aria-hidden="true">⚙️</span>
                     <span class="setting-name" data-i18n="levelConfigTitle">Level Parameters</span>
                   </div>
-                  <button type="button" id="reset-all-levels-btn" class="settings-text-btn" data-i18n="resetAllLevels" title="Reset all levels to default" data-i18n-title="resetAllLevelsTooltip">Reset All</button>
+                  <button
+                    type="button"
+                    id="reset-all-levels-btn"
+                    class="settings-text-btn"
+                    data-i18n="resetAllLevels"
+                    title="Reset all levels to default"
+                    data-i18n-title="resetAllLevelsTooltip"
+                  >
+                    Reset All
+                  </button>
                 </div>
-                <p class="settings-section-subtitle" data-i18n="levelConfigSubtitle">Set starting currency and squad slots per level</p>
+                <p class="settings-section-subtitle" data-i18n="levelConfigSubtitle">
+                  Set starting currency and squad slots per level
+                </p>
 
                 <!-- Level selector pills: All + 1 to 10 -->
                 <div class="level-pills-bar" id="settings-level-pills">
-                  <button type="button" class="level-pill level-pill-all" data-level="all" data-i18n="allLevelsPill" title="Configure all levels in bulk" data-i18n-title="allLevelsPillTooltip" aria-label="All Levels" data-i18n-aria="allLevels">All</button>
+                  <button
+                    type="button"
+                    class="level-pill level-pill-all"
+                    data-level="all"
+                    data-i18n="allLevelsPill"
+                    title="Configure all levels in bulk"
+                    data-i18n-title="allLevelsPillTooltip"
+                  >
+                    All
+                  </button>
                   <button type="button" class="level-pill active" data-level="1">1</button>
                   <button type="button" class="level-pill" data-level="2">2</button>
                   <button type="button" class="level-pill" data-level="3">3</button>
@@ -256,34 +596,91 @@
                   <div class="config-level-header">
                     <span class="active-level-label" id="config-level-indicator">Level 1</span>
                     <div class="config-level-actions">
-                      <button type="button" id="apply-all-levels-btn" class="settings-text-btn apply-all-btn" data-i18n="applyToAllLevels" title="Copy this level's parameters to all levels" data-i18n-title="applyToAllLevelsTooltip">Apply to All</button>
-                      <button type="button" id="reset-current-level-btn" class="settings-text-btn reset-single-btn" data-i18n="resetLevel" title="Reset level to default" data-i18n-title="resetLevelTooltip">Reset Level</button>
+                      <button
+                        type="button"
+                        id="apply-all-levels-btn"
+                        class="settings-text-btn apply-all-btn"
+                        data-i18n="applyToAllLevels"
+                        title="Copy this level's parameters to all levels"
+                        data-i18n-title="applyToAllLevelsTooltip"
+                      >
+                        Apply to All
+                      </button>
+                      <button
+                        type="button"
+                        id="reset-current-level-btn"
+                        class="settings-text-btn reset-single-btn"
+                        data-i18n="resetLevel"
+                        title="Reset level to default"
+                        data-i18n-title="resetLevelTooltip"
+                      >
+                        Reset Level
+                      </button>
                     </div>
                   </div>
 
                   <!-- Starting Currency Row -->
                   <div class="config-row">
                     <div class="config-row-label">
-                      <span class="cfg-icon">🪙</span>
+                      <span class="cfg-icon" aria-hidden="true">🪙</span>
                       <span class="cfg-text" data-i18n="startingCurrency">Starting Currency</span>
-                      <span id="infinite-currency-badge" class="infinite-currency-active-badge hidden" data-i18n="infiniteActive">Unlimited</span>
+                      <span
+                        id="infinite-currency-badge"
+                        class="infinite-currency-active-badge hidden"
+                        data-i18n="infiniteActive"
+                        >Unlimited</span
+                      >
                     </div>
                     <div class="cfg-stepper">
-                      <button type="button" class="cfg-step-btn" id="currency-minus-btn" aria-label="Decrease currency" data-i18n-aria="decreaseCurrency">-50</button>
-                      <input type="number" id="level-currency-input" class="cfg-number-input" min="25" max="9999" step="25" value="150" aria-label="Starting Currency" data-i18n-aria="startingCurrency" />
-                      <button type="button" class="cfg-step-btn" id="currency-plus-btn" aria-label="Increase currency" data-i18n-aria="increaseCurrency">+50</button>
+                      <button
+                        type="button"
+                        class="cfg-step-btn"
+                        id="currency-minus-btn"
+                        title="Decrease currency"
+                        data-i18n-title="decreaseCurrency"
+                      >
+                        -50
+                      </button>
+                      <input
+                        type="number"
+                        id="level-currency-input"
+                        class="cfg-number-input"
+                        min="25"
+                        max="9999"
+                        step="25"
+                        value="150"
+                        aria-label="Starting Currency"
+                        data-i18n-aria="startingCurrency"
+                      />
+                      <button
+                        type="button"
+                        class="cfg-step-btn"
+                        id="currency-plus-btn"
+                        title="Increase currency"
+                        data-i18n-title="increaseCurrency"
+                      >
+                        +50
+                      </button>
                     </div>
                   </div>
 
                   <!-- Quick Presets -->
                   <div class="cfg-presets-bar">
-                    <button type="button" class="cfg-preset-pill active" data-amount="150">150</button>
+                    <button type="button" class="cfg-preset-pill active" data-amount="150">
+                      150
+                    </button>
                     <button type="button" class="cfg-preset-pill" data-amount="250">250</button>
                     <button type="button" class="cfg-preset-pill" data-amount="500">500</button>
                     <button type="button" class="cfg-preset-pill" data-amount="1000">1000</button>
                     <button type="button" class="cfg-preset-pill" data-amount="2000">2000</button>
-                    <button type="button" class="cfg-preset-pill infinite-preset-pill" data-amount="infinite" title="Infinite Resources" data-i18n-title="infiniteResources">
-                      <span class="preset-infinity-icon">♾️</span>
+                    <button
+                      type="button"
+                      class="cfg-preset-pill infinite-preset-pill"
+                      data-amount="infinite"
+                      title="Infinite Resources"
+                      data-i18n-title="infiniteResources"
+                    >
+                      <span class="preset-infinity-icon" aria-hidden="true">♾️</span>
                       <span class="preset-infinity-text" data-i18n="infinite">Infinite</span>
                     </button>
                   </div>
@@ -291,13 +688,29 @@
                   <!-- Squad Slots Row -->
                   <div class="config-row">
                     <div class="config-row-label">
-                      <span class="cfg-icon">🛡️</span>
+                      <span class="cfg-icon" aria-hidden="true">🛡️</span>
                       <span class="cfg-text" data-i18n="squadSlots">Squad Slots</span>
                     </div>
                     <div class="cfg-stepper">
-                      <button type="button" class="cfg-step-btn" id="slots-minus-btn" aria-label="Decrease slots" data-i18n-aria="decreaseSlots">-1</button>
+                      <button
+                        type="button"
+                        class="cfg-step-btn"
+                        id="slots-minus-btn"
+                        title="Decrease slots"
+                        data-i18n-title="decreaseSlots"
+                      >
+                        -1
+                      </button>
                       <span id="level-slots-display" class="cfg-display-value">4 Slots</span>
-                      <button type="button" class="cfg-step-btn" id="slots-plus-btn" aria-label="Increase slots" data-i18n-aria="increaseSlots">+1</button>
+                      <button
+                        type="button"
+                        class="cfg-step-btn"
+                        id="slots-plus-btn"
+                        title="Increase slots"
+                        data-i18n-title="increaseSlots"
+                      >
+                        +1
+                      </button>
                     </div>
                   </div>
 
@@ -311,10 +724,10 @@
           </div>
 
           <div class="settings-footer">
-            <button id="done-settings-btn" class="settings-done-btn" aria-label="Close Settings" data-i18n-aria="closeSettings">
-              <span class="btn-rune-deco">ᛟ</span>
+            <button type="button" id="done-settings-btn" class="settings-done-btn">
+              <span class="btn-rune-deco" aria-hidden="true">ᛟ</span>
               <span class="btn-text" data-i18n="closeSettings">Close Settings</span>
-              <span class="btn-rune-deco">ᛟ</span>
+              <span class="btn-rune-deco" aria-hidden="true">ᛟ</span>
             </button>
             <div class="footer-badge">
               <span data-i18n="version">Version</span> <span class="ver-num">1.0.0</span>
@@ -324,18 +737,38 @@
       </div>
 
       <!-- Defender Selection Runic Modal -->
-      <div id="defender-modal" class="defender-modal hidden">
+      <div
+        id="defender-modal"
+        class="defender-modal hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="defender-modal-title"
+      >
         <div class="defender-modal-backdrop"></div>
         <div class="defender-modal-content">
-          <button id="close-defender-btn" class="close-btn" aria-label="Cancel Selection" title="Cancel Selection" data-i18n-title="cancelSelection" data-i18n-aria="cancelSelection">&times;</button>
-          
+          <button
+            type="button"
+            id="close-defender-btn"
+            class="close-btn"
+            aria-label="Cancel Selection"
+            title="Cancel Selection"
+            data-i18n-title="cancelSelection"
+            data-i18n-aria="cancelSelection"
+          >
+            &times;
+          </button>
+
           <div class="modal-header">
-            <div class="runic-tag">ᛟ ᚱ ᛟ ᛊ ᛏ ᛖ ᚱ ᛟ</div>
+            <div class="runic-tag" aria-hidden="true">ᛟ ᚱ ᛟ ᛊ ᛏ ᛖ ᚱ ᛟ</div>
             <div class="logo">
-              <span class="logo-title" data-i18n="chooseDefenders">Choose Your Defenders</span>
+              <h2 id="defender-modal-title" class="logo-title" data-i18n="chooseDefenders">
+                Choose Your Defenders
+              </h2>
             </div>
-            <p class="selection-subtitle" data-i18n="chooseDefendersSubtitle">Assemble your battle squad based on available level slots</p>
-            <div class="gold-divider"><span>✧ ᚱ ✧</span></div>
+            <p class="selection-subtitle" data-i18n="chooseDefendersSubtitle">
+              Assemble your battle squad based on available level slots
+            </p>
+            <div class="gold-divider" aria-hidden="true"><span>✧ ᚱ ✧</span></div>
           </div>
 
           <!-- Capacity Bar & Slot Preview -->
@@ -344,12 +777,26 @@
               <span class="capacity-label" data-i18n="squadCapacity">Squad Capacity:</span>
               <span id="capacity-count" class="capacity-value">0 / 4</span>
               <span class="capacity-level-badge" id="capacity-level-badge">Level 1</span>
-              <span class="foreign-units-rule-badge" id="foreign-units-rule-badge" role="button" tabindex="0" title="Click to open settings">
-                <span class="badge-icon">🔒</span>
-                <span class="badge-text" data-i18n="foreignUnitsRestrictedBadge">Foreign Units: Disabled</span>
+              <span
+                class="foreign-units-rule-badge"
+                id="foreign-units-rule-badge"
+                role="button"
+                tabindex="0"
+                title="Click to open settings"
+              >
+                <span class="badge-icon" aria-hidden="true">🔒</span>
+                <span class="badge-text" data-i18n="foreignUnitsRestrictedBadge"
+                  >Foreign Units: Disabled</span
+                >
               </span>
-              <span class="difficulty-rule-badge is-normal" id="difficulty-rule-badge" role="button" tabindex="0" title="Click to change difficulty level">
-                <span class="badge-icon">🛡️</span>
+              <span
+                class="difficulty-rule-badge is-normal"
+                id="difficulty-rule-badge"
+                role="button"
+                tabindex="0"
+                title="Click to change difficulty level"
+              >
+                <span class="badge-icon" aria-hidden="true">🛡️</span>
                 <span class="badge-text">Difficulty: Normal</span>
               </span>
             </div>
@@ -360,8 +807,10 @@
             <!-- Tactical Synergy Breakdown Bar -->
             <div class="squad-synergy-bar" id="squad-synergy-bar">
               <div class="synergy-title-group">
-                <span class="synergy-rune">ᛊ</span>
-                <span class="synergy-title" id="synergy-title" data-i18n="squadSynergy">Squad Synergy:</span>
+                <span class="synergy-rune" aria-hidden="true">ᛊ</span>
+                <span class="synergy-title" id="synergy-title" data-i18n="squadSynergy"
+                  >Squad Synergy:</span
+                >
                 <span id="synergy-score-badge" class="synergy-score-badge">0%</span>
               </div>
               <div class="synergy-tokens-list" id="synergy-tokens-list">
@@ -379,57 +828,103 @@
           </div>
 
           <!-- Squad Toast / Feedback Notification -->
-          <div id="squad-toast" class="squad-toast hidden"></div>
+          <div id="squad-toast" class="squad-toast hidden" role="status" aria-live="polite"></div>
 
           <!-- Modal Action Footer -->
           <div class="selection-footer">
             <div class="footer-aux-actions">
               <div class="best-mix-action-group">
-                <button id="best-mix-btn" class="aux-btn-best-mix" title="Set up the highest synergy optimal defender team">
-                  <span class="btn-icon">⚡</span>
+                <button
+                  type="button"
+                  id="best-mix-btn"
+                  class="aux-btn-best-mix"
+                  title="Set up the highest synergy optimal defender team"
+                >
+                  <span class="btn-icon" aria-hidden="true">⚡</span>
                   <span class="btn-text" data-i18n="bestPossibleMix">Best Possible Mix</span>
                   <span class="mix-tag">Optimal</span>
                 </button>
-                <button id="mix-presets-btn" class="mix-presets-trigger-btn" aria-haspopup="true" aria-expanded="false" title="Tactical Squad Presets" data-i18n-title="tacticalSquadPresets" data-i18n-aria="tacticalSquadPresets">
-                  <span class="btn-icon">⚙️</span>
-                  <span class="btn-arrow">▾</span>
+                <button
+                  type="button"
+                  id="mix-presets-btn"
+                  class="mix-presets-trigger-btn"
+                  aria-haspopup="true"
+                  aria-expanded="false"
+                  title="Tactical Squad Presets"
+                  aria-label="Tactical Squad Presets"
+                  data-i18n-title="tacticalSquadPresets"
+                  data-i18n-aria="tacticalSquadPresets"
+                >
+                  <span class="btn-icon" aria-hidden="true">⚙️</span>
+                  <span class="btn-arrow" aria-hidden="true">▾</span>
                 </button>
                 <div id="mix-presets-menu" class="mix-presets-menu hidden" role="menu">
-                  <button class="preset-menu-item" data-preset="best" role="menuitem">
-                    <span class="preset-icon">⚡</span>
+                  <button type="button" class="preset-menu-item" data-preset="best" role="menuitem">
+                    <span class="preset-icon" aria-hidden="true">⚡</span>
                     <div class="preset-details">
                       <span class="preset-name" data-i18n="presetBestName">Best Possible Mix</span>
-                      <span class="preset-desc" data-i18n="presetBestDesc">Ideal synergy of Economy, Defense, Ranged Attack & Crowd Control</span>
+                      <span class="preset-desc" data-i18n="presetBestDesc"
+                        >Ideal synergy of Economy, Defense, Ranged Attack &amp; Crowd Control</span
+                      >
                     </div>
                   </button>
-                  <button class="preset-menu-item" data-preset="heavy_attack" role="menuitem">
-                    <span class="preset-icon">⚔️</span>
+                  <button
+                    type="button"
+                    class="preset-menu-item"
+                    data-preset="heavy_attack"
+                    role="menuitem"
+                  >
+                    <span class="preset-icon" aria-hidden="true">⚔️</span>
                     <div class="preset-details">
                       <span class="preset-name" data-i18n="presetHeavyName">Heavy Firepower</span>
-                      <span class="preset-desc" data-i18n="presetHeavyDesc">Maximum sustained damage, fireballs & explosive burst</span>
+                      <span class="preset-desc" data-i18n="presetHeavyDesc"
+                        >Maximum sustained damage, fireballs &amp; explosive burst</span
+                      >
                     </div>
                   </button>
-                  <button class="preset-menu-item" data-preset="fortified" role="menuitem">
-                    <span class="preset-icon">🛡️</span>
+                  <button
+                    type="button"
+                    class="preset-menu-item"
+                    data-preset="fortified"
+                    role="menuitem"
+                  >
+                    <span class="preset-icon" aria-hidden="true">🛡️</span>
                     <div class="preset-details">
-                      <span class="preset-name" data-i18n="presetFortifiedName">Fortified Bastion</span>
-                      <span class="preset-desc" data-i18n="presetFortifiedDesc">High health stone walls, icy slow & paralyzing butter</span>
+                      <span class="preset-name" data-i18n="presetFortifiedName"
+                        >Fortified Bastion</span
+                      >
+                      <span class="preset-desc" data-i18n="presetFortifiedDesc"
+                        >High health stone walls, icy slow &amp; paralyzing butter</span
+                      >
                     </div>
                   </button>
-                  <button class="preset-menu-item" data-preset="balanced" role="menuitem">
-                    <span class="preset-icon">⚖️</span>
+                  <button
+                    type="button"
+                    class="preset-menu-item"
+                    data-preset="balanced"
+                    role="menuitem"
+                  >
+                    <span class="preset-icon" aria-hidden="true">⚖️</span>
                     <div class="preset-details">
                       <span class="preset-name" data-i18n="presetBalancedName">Balanced Squad</span>
-                      <span class="preset-desc" data-i18n="presetBalancedDesc">Standard versatile defensive loadout</span>
+                      <span class="preset-desc" data-i18n="presetBalancedDesc"
+                        >Standard versatile defensive loadout</span
+                      >
                     </div>
                   </button>
                 </div>
               </div>
-              <button id="auto-pick-btn" class="aux-btn"><span class="btn-icon">⚖️</span> <span class="btn-text" data-i18n="balancedSquad">Balanced Squad</span></button>
-              <button id="clear-roster-btn" class="aux-btn"><span class="btn-icon">✕</span> <span class="btn-text" data-i18n="clearRoster">Clear</span></button>
+              <button type="button" id="auto-pick-btn" class="aux-btn">
+                <span class="btn-icon" aria-hidden="true">⚖️</span>
+                <span class="btn-text" data-i18n="balancedSquad">Balanced Squad</span>
+              </button>
+              <button type="button" id="clear-roster-btn" class="aux-btn">
+                <span class="btn-icon" aria-hidden="true">✕</span>
+                <span class="btn-text" data-i18n="clearRoster">Clear</span>
+              </button>
             </div>
-            <button id="confirm-defenders-btn" class="confirm-battle-btn">
-              <span class="btn-icon">⚔️</span>
+            <button type="button" id="confirm-defenders-btn" class="confirm-battle-btn">
+              <span class="btn-icon" aria-hidden="true">⚔️</span>
               <span class="btn-text" data-i18n="toBattle">To Battle ⚔️</span>
               <span class="btn-slot-pill" id="confirm-slots-pill">4/4 Ready</span>
             </button>
@@ -438,60 +933,102 @@
       </div>
 
       <!-- Incomplete Squad Warning Modal -->
-      <div id="squad-warning-modal" class="squad-warning-modal hidden">
+      <div
+        id="squad-warning-modal"
+        class="squad-warning-modal hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="squad-warning-title"
+      >
         <div class="squad-warning-backdrop"></div>
         <div class="squad-warning-content">
-          <button id="close-warning-btn" class="close-btn" aria-label="Close Warning" title="Close Warning" data-i18n-title="closeWarning" data-i18n-aria="closeWarning">&times;</button>
-          <div class="warning-rune-tag">⚠️ ᚲ ᚨ ᚢ ᛏ ᛁ ᛟ ᚾ ⚠️</div>
-          <h2 class="warning-title" id="squad-warning-title" data-i18n="squadIncompleteTitle">Incomplete Squad</h2>
-          <div class="gold-divider"><span>✧ ᚱ ✧</span></div>
+          <button
+            type="button"
+            id="close-warning-btn"
+            class="close-btn"
+            aria-label="Close Warning"
+            title="Close Warning"
+            data-i18n-title="closeWarning"
+            data-i18n-aria="closeWarning"
+          >
+            &times;
+          </button>
+          <div class="warning-rune-tag" aria-hidden="true">⚠️ ᚲ ᚨ ᚢ ᛏ ᛁ ᛟ ᚾ ⚠️</div>
+          <h2 class="warning-title" id="squad-warning-title" data-i18n="squadIncompleteTitle">
+            Incomplete Squad
+          </h2>
+          <div class="gold-divider" aria-hidden="true"><span>✧ ᚱ ✧</span></div>
           <p id="squad-warning-desc" class="warning-desc">
-            Your squad only has <strong id="warning-current-slots" class="hl-slot">0</strong> of <strong id="warning-max-slots" class="hl-slot">4</strong> defenders selected. Are you sure you want to march into battle without a full roster?
+            Your squad only has <strong id="warning-current-slots" class="hl-slot">0</strong> of
+            <strong id="warning-max-slots" class="hl-slot">4</strong> defenders selected. Are you
+            sure you want to march into battle without a full roster?
           </p>
           <div class="warning-slot-strip" id="warning-slot-strip">
             <!-- Rendered dynamically -->
           </div>
           <div class="warning-actions">
-            <button id="warning-adjust-btn" class="warning-btn btn-secondary">
+            <button type="button" id="warning-adjust-btn" class="warning-btn btn-secondary">
               <span class="btn-text" data-i18n="adjustSquad">Adjust Squad</span>
             </button>
-            <button id="warning-proceed-btn" class="warning-btn btn-primary">
-              <span class="btn-icon btn-icon-left">⚔️</span>
+            <button type="button" id="warning-proceed-btn" class="warning-btn btn-primary">
+              <span class="btn-icon btn-icon-left" aria-hidden="true">⚔️</span>
               <span class="btn-text" data-i18n="proceedAnyway">Continue Anyway</span>
-              <span class="btn-icon btn-icon-right">⚔️</span>
+              <span class="btn-icon btn-icon-right" aria-hidden="true">⚔️</span>
             </button>
           </div>
         </div>
       </div>
 
       <!-- Limited Foreign Realms Selection Modal -->
-      <div id="foreign-worlds-modal" class="foreign-worlds-modal hidden" role="dialog" aria-modal="true" aria-labelledby="foreign-worlds-title">
+      <div
+        id="foreign-worlds-modal"
+        class="foreign-worlds-modal hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="foreign-worlds-title"
+      >
         <div class="foreign-worlds-backdrop"></div>
         <div class="foreign-worlds-content">
-          <button id="close-foreign-worlds-btn" class="close-btn" aria-label="Close" title="Close" data-i18n-title="close" data-i18n-aria="close">&times;</button>
-          
+          <button
+            type="button"
+            id="close-foreign-worlds-btn"
+            class="close-btn"
+            aria-label="Close"
+            title="Close"
+            data-i18n-title="close"
+            data-i18n-aria="close"
+          >
+            &times;
+          </button>
+
           <div class="modal-header">
-            <div class="runic-tag">ᛟ ᚱ ᛖ ᛊ ᛏ ᚱ ᛁ ᚲ ᛏ ᛟ</div>
+            <div class="runic-tag" aria-hidden="true">ᛟ ᚱ ᛖ ᛊ ᛏ ᚱ ᛁ ᚲ ᛏ ᛟ</div>
             <div class="logo">
-              <span class="logo-title" id="foreign-worlds-title" data-i18n="foreignWorldsModalTitle">Allowed Foreign Realms</span>
+              <h2 class="logo-title" id="foreign-worlds-title" data-i18n="foreignWorldsModalTitle">
+                Allowed Foreign Realms
+              </h2>
             </div>
-            <p class="selection-subtitle" data-i18n="foreignWorldsModalSubtitle">Select which foreign realms can lend their warriors when defending the home world</p>
-            <div class="gold-divider"><span>✧ ᚱ ✧</span></div>
+            <p class="selection-subtitle" data-i18n="foreignWorldsModalSubtitle">
+              Select which foreign realms can lend their warriors when defending the home world
+            </p>
+            <div class="gold-divider" aria-hidden="true"><span>✧ ᚱ ✧</span></div>
           </div>
 
           <!-- Filter / Action Toolbar -->
           <div class="foreign-worlds-toolbar">
             <div class="foreign-worlds-count-info">
-              <span class="toolbar-label" data-i18n="foreignWorldsSelectedLabel">Allowed Realms:</span>
+              <span class="toolbar-label" data-i18n="foreignWorldsSelectedLabel"
+                >Allowed Realms:</span
+              >
               <span id="foreign-worlds-selected-count" class="toolbar-count">9 / 9</span>
             </div>
             <div class="foreign-worlds-toolbar-actions">
               <button type="button" id="select-all-foreign-worlds-btn" class="troops-tool-btn">
-                <span class="btn-icon">✓</span>
+                <span class="btn-icon" aria-hidden="true">✓</span>
                 <span data-i18n="selectAll">Select All</span>
               </button>
               <button type="button" id="deselect-all-foreign-worlds-btn" class="troops-tool-btn">
-                <span class="btn-icon">✕</span>
+                <span class="btn-icon" aria-hidden="true">✕</span>
                 <span data-i18n="deselectAll">Deselect All</span>
               </button>
             </div>
@@ -505,8 +1042,8 @@
           <!-- Modal Footer -->
           <div class="foreign-worlds-footer">
             <button type="button" id="done-foreign-worlds-btn" class="foreign-worlds-done-btn">
-              <span class="btn-icon">⚔️</span>
-              <span data-i18n="saveAndApply">Save & Apply</span>
+              <span class="btn-icon" aria-hidden="true">⚔️</span>
+              <span data-i18n="saveAndApply">Save &amp; Apply</span>
             </button>
           </div>
         </div>
@@ -518,59 +1055,142 @@
           <!-- Left Decorative Knotwork Wing -->
           <div class="header-crest-wing left" aria-hidden="true">
             <svg viewBox="0 0 80 40" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M78 20 C60 20 44 14 30 6 C20 0 10 2 2 10 C12 8 22 14 34 20 C46 26 62 26 78 20 Z" fill="currentColor" fill-opacity="0.15" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
-              <path d="M78 28 C64 28 50 32 38 36 C28 39 18 36 12 30 C20 32 32 30 46 26" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-              <circle cx="16" cy="12" r="2.5" fill="currentColor"/>
-              <circle cx="34" cy="20" r="2" fill="currentColor"/>
+              <path
+                d="M78 20 C60 20 44 14 30 6 C20 0 10 2 2 10 C12 8 22 14 34 20 C46 26 62 26 78 20 Z"
+                fill="currentColor"
+                fill-opacity="0.15"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M78 28 C64 28 50 32 38 36 C28 39 18 36 12 30 C20 32 32 30 46 26"
+                stroke="currentColor"
+                stroke-width="1.4"
+                stroke-linecap="round"
+              />
+              <circle cx="16" cy="12" r="2.5" fill="currentColor" />
+              <circle cx="34" cy="20" r="2" fill="currentColor" />
             </svg>
           </div>
 
           <div class="header-center-plaque">
-            <div class="runic-banner">
+            <div class="runic-banner" aria-hidden="true">
               <span class="rune-accent">ᛟ</span>
               <span class="rune-text">ᚱ ᚨ ᚷ ᚾ ᚨ ᚱ ᛟ ᚲ</span>
               <span class="rune-accent">ᛟ</span>
             </div>
             <h1 class="main-title" data-i18n="mainTitle">Ragnarök Defense</h1>
             <div class="main-subtitle-wrap">
-              <span class="subtitle-flourish">✧</span>
-              <p class="main-subtitle" data-i18n="mainSubtitle">Defend Yggdrasil against Fimbulwinter</p>
-              <span class="subtitle-flourish">✧</span>
+              <span class="subtitle-flourish" aria-hidden="true">✧</span>
+              <p class="main-subtitle" data-i18n="mainSubtitle">
+                Defend Yggdrasil against Fimbulwinter
+              </p>
+              <span class="subtitle-flourish" aria-hidden="true">✧</span>
             </div>
           </div>
 
           <!-- Right Decorative Knotwork Wing -->
           <div class="header-crest-wing right" aria-hidden="true">
             <svg viewBox="0 0 80 40" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M2 20 C20 20 36 14 50 6 C60 0 70 2 78 10 C68 8 58 14 46 20 C34 26 18 26 2 20 Z" fill="currentColor" fill-opacity="0.15" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
-              <path d="M2 28 C16 28 30 32 42 36 C52 39 62 36 68 30 C60 32 48 30 34 26" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-              <circle cx="64" cy="12" r="2.5" fill="currentColor"/>
-              <circle cx="46" cy="20" r="2" fill="currentColor"/>
+              <path
+                d="M2 20 C20 20 36 14 50 6 C60 0 70 2 78 10 C68 8 58 14 46 20 C34 26 18 26 2 20 Z"
+                fill="currentColor"
+                fill-opacity="0.15"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M2 28 C16 28 30 32 42 36 C52 39 62 36 68 30 C60 32 48 30 34 26"
+                stroke="currentColor"
+                stroke-width="1.4"
+                stroke-linecap="round"
+              />
+              <circle cx="64" cy="12" r="2.5" fill="currentColor" />
+              <circle cx="46" cy="20" r="2" fill="currentColor" />
             </svg>
           </div>
         </div>
-        <canvas id="menu-canvas"></canvas>
+        <canvas
+          id="menu-canvas"
+          role="img"
+          aria-label="Yggdrasil World Tree Realm Selection Canvas"
+        ></canvas>
       </div>
 
       <!-- Svartalfheim Map Menu -->
       <div id="map-menu" class="hidden">
-        <button type="button" id="return-from-map-btn" class="return-btn tree-return-btn" title="Return to Yggdrasil World Tree" aria-label="Return to Yggdrasil" data-i18n-title="returnToYggdrasilTooltip" data-i18n-aria="returnToYggdrasil">
+        <button
+          type="button"
+          id="return-from-map-btn"
+          class="return-btn tree-return-btn"
+          title="Return to Yggdrasil World Tree"
+          data-i18n-title="returnToYggdrasilTooltip"
+        >
           <span class="return-btn-bezel" aria-hidden="true"></span>
 
           <span class="tree-portal-glyph" aria-hidden="true">
             <span class="return-arrow-wrap">
-              <svg viewBox="0 0 16 16" class="return-arrow-svg" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M9.75 3.75L5.5 8L9.75 12.25" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M6 8H12.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+              <svg
+                viewBox="0 0 16 16"
+                class="return-arrow-svg"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M9.75 3.75L5.5 8L9.75 12.25"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+                <path
+                  d="M6 8H12.5"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                />
               </svg>
             </span>
             <span class="tree-icon-frame">
-              <svg viewBox="0 0 24 24" class="yggdrasil-tree-svg" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path class="tree-canopy-fill" d="M12 2.4C9.15 2.4 7.15 4.05 6.85 6.45C4.85 6.95 3.65 8.75 4.05 10.7C4.4 12.4 6.0 13.5 7.95 13.5H16.05C18.0 13.5 19.6 12.4 19.95 10.7C20.35 8.75 19.15 6.95 17.15 6.45C16.85 4.05 14.85 2.4 12 2.4Z" stroke-width="1.45" stroke-linejoin="round"/>
-                <path class="tree-canopy-highlight" d="M8.35 6.8C8.75 4.95 10.2 3.8 12 3.8C13.8 3.8 15.25 4.95 15.65 6.8" stroke-width="1.15" stroke-linecap="round"/>
-                <path class="tree-trunk" d="M12 8.2V18.6" stroke-width="2.1" stroke-linecap="round"/>
-                <path class="tree-boughs" d="M12 12.8C10.35 12.05 9.05 10.9 7.95 9.45M12 12.2C13.65 11.45 14.95 10.3 16.05 8.85M12 9.4L10.35 7.3M12 9.4L13.65 7.3" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/>
-                <path class="tree-roots" d="M12 17.8C10.95 19.55 9.2 20.65 7.15 21.15M12 17.8C13.05 19.55 14.8 20.65 16.85 21.15M12 18.2V21.3" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/>
+              <svg
+                viewBox="0 0 24 24"
+                class="yggdrasil-tree-svg"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  class="tree-canopy-fill"
+                  d="M12 2.4C9.15 2.4 7.15 4.05 6.85 6.45C4.85 6.95 3.65 8.75 4.05 10.7C4.4 12.4 6.0 13.5 7.95 13.5H16.05C18.0 13.5 19.6 12.4 19.95 10.7C20.35 8.75 19.15 6.95 17.15 6.45C16.85 4.05 14.85 2.4 12 2.4Z"
+                  stroke-width="1.45"
+                  stroke-linejoin="round"
+                />
+                <path
+                  class="tree-canopy-highlight"
+                  d="M8.35 6.8C8.75 4.95 10.2 3.8 12 3.8C13.8 3.8 15.25 4.95 15.65 6.8"
+                  stroke-width="1.15"
+                  stroke-linecap="round"
+                />
+                <path
+                  class="tree-trunk"
+                  d="M12 8.2V18.6"
+                  stroke-width="2.1"
+                  stroke-linecap="round"
+                />
+                <path
+                  class="tree-boughs"
+                  d="M12 12.8C10.35 12.05 9.05 10.9 7.95 9.45M12 12.2C13.65 11.45 14.95 10.3 16.05 8.85M12 9.4L10.35 7.3M12 9.4L13.65 7.3"
+                  stroke-width="1.45"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+                <path
+                  class="tree-roots"
+                  d="M12 17.8C10.95 19.55 9.2 20.65 7.15 21.15M12 17.8C13.05 19.55 14.8 20.65 16.85 21.15M12 18.2V21.3"
+                  stroke-width="1.55"
+                  stroke-linecap="round"
+                />
               </svg>
             </span>
           </span>
@@ -578,21 +1198,25 @@
           <span class="btn-text" data-i18n="returnToYggdrasil">Return to Yggdrasil</span>
           <span class="btn-shimmer-sweep" aria-hidden="true"></span>
         </button>
-        <canvas id="map-canvas"></canvas>
+        <canvas
+          id="map-canvas"
+          role="img"
+          aria-label="Svartalfheim 3D Stronghold Map Canvas"
+        ></canvas>
       </div>
 
       <!-- Game Container & Battle HUD -->
-      <main id="game-container" class="hidden">
+      <div id="game-container" class="hidden">
         <aside id="sidebar">
           <div id="unit-selection"></div>
           <div id="sidebar-shovel-dock"></div>
         </aside>
 
         <div id="game-content">
-          <!-- Upper HUD: Contains only Sun count, audio and settings controls -->
+          <!-- Upper HUD: Contains only currency count, audio and settings controls -->
           <header id="ui-top-bar">
             <div id="resource-counter" class="hud-stat-box">
-              <div class="sol-talisman">
+              <div class="sol-talisman" aria-hidden="true">
                 <span class="sol-ray"></span>
                 <span class="sol-icon currency-icon">🪙</span>
               </div>
@@ -609,14 +1233,26 @@
           </header>
 
           <!-- Hidden fallback button for programmatic canvas return triggers -->
-          <button id="return-menu-btn" class="hidden" style="display: none;" aria-hidden="true"></button>
+          <button
+            type="button"
+            id="return-menu-btn"
+            class="hidden"
+            aria-hidden="true"
+            tabindex="-1"
+          ></button>
 
           <div class="canvas-wrapper">
-            <canvas id="game-canvas" width="900" height="500"></canvas>
+            <canvas
+              id="game-canvas"
+              width="900"
+              height="500"
+              role="img"
+              aria-label="Ragnarök Defense Battlefield Canvas"
+            ></canvas>
           </div>
         </div>
-      </main>
-    </div>
+      </div>
+    </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -1,0 +1,559 @@
+#app-layout {
+  /* In-Game Battle Container */
+  #game-container {
+    display: flex;
+    flex-direction: row;
+    flex-grow: 1;
+    min-height: 0;
+    overflow: hidden;
+    width: 100vw;
+    height: 100vh;
+    margin: 0;
+    background: var(--panel-bg);
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+
+    /* Left Sidebar: Defenders & Shovel Only */
+    #sidebar {
+      width: 126px;
+      height: 100%;
+      background: var(--sidebar-bg);
+      border-right: 2px solid var(--frost-ice-border);
+      box-shadow: 4px 0 20px rgba(0, 0, 0, 0.5);
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      padding: 10px 8px;
+
+      #unit-selection {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        flex-grow: 1;
+        min-height: 0;
+        overflow-y: auto;
+        overflow-x: hidden;
+        padding: 4px 4px 8px;
+        box-sizing: border-box;
+
+        /* Custom Sleek Scrollbar */
+        &::-webkit-scrollbar {
+          width: 8px;
+        }
+        &::-webkit-scrollbar-track {
+          background: rgba(0, 0, 0, 0.32);
+          border-radius: 4px;
+        }
+        &::-webkit-scrollbar-thumb {
+          background: var(--frost-ice-border);
+          border-radius: 4px;
+
+          &:hover {
+            background: var(--frost-ice-primary);
+          }
+        }
+      }
+
+      :is(#unit-selection, #sidebar-shovel-dock) {
+        .unit-card {
+          position: relative;
+          box-sizing: border-box;
+          width: 100%;
+          flex-shrink: 0;
+          padding: 6px 4px;
+          background: var(--sidebar-card-bg);
+          border: 1.5px solid var(--sidebar-card-border);
+          border-radius: 12px;
+          box-shadow: var(--sidebar-card-shadow);
+          cursor: pointer;
+          user-select: none;
+          transition:
+            transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
+            border-color 0.22s ease,
+            box-shadow 0.22s ease,
+            background 0.22s ease,
+            opacity 0.22s ease;
+          text-align: center;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 2px;
+
+          .hotkey-badge {
+            position: absolute;
+            top: 4px;
+            left: 4px;
+            background: var(--sidebar-hotkey-bg);
+            border: 1px solid var(--sidebar-hotkey-border);
+            color: var(--sidebar-hotkey-color);
+            font-family: 'Cinzel', serif;
+            font-size: 0.62rem;
+            font-weight: 800;
+            line-height: 1;
+            padding: 2px 4px;
+            border-radius: 4px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+            pointer-events: none;
+            z-index: 2;
+          }
+
+          &.is-currency-producer {
+            border: 1.5px solid #f59e0b;
+            background: linear-gradient(
+              180deg,
+              rgba(245, 158, 11, 0.14) 0%,
+              rgba(14, 20, 32, 0.95) 100%
+            );
+            box-shadow:
+              0 0 10px rgba(245, 158, 11, 0.3),
+              var(--sidebar-card-shadow);
+
+            .card-art {
+              border-color: rgba(245, 158, 11, 0.45);
+              background: radial-gradient(
+                circle,
+                rgba(245, 158, 11, 0.2) 0%,
+                rgba(0, 0, 0, 0.4) 100%
+              );
+            }
+
+            .unit-currency-badge {
+              position: absolute;
+              top: 3px;
+              right: 4px;
+              font-size: 0.62rem;
+              line-height: 1;
+              background: rgba(245, 158, 11, 0.25);
+              border: 1px solid rgba(245, 158, 11, 0.6);
+              border-radius: 4px;
+              padding: 1px 3px;
+              color: #fde047;
+              box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+              pointer-events: none;
+              z-index: 2;
+            }
+
+            &:hover {
+              border-color: #fbbf24;
+              box-shadow:
+                0 0 16px rgba(245, 158, 11, 0.55),
+                var(--sidebar-card-shadow);
+            }
+          }
+
+          .card-art {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 44px;
+            height: 44px;
+            flex-shrink: 0;
+            border-radius: 11px;
+            background: radial-gradient(
+              circle at 50% 35%,
+              rgba(56, 189, 248, 0.16) 0%,
+              rgba(0, 0, 0, 0.45) 100%
+            );
+            border: 1.5px solid rgba(56, 189, 248, 0.28);
+            box-shadow:
+              inset 0 1px 1px rgba(255, 255, 255, 0.18),
+              0 3px 8px rgba(0, 0, 0, 0.45);
+
+            .icon {
+              width: 36px;
+              height: 36px;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              font-size: 28px;
+              line-height: 1;
+              filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.6));
+              transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+            }
+          }
+
+          .unit-name {
+            font-family: 'Cinzel', serif;
+            font-size: 0.58rem;
+            font-weight: 700;
+            color: var(--sidebar-card-name);
+            white-space: normal;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            overflow-wrap: break-word;
+            width: 100%;
+            max-width: 100%;
+            flex-shrink: 0;
+            box-sizing: border-box;
+            padding: 0;
+            text-align: center;
+            letter-spacing: 0;
+            line-height: 1.15;
+            min-height: 2.3em;
+          }
+
+          .cost {
+            font-family: 'Cinzel', serif;
+            font-size: 0.72rem;
+            font-weight: 800;
+            flex-shrink: 0;
+            color: var(--sidebar-card-cost-color);
+            background: var(--sidebar-card-cost-bg);
+            padding: 2px 8px;
+            border-radius: 10px;
+            border: 1px solid var(--sidebar-card-cost-border);
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+
+            .sun-icon,
+            .currency-icon {
+              font-size: 0.68rem;
+            }
+          }
+
+          /* Hover State */
+          &:hover:not(.unavailable) {
+            background: rgba(22, 36, 58, 0.95);
+            border-color: #38bdf8;
+            transform: translateY(-2px);
+            box-shadow:
+              0 4px 14px rgba(0, 0, 0, 0.5),
+              0 0 14px rgba(56, 189, 248, 0.4);
+
+            .card-art {
+              border-color: rgba(56, 189, 248, 0.55);
+              box-shadow:
+                inset 0 1px 1px rgba(255, 255, 255, 0.3),
+                0 0 10px rgba(56, 189, 248, 0.4);
+            }
+
+            .icon {
+              transform: scale(1.08);
+            }
+          }
+
+          /* Selected State */
+          &.selected {
+            border-color: #7dd3fc;
+            background: linear-gradient(
+              145deg,
+              rgba(14, 165, 233, 0.3) 0%,
+              rgba(2, 132, 199, 0.45) 100%
+            );
+            box-shadow:
+              0 0 20px rgba(56, 189, 248, 0.6),
+              inset 0 0 10px rgba(56, 189, 248, 0.3);
+            transform: translateY(-2px);
+
+            .card-art {
+              border-color: #7dd3fc;
+              box-shadow: 0 0 12px rgba(56, 189, 248, 0.6);
+            }
+
+            .cost {
+              background: rgba(14, 165, 233, 0.25);
+              border-color: #7dd3fc;
+              color: #f0f9ff;
+            }
+          }
+
+          /* Unavailable (insufficient sun) */
+          &.unavailable {
+            opacity: 0.38;
+            cursor: not-allowed;
+            filter: grayscale(85%);
+            border-color: rgba(255, 255, 255, 0.08);
+          }
+
+          /* Shovel / Demolish Card Special Style */
+          &.shovel-card {
+            margin-top: auto;
+            padding: 8px 4px 6px;
+            gap: 5px;
+            border-color: rgba(239, 68, 68, 0.45);
+            background: linear-gradient(
+              180deg,
+              rgba(239, 68, 68, 0.12) 0%,
+              rgba(153, 27, 27, 0.22) 100%
+            );
+
+            .card-art {
+              width: 36px;
+              height: 36px;
+              background: radial-gradient(
+                circle,
+                rgba(239, 68, 68, 0.25) 0%,
+                rgba(153, 27, 27, 0.45) 100%
+              );
+              border-color: rgba(248, 113, 113, 0.45);
+              box-shadow:
+                inset 0 1px 2px rgba(254, 202, 202, 0.35),
+                0 2px 8px rgba(185, 28, 28, 0.35);
+
+              .icon {
+                width: 28px;
+                height: 28px;
+                filter: drop-shadow(0 0 5px rgba(239, 68, 68, 0.65));
+              }
+            }
+
+            .unit-name {
+              color: #ffcdd2;
+            }
+
+            .shovel-cost {
+              border-color: rgba(239, 68, 68, 0.6);
+              color: #ff8a80;
+              background: rgba(0, 0, 0, 0.6);
+              margin-top: 1px;
+            }
+
+            &:hover:not(.unavailable) {
+              border-color: #f87171;
+              background: rgba(239, 68, 68, 0.25);
+              box-shadow: 0 0 16px rgba(239, 68, 68, 0.5);
+              transform: translateY(-2px);
+
+              .card-art {
+                border-color: #f87171;
+                box-shadow: 0 0 12px rgba(239, 68, 68, 0.75);
+                transform: translateY(-1px);
+              }
+
+              .icon {
+                transform: scale(1.06) rotate(-3deg);
+              }
+            }
+
+            &.selected {
+              border-color: #ef4444;
+              background: rgba(239, 68, 68, 0.4);
+              box-shadow: 0 0 20px rgba(239, 68, 68, 0.7);
+              transform: translateY(-2px);
+
+              .card-art {
+                border-color: #ef4444;
+                box-shadow: 0 0 18px rgba(239, 68, 68, 0.85);
+              }
+            }
+          }
+        }
+      }
+
+      /* Fixed Shovel Demolish Dock at Bottom */
+      #sidebar-shovel-dock {
+        flex-shrink: 0;
+        padding: 6px 4px 0;
+        border-top: 1px solid rgba(56, 189, 248, 0.25);
+        display: flex;
+        flex-direction: column;
+        box-sizing: border-box;
+
+        .unit-card.shovel-card {
+          margin-top: 0;
+          width: 100%;
+          box-sizing: border-box;
+        }
+      }
+    }
+
+    /* Right Battle Area */
+    #game-content {
+      display: flex;
+      flex-direction: column;
+      flex-grow: 1;
+      height: 100%;
+      overflow: hidden;
+
+      /* Gilded Top Bar HUD: Clean Sun count on left, Audio & Settings on right */
+      #ui-top-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 72px;
+        padding: 0 20px;
+        background: var(--top-bar-bg);
+        border-bottom: 2px solid var(--frost-ice-border);
+        box-shadow:
+          0 6px 24px rgba(0, 0, 0, 0.5),
+          0 0 15px rgba(56, 189, 248, 0.15);
+        box-sizing: border-box;
+
+        .top-bar-spacer {
+          flex-grow: 1;
+        }
+
+        .hud-buttons-group {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          margin-right: 8px;
+        }
+
+        .hud-action-btn {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          height: 42px;
+          padding: 0 16px;
+          background: var(--topbar-btn-bg);
+          border: 1.5px solid var(--topbar-btn-border);
+          border-radius: 12px;
+          color: var(--topbar-btn-color);
+          font-family: 'Cinzel', serif;
+          font-size: 0.85rem;
+          font-weight: 700;
+          letter-spacing: 0.6px;
+          cursor: pointer;
+          box-shadow:
+            0 3px 12px rgba(0, 0, 0, 0.3),
+            inset 0 1px 0 rgba(255, 255, 255, 0.12);
+          transition:
+            background 0.2s ease,
+            border-color 0.2s ease,
+            transform 0.15s ease,
+            box-shadow 0.2s ease,
+            color 0.2s ease;
+
+          &:hover {
+            background: var(--topbar-btn-hover-bg, var(--frost-bg-hover));
+            border-color: var(--topbar-btn-hover-border, #7dd3fc);
+            color: var(--topbar-btn-hover-color, #ffffff);
+            transform: translateY(-1px);
+            box-shadow: var(
+              --topbar-btn-hover-shadow,
+              0 4px 16px rgba(0, 0, 0, 0.4),
+              0 0 16px rgba(56, 189, 248, 0.45)
+            );
+
+            .btn-text {
+              color: var(--topbar-btn-hover-color, #ffffff);
+            }
+          }
+
+          &:active {
+            transform: translateY(1px);
+          }
+
+          .btn-icon {
+            font-size: 1rem;
+          }
+
+          .btn-text {
+            font-family: 'Cinzel', serif;
+            font-size: 0.85rem;
+            font-weight: 700;
+          }
+        }
+
+        .top-bar-actions-slot {
+          width: 104px;
+          height: 46px;
+          flex-shrink: 0;
+        }
+
+        /* Generic HUD Stat Boxes */
+        .hud-stat-box {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          height: 46px;
+          box-sizing: border-box;
+          padding: 0 16px;
+          background: var(--topbar-box-bg);
+          border: 1.5px solid var(--topbar-box-border);
+          border-radius: 12px;
+          box-shadow: var(--topbar-box-shadow);
+
+          .stat-info {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+
+            .stat-label {
+              font-family: 'Cinzel', serif;
+              font-size: 0.68rem;
+              font-weight: 800;
+              letter-spacing: 1.5px;
+              color: var(--topbar-label-color);
+            }
+
+            .stat-value {
+              font-family: 'Cinzel', serif;
+              font-size: 1.3rem;
+              font-weight: 900;
+              line-height: 1.1;
+              color: var(--topbar-val-color);
+              text-shadow: var(--topbar-val-shadow);
+            }
+          }
+        }
+
+        /* Realm Currency Counter */
+        #resource-counter {
+          .sol-talisman {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            width: 36px;
+            height: 36px;
+            background: rgba(0, 0, 0, 0.35);
+            border: 1.5px solid var(--talisman-color, #38bdf8);
+            box-shadow: 0 0 14px var(--talisman-glow, rgba(56, 189, 248, 0.45));
+            transition:
+              border-color 0.4s ease,
+              box-shadow 0.4s ease;
+
+            .sol-icon,
+            .currency-icon {
+              font-size: 1.35rem;
+              filter: drop-shadow(0 0 8px var(--talisman-glow, rgba(56, 189, 248, 0.9)));
+              display: inline-flex;
+              align-items: center;
+              justify-content: center;
+            }
+          }
+
+          #sun-count {
+            color: var(--topbar-sun-color);
+            text-shadow: var(--topbar-val-shadow);
+            transition:
+              color 0.4s ease,
+              text-shadow 0.4s ease;
+
+            &.is-infinite-val {
+              font-size: 1.55rem;
+              line-height: 1;
+              letter-spacing: 1px;
+            }
+          }
+        }
+      }
+
+      .canvas-wrapper {
+        flex-grow: 1;
+        position: relative;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+
+        #game-canvas {
+          display: block;
+          width: 100%;
+          height: 100%;
+          cursor: crosshair;
+        }
+      }
+    }
+  }
+}
