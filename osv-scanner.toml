@@ -5,13 +5,13 @@
 # Dev-Only Transitive Dependencies (@lhci/cli & @puppeteer/browsers)
 # ------------------------------------------------------------------------------
 
-# extract-zip@2.0.1 — CVE-2026-26960 (Symlink Path Traversal, dev-only via @puppeteer/browsers)
+# extract-zip@2.0.1 — Arbitrary File Write via Symlink Archive Entries (dev-only via @puppeteer/browsers)
 [[IgnoredVulns]]
 id = "GHSA-7pqw-9j4j-h8q3"
 ignoreUntil = 2027-04-30
 reason = "Mitigated: dev-only transitive dependency of @puppeteer/browsers used solely to unpack official Chromium test binaries."
 
-# extract-zip@2.0.1 — Symlink Directory Escape (dev-only via @puppeteer/browsers)
+# extract-zip@2.0.1 — Unvalidated Symlink Path Traversal (dev-only via @puppeteer/browsers)
 [[IgnoredVulns]]
 id = "GHSA-jmr9-qjv8-65gv"
 ignoreUntil = 2027-04-30

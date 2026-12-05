@@ -6,7 +6,7 @@
   "license": "PolyForm-Noncommercial-1.0.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Memija/ragnarok-defense.git"
+    "url": "git+https://github.com/Memija/ragnarok-defense.git"
   },
   "homepage": "https://github.com/Memija/ragnarok-defense#readme",
   "bugs": {
@@ -106,6 +106,9 @@
       "prettier --write"
     ],
     "*.{less,css,json,md,html,yml,yaml}": [
+      "prettier --write"
+    ],
+    "{.hintrc,.prettierrc}": [
       "prettier --write"
     ]
   }
