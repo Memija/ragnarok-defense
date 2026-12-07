@@ -1,0 +1,67 @@
+<!-- Limited Foreign Realms Selection Modal -->
+<div
+  id="foreign-worlds-modal"
+  class="foreign-worlds-modal hidden"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="foreign-worlds-title"
+>
+  <div class="foreign-worlds-backdrop"></div>
+  <div class="foreign-worlds-content">
+    <button
+      type="button"
+      id="close-foreign-worlds-btn"
+      class="close-btn"
+      aria-label="Close"
+      title="Close"
+      data-i18n-title="close"
+      data-i18n-aria="close"
+    >
+      &times;
+    </button>
+
+    <div class="modal-header">
+      <div class="runic-tag" aria-hidden="true">ᛟ ᚱ ᛖ ᛊ ᛏ ᚱ ᛁ ᚲ ᛏ ᛟ</div>
+      <div class="logo">
+        <h2 class="logo-title" id="foreign-worlds-title" data-i18n="foreignWorldsModalTitle">
+          Allowed Foreign Realms
+        </h2>
+      </div>
+      <p class="selection-subtitle" data-i18n="foreignWorldsModalSubtitle">
+        Select which foreign realms can lend their warriors when defending the home world
+      </p>
+      <div class="gold-divider" aria-hidden="true"><span>✧ ᚱ ✧</span></div>
+    </div>
+
+    <!-- Filter / Action Toolbar -->
+    <div class="foreign-worlds-toolbar">
+      <div class="foreign-worlds-count-info">
+        <span class="toolbar-label" data-i18n="foreignWorldsSelectedLabel">Allowed Realms:</span>
+        <span id="foreign-worlds-selected-count" class="toolbar-count">9 / 9</span>
+      </div>
+      <div class="foreign-worlds-toolbar-actions">
+        <button type="button" id="select-all-foreign-worlds-btn" class="troops-tool-btn">
+          <span class="btn-icon" aria-hidden="true">✓</span>
+          <span data-i18n="selectAll">Select All</span>
+        </button>
+        <button type="button" id="deselect-all-foreign-worlds-btn" class="troops-tool-btn">
+          <span class="btn-icon" aria-hidden="true">✕</span>
+          <span data-i18n="deselectAll">Deselect All</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Realms Scrollable Grid -->
+    <div class="foreign-worlds-grid" id="foreign-worlds-grid">
+      <!-- Dynamically populated by ForeignWorldsModal -->
+    </div>
+
+    <!-- Modal Footer -->
+    <div class="foreign-worlds-footer">
+      <button type="button" id="done-foreign-worlds-btn" class="foreign-worlds-done-btn">
+        <span class="btn-icon" aria-hidden="true">⚔️</span>
+        <span data-i18n="saveAndApply">Save &amp; Apply</span>
+      </button>
+    </div>
+  </div>
+</div>

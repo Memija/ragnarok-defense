@@ -1,17 +1,33 @@
 import indexHtml from '../../index.html?raw'
 
+const htmlPartials = import.meta.glob<string>('../templates/*.html', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+})
+
+const HTML_INCLUDE_RE = /<!--\s*@include\s+src\/templates\/([\w.-]+\.html)\s*-->/g
+
 let cachedBodyHtml: string | null = null
 
 /**
- * Extracts and caches the body markup from index.html (with inline scripts stripped)
- * so DOM-driven UI and game tests execute against the real application DOM structure.
+ * Extracts and caches the body markup from index.html (with HTML partials expanded
+ * and inline scripts stripped) so DOM-driven UI and game tests execute against the
+ * real application DOM structure.
  * @returns Sanitized inner HTML for document.body
  */
 function getIndexBodyHtml(): string {
   if (cachedBodyHtml !== null) {
     return cachedBodyHtml
   }
-  const bodyMatch = indexHtml.match(/<body[^>]*>([\s\S]*)<\/body>/i)
+  const expandedHtml = indexHtml.replace(HTML_INCLUDE_RE, (_match, fileName: string) => {
+    const partial = htmlPartials[`../templates/${fileName}`]
+    if (partial === undefined) {
+      throw new Error(`Missing HTML partial for test fixture: src/templates/${fileName}`)
+    }
+    return partial
+  })
+  const bodyMatch = expandedHtml.match(/<body[^>]*>([\s\S]*)<\/body>/i)
   const bodyContent = bodyMatch ? bodyMatch[1] : ''
   const sanitized = bodyContent.replace(/<script[\s\S]*?<\/script>/gi, '')
   cachedBodyHtml = sanitized

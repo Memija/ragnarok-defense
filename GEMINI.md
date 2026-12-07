@@ -12,8 +12,8 @@ Ragnarök Defense (`ragnarok-defense`) is a **100% local-first, zero-backend** N
 
 - [ ] **Search existing code** — Use grep/codebase search before writing new utilities, renderers, or UI controls
 - [ ] **Check config & persistence** — Inspect `src/config/` (`app-config.ts`, `difficulty-config.ts`, `level-config.ts`, `foreign-units-config.ts`, `progression-config.ts`, `display-config.ts`) before adding new settings or `localStorage` keys
-- [ ] **Check static domain data** — Inspect `src/data/` (`worlds.ts`, `currencies.ts`, `categories.ts`, `defenders.ts`, `defender-icons.ts`, `locations.ts`) before defining realm, unit, or stronghold metadata
-- [ ] **Check shared utilities & types** — Inspect `src/utils/` (`storage.ts`, `dom.ts`, `squad-synergy.ts`, `loadout-storage.ts`) and `src/types/` (`game.ts`, `window.ts`)
+- [ ] **Check static domain data** — Inspect `src/data/` (`worlds.ts`, `currencies.ts`, `categories.ts`, `defenders.ts`, `defender-icons.ts`, `defender-queries.ts`, `locations.ts`) before defining realm, unit, or stronghold metadata
+- [ ] **Check shared utilities & types** — Inspect `src/utils/` (`storage.ts`, `dom.ts`, `squad-synergy.ts`) and `src/types/` (`game.ts`, `window.ts`)
 - [ ] **Check existing translation keys** — Search `src/i18n/types.ts` and `src/i18n/locales/en.ts` before adding duplicate keys
 
 ### Shared Code Locations
@@ -24,7 +24,8 @@ Ragnarök Defense (`ragnarok-defense`) is a **100% local-first, zero-backend** N
 - `src/entities/` — Abstract entity base classes (`Entity`, `Defender`, `Attacker`, `Projectile`, `Resource`, `SnowProjectile`)
 - `src/i18n/` — Typed flat translation keys, lazy-loaded locale bundles, locale metadata, and Ratatoskr quotes
 - `src/styles/` — Modular Less stylesheets separated by domain and imported by `src/styles/index.less`
-- `src/test/` — Vitest global test setup (`setup.ts`) and canvas/audio mocks
+- `src/templates/` — Modal HTML partials (`settings-modal.html`, `defender-modal.html`, `warning-modal.html`, `foreign-worlds-modal.html`) inlined into `index.html` by Vite at build time
+- `src/test/` — Vitest global test setup (`setup.ts`), HTML-partial-expanding DOM fixture (`dom-fixture.ts`), and canvas/audio mocks
 - `src/types/` — Shared TypeScript interfaces, game context contracts, and typed global window bridge
 - `src/ui/` — DOM modal and settings controllers (`settings-modal`, `defender-selection/`, `foreign-worlds-modal`)
 - `src/units/` — Concrete defender, attacker, and projectile implementations (`defenders/`, `attackers/`, `projectiles/`)
@@ -37,7 +38,7 @@ Stop and extract a shared abstraction whenever you see:
 1. Identical or near-identical rendering, collision, or state logic in 2+ places
 2. Duplicated `localStorage` read/write/caching blocks outside `src/utils/storage.ts`
 3. Repeated modal open/close, keyboard escape, or badge-updating logic across UI controllers
-4. Repeated Less variables or mixin patterns that belong in `src/styles/variables.less` or `src/styles/tokens.less`
+4. Repeated Less variables or mixin patterns that belong in `src/styles/tokens.less`
 
 ---
 
@@ -46,7 +47,7 @@ Stop and extract a shared abstraction whenever you see:
 ### Folder Organization
 
 ```text
-public/                 # Static assets served at root (/assets, /flags, 404.html, favicon.svg, robots.txt, site.webmanifest)
+public/                 # Static assets served at root (/assets, /flags, 404.html, apple-touch-icon.png, favicon.svg, robots.txt, site.webmanifest)
 scripts/                # Node CLI scripts (Lighthouse flows, security orchestration, OSV summaries, secret checks)
 src/
 ├── config/             # App version, difficulty profiles, level parameters, foreign-unit rules, progression
@@ -55,7 +56,8 @@ src/
 ├── entities/           # Abstract base classes (Entity, Defender, Attacker, Projectile, Resource, SnowProjectile)
 ├── i18n/               # Typed flat translations, lazy loader, locale metadata, locales/ (en, de, id, bs, pl, sr-Cyrl)
 ├── styles/             # Modular Less partials split by feature/domain + index.less entry
-├── test/               # Vitest global test setup (setup.ts) & test mocks
+├── templates/          # Modal HTML partials inlined into index.html by Vite at build time
+├── test/               # Vitest global test setup (setup.ts), DOM fixture (dom-fixture.ts) & test mocks
 ├── types/              # Shared TypeScript interfaces & typed window bridge
 ├── ui/                 # Settings modal, sound/theme/language controls, defender selection & foreign worlds modals
 ├── units/              # Concrete defenders/, attackers/, and projectiles/
@@ -114,7 +116,7 @@ Extract sub-modules, renderers, or pure helpers early—do not wait until a file
 
 ### Strict TypeScript (`tsconfig.json`)
 
-- `strict: true`, `noUnusedLocals: true`, `noUnusedParameters: true`, `noImplicitReturns: true`, `noImplicitOverride: true`, `noFallthroughCasesInSwitch: true`, `noUncheckedSideEffectImports: true`.
+- `strict: true`, `noUnusedLocals: true`, `noUnusedParameters: true`, `noImplicitReturns: true`, `noImplicitOverride: true`, `noFallthroughCasesInSwitch: true`, `noUncheckedSideEffectImports: true`, `allowUnreachableCode: false`, `allowUnusedLabels: false`, and `incremental: true` (project references: `tsconfig.app.json` + `tsconfig.node.json`).
 - `verbatimModuleSyntax: true` — Always use `import type { ... }` for type-only imports.
 - `erasableSyntaxOnly: true` — Do **not** use TypeScript `enum`, runtime `namespace`, or constructor parameter properties; use union literal types (`type DifficultyLevel = 'easy' | 'normal' | 'hard' | 'extra_hard'`) or `as const` objects instead.
 - `@/*` path alias maps to `./src/*` (`tsconfig.app.json` + Vite `tsconfigPaths: true`).
@@ -174,7 +176,7 @@ import './styles/index.less'
 
 ## 6. Accessibility (A11y) & Lighthouse Gates (100% Rule)
 
-**CRITICAL:** CI and local Lighthouse budgets (`lighthouserc.json` & `scripts/lighthouse-flow.mjs`) require **`100` (`1.0`)** on **Accessibility**, **Best Practices**, and **SEO** (`Performance >= 80`) across mobile, desktop, and user flows.
+**CRITICAL:** CI and local Lighthouse budgets (`lighthouserc.json` & `scripts/lighthouse-flow.mjs`) require **`100` (`1.0`)** on **Accessibility**, **Best Practices**, and **SEO** (`Performance >= 80`), **zero console errors**, **zero third-party network requests**, and Core Web Vitals limits (`CLS <= 0.1`, `TBT <= 300 ms`, `LCP <= 4000 ms`) across mobile, desktop, and user flows.
 
 - **WCAG AA Color Contrast:** Every text/background pair must meet WCAG AA (`>= 4.5:1` normal text, `>= 3:1` large text & UI components) in **both** dark and light themes.
 - **WCAG 2.5.3 Label in Name:** Never attach an `aria-label` that overrides or omits a button's visible text. Omit `aria-label` when visible text is already descriptive, or ensure `aria-label` contains the exact visible text string.
@@ -205,16 +207,16 @@ const label = t('commence_defense')
 2. **Metadata:** Register display label, order, and flag icon in `src/i18n/locale-meta.ts`.
 3. **Translations:** Create `src/i18n/locales/<locale>.ts` exporting `dict: TranslationDictionary` and `quotes: string[]`.
 4. **Loader:** Register the dynamic chunk loader in `src/i18n/locale-loader.ts`.
-5. **Pre-Paint HTML Bootstrap:** Add the locale code to `supportedLang` in `index.html` and the language selector dropdown.
+5. **HTML Bootstrap & 404 Page:** Add the locale code to `supportedLang` in `index.html`, the language selector dropdown in `src/templates/settings-modal.html`, and the `COPY` dictionary in `public/404.html`.
 6. **Verify Parity:** Run `npm run test:run` (`src/i18n/i18n.test.ts` checks every locale against English keys and Ratatoskr quotes).
 
 ---
 
 ## 8. Testing, Validation & Commits
 
-### Testing (`Vitest` + `jsdom`)
+### Testing (`Vitest 4`: `app` in `jsdom` + `scripts` in `node`)
 
-- Co-locate unit tests alongside source files (`*.test.ts`) and script specs (`scripts/*.spec.js`).
+- Co-locate unit tests alongside source files (`src/**/*.test.ts`, running in `jsdom` with `src/test/setup.ts` and `src/test/dom-fixture.ts`) and script specs (`scripts/*.spec.{js,mjs}`, running in `node`).
 - Maintain V8 coverage thresholds (`lines >= 80%`, `statements >= 80%`, `functions >= 80%`, `branches >= 70%`).
 - Test configuration bounds, squad synergy calculations, wave director scaling, entity combat/collision mechanics, i18n parity, audio manager persistence, and DOM UI controller interactions.
 - Add concise JSDoc (`@param`, `@returns`) on exported utilities, config APIs, and core engine methods.

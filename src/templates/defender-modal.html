@@ -1,0 +1,189 @@
+<!-- Defender Selection Runic Modal -->
+<div
+  id="defender-modal"
+  class="defender-modal hidden"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="defender-modal-title"
+>
+  <div class="defender-modal-backdrop"></div>
+  <div class="defender-modal-content">
+    <button
+      type="button"
+      id="close-defender-btn"
+      class="close-btn"
+      aria-label="Cancel Selection"
+      title="Cancel Selection"
+      data-i18n-title="cancelSelection"
+      data-i18n-aria="cancelSelection"
+    >
+      &times;
+    </button>
+
+    <div class="modal-header">
+      <div class="runic-tag" aria-hidden="true">ᛟ ᚱ ᛟ ᛊ ᛏ ᛖ ᚱ ᛟ</div>
+      <div class="logo">
+        <h2 id="defender-modal-title" class="logo-title" data-i18n="chooseDefenders">
+          Choose Your Defenders
+        </h2>
+      </div>
+      <p class="selection-subtitle" data-i18n="chooseDefendersSubtitle">
+        Assemble your battle squad based on available level slots
+      </p>
+      <div class="gold-divider" aria-hidden="true"><span>✧ ᚱ ✧</span></div>
+    </div>
+
+    <!-- Capacity Bar & Slot Preview -->
+    <div class="selection-status-bar">
+      <div class="capacity-info">
+        <span class="capacity-label" data-i18n="squadCapacity">Squad Capacity</span>
+        <span id="capacity-count" class="capacity-value">0 / 4</span>
+        <span class="capacity-level-badge" id="capacity-level-badge">Level 1</span>
+        <span
+          class="foreign-units-rule-badge"
+          id="foreign-units-rule-badge"
+          role="button"
+          tabindex="0"
+          title="Click to open settings"
+        >
+          <span class="badge-icon" aria-hidden="true">🔒</span>
+          <span class="badge-text" data-i18n="foreignUnitsRestrictedBadge"
+            >Foreign Units: Disabled</span
+          >
+        </span>
+        <span
+          class="difficulty-rule-badge is-normal"
+          id="difficulty-rule-badge"
+          role="button"
+          tabindex="0"
+          title="Click to change difficulty level"
+        >
+          <span class="badge-icon" aria-hidden="true">🛡️</span>
+          <span class="badge-text">Difficulty: Normal</span>
+        </span>
+      </div>
+      <div class="equipped-slots" id="equipped-slots-preview">
+        <!-- Equipped defender tokens rendered dynamically -->
+      </div>
+
+      <!-- Tactical Synergy Breakdown Bar -->
+      <div class="squad-synergy-bar" id="squad-synergy-bar">
+        <div class="synergy-title-group">
+          <span class="synergy-rune" aria-hidden="true">ᛊ</span>
+          <span class="synergy-title" id="synergy-title" data-i18n="squadSynergy"
+            >Squad Synergy:</span
+          >
+          <span id="synergy-score-badge" class="synergy-score-badge">0%</span>
+        </div>
+        <div class="synergy-tokens-list" id="synergy-tokens-list">
+          <!-- Dynamically rendered synergy chips -->
+        </div>
+      </div>
+    </div>
+
+    <!-- World Filter Tabs (Populated dynamically by DefenderSelectionModal) -->
+    <div class="category-tabs" id="category-tabs"></div>
+
+    <!-- Roster Grid -->
+    <div class="defender-grid" id="defender-grid">
+      <!-- Rendered dynamically by DefenderRegistry -->
+    </div>
+
+    <!-- Squad Toast / Feedback Notification -->
+    <div id="squad-toast" class="squad-toast hidden" role="status" aria-live="polite"></div>
+
+    <!-- Modal Action Footer -->
+    <div class="selection-footer">
+      <div class="footer-aux-actions">
+        <div class="best-mix-action-group">
+          <button
+            type="button"
+            id="best-mix-btn"
+            class="aux-btn-best-mix"
+            title="Set up the highest synergy optimal defender team"
+          >
+            <span class="btn-icon" aria-hidden="true">⚡</span>
+            <span class="btn-text" data-i18n="bestPossibleMix">Best Possible Mix</span>
+            <span class="mix-tag">Optimal</span>
+          </button>
+          <button
+            type="button"
+            id="mix-presets-btn"
+            class="mix-presets-trigger-btn"
+            aria-haspopup="menu"
+            aria-expanded="false"
+            aria-controls="mix-presets-menu"
+            title="Tactical Squad Presets"
+            aria-label="Tactical Squad Presets"
+            data-i18n-title="tacticalSquadPresets"
+            data-i18n-aria="tacticalSquadPresets"
+          >
+            <span class="btn-icon" aria-hidden="true">⚙️</span>
+            <span class="btn-arrow" aria-hidden="true">▾</span>
+          </button>
+          <div
+            id="mix-presets-menu"
+            class="mix-presets-menu hidden"
+            role="menu"
+            aria-labelledby="mix-presets-btn"
+          >
+            <button type="button" class="preset-menu-item" data-preset="best" role="menuitem">
+              <span class="preset-icon" aria-hidden="true">⚡</span>
+              <span class="preset-details">
+                <span class="preset-name" data-i18n="presetBestName">Best Possible Mix</span>
+                <span class="preset-desc" data-i18n="presetBestDesc"
+                  >Ideal synergy of Economy, Defense, Ranged Attack &amp; Crowd Control</span
+                >
+              </span>
+            </button>
+            <button
+              type="button"
+              class="preset-menu-item"
+              data-preset="heavy_attack"
+              role="menuitem"
+            >
+              <span class="preset-icon" aria-hidden="true">⚔️</span>
+              <span class="preset-details">
+                <span class="preset-name" data-i18n="presetHeavyName">Heavy Firepower</span>
+                <span class="preset-desc" data-i18n="presetHeavyDesc"
+                  >Maximum sustained damage, fireballs &amp; explosive burst</span
+                >
+              </span>
+            </button>
+            <button type="button" class="preset-menu-item" data-preset="fortified" role="menuitem">
+              <span class="preset-icon" aria-hidden="true">🛡️</span>
+              <span class="preset-details">
+                <span class="preset-name" data-i18n="presetFortifiedName">Fortified Bastion</span>
+                <span class="preset-desc" data-i18n="presetFortifiedDesc"
+                  >High health stone walls, icy slow &amp; paralyzing butter</span
+                >
+              </span>
+            </button>
+            <button type="button" class="preset-menu-item" data-preset="balanced" role="menuitem">
+              <span class="preset-icon" aria-hidden="true">⚖️</span>
+              <span class="preset-details">
+                <span class="preset-name" data-i18n="presetBalancedName">Balanced Squad</span>
+                <span class="preset-desc" data-i18n="presetBalancedDesc"
+                  >Standard versatile defensive loadout</span
+                >
+              </span>
+            </button>
+          </div>
+        </div>
+        <button type="button" id="auto-pick-btn" class="aux-btn">
+          <span class="btn-icon" aria-hidden="true">⚖️</span>
+          <span class="btn-text" data-i18n="balancedSquad">Balanced Squad</span>
+        </button>
+        <button type="button" id="clear-roster-btn" class="aux-btn">
+          <span class="btn-icon" aria-hidden="true">✕</span>
+          <span class="btn-text" data-i18n="clearRoster">Clear</span>
+        </button>
+      </div>
+      <button type="button" id="confirm-defenders-btn" class="confirm-battle-btn">
+        <span class="btn-icon" aria-hidden="true">⚔️</span>
+        <span class="btn-text" data-i18n="toBattle">To Battle ⚔️</span>
+        <span class="btn-slot-pill" id="confirm-slots-pill">4/4 Ready</span>
+      </button>
+    </div>
+  </div>
+</div>

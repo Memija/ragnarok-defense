@@ -1,0 +1,46 @@
+<!-- Incomplete Squad Warning Modal -->
+<div
+  id="squad-warning-modal"
+  class="squad-warning-modal hidden"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="squad-warning-title"
+>
+  <div class="squad-warning-backdrop"></div>
+  <div class="squad-warning-content">
+    <button
+      type="button"
+      id="close-warning-btn"
+      class="close-btn"
+      aria-label="Close Warning"
+      title="Close Warning"
+      data-i18n-title="closeWarning"
+      data-i18n-aria="closeWarning"
+    >
+      &times;
+    </button>
+    <div class="warning-rune-tag" aria-hidden="true">⚠️ ᚲ ᚨ ᚢ ᛏ ᛁ ᛟ ᚾ ⚠️</div>
+    <h2 class="warning-title" id="squad-warning-title" data-i18n="squadIncompleteTitle">
+      Incomplete Squad
+    </h2>
+    <div class="gold-divider" aria-hidden="true"><span>✧ ᚱ ✧</span></div>
+    <p id="squad-warning-desc" class="warning-desc">
+      Your squad only has <strong id="warning-current-slots" class="hl-slot">0</strong> of
+      <strong id="warning-max-slots" class="hl-slot">4</strong> defenders selected. Are you sure you
+      want to march into battle without a full roster?
+    </p>
+    <div class="warning-slot-strip" id="warning-slot-strip">
+      <!-- Rendered dynamically -->
+    </div>
+    <div class="warning-actions">
+      <button type="button" id="warning-adjust-btn" class="warning-btn btn-secondary">
+        <span class="btn-text" data-i18n="adjustSquad">Adjust Squad</span>
+      </button>
+      <button type="button" id="warning-proceed-btn" class="warning-btn btn-primary">
+        <span class="btn-icon btn-icon-left" aria-hidden="true">⚔️</span>
+        <span class="btn-text" data-i18n="proceedAnyway">Continue Anyway</span>
+        <span class="btn-icon btn-icon-right" aria-hidden="true">⚔️</span>
+      </button>
+    </div>
+  </div>
+</div>

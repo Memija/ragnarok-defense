@@ -14,6 +14,53 @@ const SECURITY_HEADERS = {
 } as const
 
 const HTML_ENTRY_ROUTES = new Set(['/index.html', '/404.html'])
+const HTML_INCLUDE_RE = /^([ \t]*)<!--\s*@include\s+([\w./-]+)\s*-->[ \t]*$/gm
+
+function htmlPartialsPlugin(): Plugin {
+  let rootDir = process.cwd()
+  let templatesDir = path.resolve(rootDir, 'src', 'templates')
+
+  return {
+    name: 'ragnarok-html-partials',
+    configResolved(config) {
+      rootDir = config.root
+      templatesDir = path.resolve(rootDir, 'src', 'templates')
+    },
+    transformIndexHtml: {
+      order: 'pre',
+      handler(html) {
+        return html.replace(HTML_INCLUDE_RE, (_match, indent: string, relPath: string) => {
+          const resolvedPath = path.resolve(rootDir, relPath)
+          const relativeToTemplates = path.relative(templatesDir, resolvedPath)
+          if (
+            relativeToTemplates.startsWith('..') ||
+            path.isAbsolute(relativeToTemplates) ||
+            !resolvedPath.endsWith('.html')
+          ) {
+            throw new Error(`Invalid HTML partial include path: "${relPath}"`)
+          }
+          const partial = fs.readFileSync(resolvedPath, 'utf8').trimEnd()
+          return partial
+            .split('\n')
+            .map((line) => (line.length > 0 ? `${indent}${line}` : line))
+            .join('\n')
+        })
+      },
+    },
+    handleHotUpdate({ file, server }) {
+      const relativeToTemplates = path.relative(templatesDir, path.resolve(file))
+      if (
+        !relativeToTemplates.startsWith('..') &&
+        !path.isAbsolute(relativeToTemplates) &&
+        file.endsWith('.html')
+      ) {
+        server.ws.send({ type: 'full-reload' })
+        return []
+      }
+      return undefined
+    },
+  }
+}
 
 function applyResponseHeaders(res: ServerResponse, headers: OutgoingHttpHeaders | undefined): void {
   if (!headers) {
@@ -113,7 +160,7 @@ function serve404Plugin(): Plugin {
 // https://vite.dev/config/
 export default defineConfig({
   appType: 'mpa',
-  plugins: [serve404Plugin()],
+  plugins: [htmlPartialsPlugin(), serve404Plugin()],
   resolve: {
     tsconfigPaths: true,
   },

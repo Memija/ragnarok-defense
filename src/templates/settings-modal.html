@@ -1,0 +1,618 @@
+<!-- Ancient Runic Settings Tablet Modal -->
+<div
+  id="settings-modal"
+  class="settings-modal hidden"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="settings-modal-title"
+>
+  <div class="settings-modal-backdrop"></div>
+  <div class="settings-modal-content">
+    <button
+      type="button"
+      id="close-settings-btn"
+      class="close-btn"
+      aria-label="Close Settings"
+      title="Close Settings"
+      data-i18n-title="closeSettings"
+      data-i18n-aria="closeSettings"
+    >
+      &times;
+    </button>
+
+    <div class="modal-header">
+      <div class="runic-tag" aria-hidden="true">ᛟ ᚱ ᚨ ᚷ ᚾ ᚨ ᚱ ᛟ ᚲ ᛟ</div>
+      <div class="logo">
+        <span id="settings-modal-title" class="logo-title" data-i18n="title">Ragnarök Defense</span>
+      </div>
+      <div class="gold-divider" aria-hidden="true"><span>✧ ᚱ ✧</span></div>
+    </div>
+
+    <!-- Mythic Runic Tablet Navigation Tabs -->
+    <div
+      class="settings-nav-tabs"
+      role="tablist"
+      aria-label="Settings Categories"
+      data-i18n-aria="settingsCategories"
+    >
+      <button
+        type="button"
+        id="tab-audio"
+        class="settings-tab-btn active"
+        data-tab="audio"
+        role="tab"
+        aria-selected="true"
+        aria-controls="pane-audio"
+      >
+        <span class="tab-rune" aria-hidden="true">ᚠ</span>
+        <span class="tab-label" data-i18n="tabAudioDisplay">Audio &amp; Display</span>
+      </button>
+      <button
+        type="button"
+        id="tab-gameplay"
+        class="settings-tab-btn"
+        data-tab="gameplay"
+        role="tab"
+        aria-selected="false"
+        aria-controls="pane-gameplay"
+      >
+        <span class="tab-rune" aria-hidden="true">ᛏ</span>
+        <span class="tab-label" data-i18n="tabRealmDefense">Realm Defense</span>
+      </button>
+      <button
+        type="button"
+        id="tab-levels"
+        class="settings-tab-btn"
+        data-tab="levels"
+        role="tab"
+        aria-selected="false"
+        aria-controls="pane-levels"
+      >
+        <span class="tab-rune" aria-hidden="true">ᛊ</span>
+        <span class="tab-label" data-i18n="tabLevelRules">Level Rules</span>
+      </button>
+    </div>
+
+    <div class="settings-body">
+      <!-- Pane 1: Audio & Display -->
+      <div
+        class="settings-tab-pane active"
+        id="pane-audio"
+        role="tabpanel"
+        aria-labelledby="tab-audio"
+      >
+        <!-- Master Volume Slider Row -->
+        <div class="settings-row audio-volume-row">
+          <div class="setting-label-group">
+            <span class="setting-icon" aria-hidden="true">🔊</span>
+            <div class="setting-text-group">
+              <span class="setting-name" data-i18n="masterVolume">Master Volume</span>
+              <span class="setting-subdesc" data-i18n="masterVolumeDesc"
+                >Sound effects &amp; synthesizer volume</span
+              >
+            </div>
+          </div>
+          <div class="audio-volume-controls">
+            <button
+              type="button"
+              id="volume-mute-btn"
+              class="volume-quick-btn"
+              title="Mute Sound"
+              aria-label="Mute Sound"
+              data-i18n-title="muteSound"
+              data-i18n-aria="muteSound"
+            >
+              <span id="volume-mute-icon" class="volume-mute-icon-wrap" aria-hidden="true">
+                <svg
+                  class="vol-btn-svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <path
+                    class="horn-shape"
+                    d="M11 5L6 9H2V15H6L11 19V5Z"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                  <path
+                    class="wave-1"
+                    d="M15.54 8.46C16.48 9.4 17 10.65 17 12C17 13.35 16.48 14.6 15.54 15.54"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                  />
+                  <line
+                    class="mute-slash"
+                    x1="21"
+                    y1="3"
+                    x2="3"
+                    y2="21"
+                    stroke="#ef4444"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                  />
+                </svg>
+              </span>
+            </button>
+            <input
+              type="range"
+              id="master-volume-slider"
+              class="volume-slider"
+              min="0"
+              max="100"
+              value="80"
+              aria-label="Master Volume"
+              data-i18n-aria="masterVolume"
+            />
+            <span id="volume-percent-display" class="volume-percent-badge">80%</span>
+          </div>
+        </div>
+
+        <!-- Language Row -->
+        <div class="settings-row language-row">
+          <div class="setting-label-group">
+            <span class="setting-icon" aria-hidden="true">🌐</span>
+            <span id="language-label" class="setting-name" data-i18n="language">Language</span>
+          </div>
+          <div class="custom-select" id="lang-select">
+            <div
+              class="select-selected"
+              role="button"
+              tabindex="0"
+              aria-haspopup="listbox"
+              aria-expanded="false"
+              aria-controls="lang-select-listbox"
+            >
+              <img
+                src="/flags/gb.png"
+                alt=""
+                width="20"
+                height="14"
+                loading="lazy"
+                decoding="async"
+              />
+              <span>English</span>
+            </div>
+            <div
+              id="lang-select-listbox"
+              class="select-items select-hide"
+              role="listbox"
+              aria-labelledby="language-label"
+            >
+              <div data-lang="en" role="option" aria-selected="true" tabindex="-1">
+                <img
+                  src="/flags/gb.png"
+                  alt=""
+                  width="20"
+                  height="14"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span>English</span>
+              </div>
+              <div data-lang="de" role="option" aria-selected="false" tabindex="-1">
+                <img
+                  src="/flags/de.png"
+                  alt=""
+                  width="20"
+                  height="14"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span>Deutsch</span>
+              </div>
+              <div data-lang="id" role="option" aria-selected="false" tabindex="-1">
+                <img
+                  src="/flags/id.png"
+                  alt=""
+                  width="20"
+                  height="14"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span>Bahasa Indonesia</span>
+              </div>
+              <div data-lang="bs" role="option" aria-selected="false" tabindex="-1">
+                <img
+                  src="/flags/ba.png"
+                  alt=""
+                  width="20"
+                  height="14"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span>Bosanski</span>
+              </div>
+              <div data-lang="pl" role="option" aria-selected="false" tabindex="-1">
+                <img
+                  src="/flags/pl.png"
+                  alt=""
+                  width="20"
+                  height="14"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span>Polski</span>
+              </div>
+              <div data-lang="sr-Cyrl" role="option" aria-selected="false" tabindex="-1">
+                <img
+                  src="/flags/rs.png"
+                  alt=""
+                  width="20"
+                  height="14"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span>Српски</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Theme Row -->
+        <div class="settings-row">
+          <div class="setting-label-group">
+            <span class="setting-icon" aria-hidden="true">🎨</span>
+            <span class="setting-name" data-i18n="theme">Theme</span>
+          </div>
+          <button
+            type="button"
+            id="theme-toggle"
+            class="theme-btn"
+            title="Toggle Theme"
+            data-i18n-title="toggleTheme"
+          >
+            <span class="theme-btn-text">☀️ Light Mode</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Pane 2: Realm Defense -->
+      <div
+        class="settings-tab-pane"
+        id="pane-gameplay"
+        role="tabpanel"
+        aria-labelledby="tab-gameplay"
+      >
+        <!-- Difficulty Level Row -->
+        <div class="settings-row difficulty-settings-row">
+          <div class="setting-label-group">
+            <span class="setting-icon" aria-hidden="true">⚔️</span>
+            <div class="setting-text-group">
+              <span class="setting-name" data-i18n="difficultyTitle">Difficulty Level</span>
+              <span class="setting-subdesc" data-i18n="difficultySubtitle"
+                >Controls how fast enemy hordes overwhelm your defenses</span
+              >
+            </div>
+          </div>
+          <div class="difficulty-control-group">
+            <div
+              class="difficulty-segmented"
+              role="radiogroup"
+              aria-label="Difficulty Level"
+              data-i18n-aria="difficultyTitle"
+            >
+              <button
+                type="button"
+                class="segmented-opt"
+                data-difficulty="easy"
+                role="radio"
+                aria-checked="false"
+                title="Gentle wave ramp-up, slower enemies, and longer breathers between assaults"
+                data-i18n-title="difficultyEasyDesc"
+              >
+                <span class="seg-icon" aria-hidden="true">🌿</span>
+                <span class="seg-label" data-i18n="difficultyEasy">Easy</span>
+              </button>
+              <button
+                type="button"
+                class="segmented-opt active"
+                data-difficulty="normal"
+                role="radio"
+                aria-checked="true"
+                title="Balanced escalation with steady Fimbulwinter pressure"
+                data-i18n-title="difficultyNormalDesc"
+              >
+                <span class="seg-icon" aria-hidden="true">🛡️</span>
+                <span class="seg-label" data-i18n="difficultyNormal">Normal</span>
+              </button>
+              <button
+                type="button"
+                class="segmented-opt"
+                data-difficulty="hard"
+                role="radio"
+                aria-checked="false"
+                title="Brisk waves, tougher invaders, and faster winter escalation"
+                data-i18n-title="difficultyHardDesc"
+              >
+                <span class="seg-icon" aria-hidden="true">🔥</span>
+                <span class="seg-label" data-i18n="difficultyHard">Hard</span>
+              </button>
+              <button
+                type="button"
+                class="segmented-opt"
+                data-difficulty="extra_hard"
+                role="radio"
+                aria-checked="false"
+                title="Relentless Fimbulwinter onslaught that rapidly overwhelms defenses"
+                data-i18n-title="difficultyExtraHardDesc"
+              >
+                <span class="seg-icon" aria-hidden="true">💀</span>
+                <span class="seg-label" data-i18n="difficultyExtraHard">Extra Hard</span>
+              </button>
+            </div>
+            <div
+              id="difficulty-desc-banner"
+              class="difficulty-desc-banner is-normal"
+              aria-live="polite"
+            >
+              <span id="difficulty-desc-icon" class="diff-desc-icon" aria-hidden="true">🛡️</span>
+              <span id="difficulty-desc-text" class="diff-desc-text"
+                >Balanced escalation with steady Fimbulwinter pressure</span
+              >
+            </div>
+          </div>
+        </div>
+
+        <!-- Foreign Units Policy Row -->
+        <div class="settings-row foreign-units-settings-row">
+          <div class="setting-label-group">
+            <span class="setting-icon" aria-hidden="true">🛡️</span>
+            <div class="setting-text-group">
+              <span class="setting-name" data-i18n="foreignUnitsTitle">Defending Home World</span>
+              <span class="setting-subdesc" data-i18n="foreignUnitsSubtitle"
+                >Foreign realm defenders allowed during home world defense</span
+              >
+            </div>
+          </div>
+          <div class="foreign-units-control-group">
+            <div
+              class="foreign-units-segmented"
+              role="radiogroup"
+              aria-label="Foreign Units Policy"
+              data-i18n-aria="foreignUnitsPolicy"
+            >
+              <button
+                type="button"
+                class="segmented-opt active"
+                data-mode="disable"
+                role="radio"
+                aria-checked="true"
+                title="Disable foreign units (Native defenders only)"
+                data-i18n-title="foreignUnitsDisableTooltip"
+              >
+                <span class="seg-icon" aria-hidden="true">🔒</span>
+                <span class="seg-label" data-i18n="foreignUnitsDisable">Disable</span>
+              </button>
+              <button
+                type="button"
+                class="segmented-opt"
+                data-mode="limited"
+                role="radio"
+                aria-checked="false"
+                title="Allow custom selected foreign units"
+                data-i18n-title="foreignUnitsLimitedTooltip"
+              >
+                <span class="seg-icon" aria-hidden="true">⚖️</span>
+                <span class="seg-label" data-i18n="foreignUnitsLimited">Limited</span>
+              </button>
+              <button
+                type="button"
+                class="segmented-opt"
+                data-mode="allow"
+                role="radio"
+                aria-checked="false"
+                title="Allow all foreign units"
+                data-i18n-title="foreignUnitsAllowTooltip"
+              >
+                <span class="seg-icon" aria-hidden="true">⚔️</span>
+                <span class="seg-label" data-i18n="foreignUnitsAllow">Allow</span>
+              </button>
+            </div>
+            <button
+              type="button"
+              id="configure-foreign-units-btn"
+              class="configure-foreign-units-btn"
+              title="Customize Realms"
+              data-i18n-title="configureForeignWorlds"
+            >
+              <span class="cfg-icon" aria-hidden="true">⚙️</span>
+              <span class="cfg-text" data-i18n="configureForeignWorlds">Customize Realms</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pane 3: Level Rules -->
+      <div class="settings-tab-pane" id="pane-levels" role="tabpanel" aria-labelledby="tab-levels">
+        <!-- Level Configuration Section -->
+        <div class="settings-section level-config-section">
+          <div class="settings-section-header">
+            <div class="setting-label-group">
+              <span class="setting-icon" aria-hidden="true">⚙️</span>
+              <span class="setting-name" data-i18n="levelConfigTitle">Level Parameters</span>
+            </div>
+            <button
+              type="button"
+              id="reset-all-levels-btn"
+              class="settings-text-btn"
+              data-i18n="resetAllLevels"
+              title="Reset all levels to default"
+              data-i18n-title="resetAllLevelsTooltip"
+            >
+              Reset All
+            </button>
+          </div>
+          <p class="settings-section-subtitle" data-i18n="levelConfigSubtitle">
+            Set starting currency and squad slots per level
+          </p>
+
+          <!-- Level selector pills: All + 1 to 10 -->
+          <div class="level-pills-bar" id="settings-level-pills">
+            <button
+              type="button"
+              class="level-pill level-pill-all"
+              data-level="all"
+              data-i18n="allLevelsPill"
+              title="Configure all levels in bulk"
+              data-i18n-title="allLevelsPillTooltip"
+            >
+              All
+            </button>
+            <button type="button" class="level-pill active" data-level="1">1</button>
+            <button type="button" class="level-pill" data-level="2">2</button>
+            <button type="button" class="level-pill" data-level="3">3</button>
+            <button type="button" class="level-pill" data-level="4">4</button>
+            <button type="button" class="level-pill" data-level="5">5</button>
+            <button type="button" class="level-pill" data-level="6">6</button>
+            <button type="button" class="level-pill" data-level="7">7</button>
+            <button type="button" class="level-pill" data-level="8">8</button>
+            <button type="button" class="level-pill" data-level="9">9</button>
+            <button type="button" class="level-pill" data-level="10">10</button>
+          </div>
+
+          <!-- Config Card for Selected Level (or All Levels) -->
+          <div class="level-config-card">
+            <div class="config-level-header">
+              <span class="active-level-label" id="config-level-indicator">Level 1</span>
+              <div class="config-level-actions">
+                <button
+                  type="button"
+                  id="apply-all-levels-btn"
+                  class="settings-text-btn apply-all-btn"
+                  data-i18n="applyToAllLevels"
+                  title="Copy this level's parameters to all levels"
+                  data-i18n-title="applyToAllLevelsTooltip"
+                >
+                  Apply to All
+                </button>
+                <button
+                  type="button"
+                  id="reset-current-level-btn"
+                  class="settings-text-btn reset-single-btn"
+                  data-i18n="resetLevel"
+                  title="Reset level to default"
+                  data-i18n-title="resetLevelTooltip"
+                >
+                  Reset Level
+                </button>
+              </div>
+            </div>
+
+            <!-- Starting Currency Row -->
+            <div class="config-row">
+              <div class="config-row-label">
+                <span class="cfg-icon" aria-hidden="true">🪙</span>
+                <span class="cfg-text" data-i18n="startingCurrency">Starting Currency</span>
+                <span
+                  id="infinite-currency-badge"
+                  class="infinite-currency-active-badge hidden"
+                  data-i18n="infiniteActive"
+                  >Unlimited</span
+                >
+              </div>
+              <div class="cfg-stepper">
+                <button
+                  type="button"
+                  class="cfg-step-btn"
+                  id="currency-minus-btn"
+                  title="Decrease currency"
+                  data-i18n-title="decreaseCurrency"
+                >
+                  -50
+                </button>
+                <input
+                  type="number"
+                  id="level-currency-input"
+                  class="cfg-number-input"
+                  min="25"
+                  max="9999"
+                  step="25"
+                  value="150"
+                  aria-label="Starting Currency"
+                  data-i18n-aria="startingCurrency"
+                />
+                <button
+                  type="button"
+                  class="cfg-step-btn"
+                  id="currency-plus-btn"
+                  title="Increase currency"
+                  data-i18n-title="increaseCurrency"
+                >
+                  +50
+                </button>
+              </div>
+            </div>
+
+            <!-- Quick Presets -->
+            <div class="cfg-presets-bar">
+              <button type="button" class="cfg-preset-pill active" data-amount="150">150</button>
+              <button type="button" class="cfg-preset-pill" data-amount="250">250</button>
+              <button type="button" class="cfg-preset-pill" data-amount="500">500</button>
+              <button type="button" class="cfg-preset-pill" data-amount="1000">1000</button>
+              <button type="button" class="cfg-preset-pill" data-amount="2000">2000</button>
+              <button
+                type="button"
+                class="cfg-preset-pill infinite-preset-pill"
+                data-amount="infinite"
+                title="Infinite Resources"
+                data-i18n-title="infiniteResources"
+              >
+                <span class="preset-infinity-icon" aria-hidden="true">♾️</span>
+                <span class="preset-infinity-text" data-i18n="infinite">Infinite</span>
+              </button>
+            </div>
+
+            <!-- Squad Slots Row -->
+            <div class="config-row">
+              <div class="config-row-label">
+                <span class="cfg-icon" aria-hidden="true">🛡️</span>
+                <span class="cfg-text" data-i18n="squadSlots">Squad Slots</span>
+              </div>
+              <div class="cfg-stepper">
+                <button
+                  type="button"
+                  class="cfg-step-btn"
+                  id="slots-minus-btn"
+                  title="Decrease slots"
+                  data-i18n-title="decreaseSlots"
+                >
+                  -1
+                </button>
+                <span id="level-slots-display" class="cfg-display-value">4 Slots</span>
+                <button
+                  type="button"
+                  class="cfg-step-btn"
+                  id="slots-plus-btn"
+                  title="Increase slots"
+                  data-i18n-title="increaseSlots"
+                >
+                  +1
+                </button>
+              </div>
+            </div>
+
+            <!-- Visual Slot Pips -->
+            <div class="slot-pips-bar" id="slot-pips-preview">
+              <!-- Rendered dynamically -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="settings-footer">
+      <button type="button" id="done-settings-btn" class="settings-done-btn">
+        <span class="btn-rune-deco" aria-hidden="true">ᛟ</span>
+        <span class="btn-text" data-i18n="closeSettings">Close Settings</span>
+        <span class="btn-rune-deco" aria-hidden="true">ᛟ</span>
+      </button>
+      <div class="footer-badge">
+        <span data-i18n="version">Version</span> <span class="ver-num">1.0.0</span>
+      </div>
+    </div>
+  </div>
+</div>

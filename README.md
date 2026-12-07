@@ -86,6 +86,7 @@ ragnarok-defense/
 │   ├── entities/               # Entity, Defender, Attacker, Projectile, Resource, SnowProjectile
 │   ├── i18n/                   # Typed flat translations, lazy loader, locales (en, de, id, bs, pl, sr-Cyrl)
 │   ├── styles/                 # Modular Less stylesheets split by domain + index.less
+│   ├── templates/              # Modular modal HTML partials inlined into index.html at build time
 │   ├── test/                   # Vitest global test setup and canvas/audio mocks
 │   ├── types/                  # Shared TypeScript interfaces and typed window bridge
 │   ├── ui/                     # Settings modal, sound/theme/lang controls, squad & foreign-worlds modals
@@ -101,7 +102,7 @@ ragnarok-defense/
 ├── commitlint.config.js        # Conventional Commits lint configuration
 ├── eslint.config.js            # ESLint 9 flat config with TS, security, and size rules
 ├── firebase.json               # Firebase Hosting config and HTTP security headers
-├── index.html                  # Application HTML shell, pre-paint theme/lang bootstrap & modals
+├── index.html                  # Application HTML shell & pre-paint theme/lang bootstrap (inlines src/templates/)
 ├── lighthouserc.json           # Lighthouse CI performance and accessibility budgets
 ├── package.json                # Dependencies, engine constraints, and operational scripts
 ├── sonar-project.properties    # SonarCloud static analysis and coverage configuration

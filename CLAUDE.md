@@ -55,6 +55,7 @@ src/
 ├── entities/           # Abstract base classes (Entity, Defender, Attacker, Projectile, Resource, SnowProjectile)
 ├── i18n/               # Typed flat translations, lazy loader, locale metadata, locales/ (en, de, id, bs, pl, sr-Cyrl)
 ├── styles/             # Modular Less partials split by feature/domain + index.less entry
+├── templates/          # Modal HTML partials inlined into index.html by Vite at build time
 ├── test/               # Vitest global test setup (setup.ts) & test mocks
 ├── types/              # Shared TypeScript interfaces & typed window bridge
 ├── ui/                 # Settings modal, sound/theme/language controls, defender selection & foreign worlds modals
@@ -205,7 +206,7 @@ const label = t('commence_defense')
 2. **Metadata:** Register display label, order, and flag icon in `src/i18n/locale-meta.ts`.
 3. **Translations:** Create `src/i18n/locales/<locale>.ts` exporting `dict: TranslationDictionary` and `quotes: string[]`.
 4. **Loader:** Register the dynamic chunk loader in `src/i18n/locale-loader.ts`.
-5. **Pre-Paint HTML Bootstrap:** Add the locale code to `supportedLang` in `index.html` and the language selector dropdown.
+5. **Pre-Paint HTML Bootstrap:** Add the locale code to `supportedLang` in `index.html` and the language selector dropdown in `src/templates/settings-modal.html`.
 6. **Verify Parity:** Run `npm run test:run` (`src/i18n/i18n.test.ts` checks every locale against English keys and Ratatoskr quotes).
 
 ---
