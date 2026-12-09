@@ -9,10 +9,12 @@ import tseslint from 'typescript-eslint'
 export default defineConfig([
   globalIgnores([
     'dist',
+    'dist-ssr',
     'coverage',
     'coverage-ts',
     '.firebase',
     '.lighthouseci',
+    '.scannerwork',
     'lighthouse-reports',
     'zap-reports',
     'sarif-results',
@@ -25,13 +27,22 @@ export default defineConfig([
     plugins: {
       'simple-import-sort': simpleImportSort,
     },
+    linterOptions: {
+      reportUnusedDisableDirectives: 'error',
+    },
     rules: {
+      // High false-positive rate on typed array/map indexing (`arr[i]`, `obj[key]`)
       'security/detect-object-injection': 'off',
-      'security/detect-non-literal-fs-filename': 'off',
-      'security/detect-non-literal-regexp': 'off',
-      'security/detect-unsafe-regex': 'off',
       eqeqeq: ['error', 'always', { null: 'ignore' }],
+      'no-alert': 'error',
+      'no-eval': 'error',
+      'no-implied-eval': 'error',
+      'no-new-func': 'error',
+      'no-script-url': 'error',
+      'no-throw-literal': 'error',
+      'no-useless-return': 'error',
       'no-var': 'error',
+      'object-shorthand': ['error', 'always'],
       'prefer-const': 'error',
       'max-depth': ['error', 4],
       'max-params': ['error', 6],
@@ -40,9 +51,15 @@ export default defineConfig([
         'error',
         { prefer: 'type-imports', disallowTypeAnnotations: false },
       ],
+      '@typescript-eslint/no-import-type-side-effects': 'error',
       '@typescript-eslint/no-unused-vars': [
         'error',
-        { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
+        {
+          argsIgnorePattern: '^_',
+          varsIgnorePattern: '^_',
+          caughtErrorsIgnorePattern: '^_',
+          destructuredArrayIgnorePattern: '^_',
+        },
       ],
       'simple-import-sort/imports': [
         'error',
@@ -63,6 +80,11 @@ export default defineConfig([
     },
     languageOptions: {
       ecmaVersion: 'latest',
+    },
+  },
+  {
+    files: ['src/**/*.ts'],
+    languageOptions: {
       globals: globals.browser,
     },
   },
@@ -90,7 +112,18 @@ export default defineConfig([
     },
   },
   {
-    files: ['scripts/**/*.{js,mjs}', '*.config.{js,ts}'],
+    files: ['*.config.{js,ts}', 'scripts/**/*.{js,mjs}'],
+    languageOptions: {
+      globals: globals.node,
+    },
+    rules: {
+      // CLI scripts and Vite plugins intentionally read dynamic workspace paths
+      'security/detect-non-literal-fs-filename': 'off',
+    },
+  },
+  {
+    // Puppeteer `page.evaluate(...)` callbacks execute inside browser context
+    files: ['scripts/lighthouse-flow.mjs'],
     languageOptions: {
       globals: {
         ...globals.node,
@@ -99,10 +132,16 @@ export default defineConfig([
     },
   },
   {
+    // Secret-scanning regex patterns trigger `safe-regex` false positives on optional groups
+    files: ['scripts/check-secrets.js'],
+    rules: {
+      'security/detect-unsafe-regex': 'off',
+    },
+  },
+  {
     files: ['scripts/**/*.{js,mjs}'],
     ignores: ['**/*.test.{js,mjs}', '**/*.spec.{js,mjs}'],
     rules: {
-      'no-console': 'off',
       'max-lines': ['error', { max: 400, skipBlankLines: true, skipComments: true }],
       'max-lines-per-function': ['error', { max: 80, skipBlankLines: true, skipComments: true }],
       complexity: ['error', 15],

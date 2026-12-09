@@ -28,7 +28,7 @@ Commercial licenses are tailored on an individual, case-by-case basis. Depending
 - **Custom Attribution Terms**: Optional relief from or customization of the notice requirements in [NOTICE](./NOTICE) for white-label or embedded deployments.
 - **Custom Legal & Support Terms**: Any additional terms, warranties, or support arrangements explicitly negotiated and included in the written contract.
 
-All fees, royalties, seat limits, territorial scope, and duration are determined individually per contract based on the specific use case.
+All fees, royalties, seat limits, territorial scope, and duration are determined individually per contract based on the specific use case. Third-party open-source dependencies bundled with the project (such as `three` under MIT and `@fontsource/cinzel` / `@fontsource/outfit` under SIL OFL-1.1) remain governed by their respective upstream licenses and are not altered by a Commercial License Agreement.
 
 ---
 

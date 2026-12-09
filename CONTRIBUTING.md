@@ -61,8 +61,8 @@ Ragnarök Defense runs entirely in the user's browser with zero backend servers,
 
 ### 🧩 Modular Architecture & Styling
 
-- Keep files small and focused within ESLint hard ceilings (`src/{config,ui,utils}/` <= 400 lines, `src/{engine,entities,units}/` <= 500 lines).
-- Separate styling into domain Less partials under `src/styles/` imported by `src/styles/index.less`. Avoid inline `style` attributes in HTML markup.
+- Keep files small and focused within ESLint hard ceilings (`src/{config,ui,utils}/` <= 400 lines, `src/{engine,entities,units}/` <= 500 lines, `scripts/` <= 400 lines / complexity <= 15).
+- Separate styling into domain Less partials under `src/styles/` imported by `src/styles/index.less`, and place modal HTML markup in `src/templates/*.html` (inlined into `index.html` by Vite at build time). Avoid inline `style` attributes in HTML markup.
 - **DRY (Don't Repeat Yourself)**: Before writing new code, check `src/config/`, `src/data/`, `src/utils/`, `src/types/`, and `src/ui/` for existing helpers, definitions, and registries.
 
 ### 🌍 Internationalization (i18n)
@@ -72,7 +72,7 @@ Ragnarök Defense runs entirely in the user's browser with zero backend servers,
 
 ### ♿ Accessibility & Lighthouse (`100%` Gate)
 
-- CI and local Lighthouse audits enforce **`100` (`1.0`)** on **Accessibility**, **Best Practices**, and **SEO** (`Performance >= 80`) across mobile, desktop, and user flows.
+- CI and local Lighthouse audits enforce **`100` (`1.0`)** on **Accessibility**, **Best Practices**, and **SEO** (`Performance >= 80`), **zero console errors**, and **zero third-party network requests** across mobile, desktop, and user flows.
 - Maintain WCAG AA color contrast in both dark and light themes, follow sequential heading hierarchy (`<h1>` → `<h2>` → `<h3>`), and ensure every interactive element is keyboard operable with accurate ARIA roles and labels.
 
 ---
@@ -86,16 +86,16 @@ Before opening a pull request, please verify:
 - [ ] **Formatting**: `npm run format:check` passes (or run `npm run format`).
 - [ ] **Linting**: `npm run lint` passes with zero warnings (`--max-warnings 0`).
 - [ ] **Type Safety**: `npm run typecheck` passes (`tsc -b --noEmit` with zero `any` types).
-- [ ] **Unit Tests**: `npm run test:run` (or `npm run test:coverage`) passes in Vitest, with co-located `*.test.ts` coverage for new features or bug fixes.
-- [ ] **Lighthouse Audits**: `npm run lighthouse` and `npm run lighthouse:flows:quick` pass if your change touches UI, styles, or navigation.
+- [ ] **Unit Tests**: `npm run test:run` (or `npm run test:coverage`) passes in Vitest (`app` in `jsdom` + `scripts` in `node`), with co-located `*.test.ts` or `scripts/*.spec.{js,mjs}` coverage for new features or bug fixes.
+- [ ] **Lighthouse Audits**: After running `npm run build`, verify `npm run lighthouse` and `npm run lighthouse:flows:quick` pass if your change touches UI, styles, or navigation.
 - [ ] **Full Gate (Recommended)**: Run `npm run validate` to execute all formatting, linting, typechecking, security, build, coverage, and Lighthouse checks in one command.
-- [ ] **Conventional Commits**: Use descriptive Conventional Commit messages (`feat:`, `fix:`, `refactor:`, `perf:`, `test:`, `docs:`, `chore:`, `ci:`, `build:`, `style:` — e.g., `feat(wave-director): balance Fimbulwinter salvo pacing`).
+- [ ] **Conventional Commits**: Use descriptive Conventional Commit messages (`feat:`, `fix:`, `refactor:`, `perf:`, `test:`, `docs:`, `chore:`, `ci:`, `build:`, `style:`, `revert:` — max 120-char header, e.g., `feat(wave-director): balance Fimbulwinter salvo pacing`).
 
 ---
 
 ## 📬 Reporting Issues
 
-If you have found a bug or have a suggestion, please open a **GitHub Issue** with:
+If you have found a bug or have a suggestion, please open a [GitHub Issue](https://github.com/Memija/ragnarok-defense/issues) with:
 
 - A clear description of the issue or proposal.
 - Steps to reproduce the bug.
