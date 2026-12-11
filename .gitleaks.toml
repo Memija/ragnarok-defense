@@ -1,21 +1,38 @@
 # Gitleaks Configuration
-title = "Ragnarok Defense Gitleaks Config"
+# https://github.com/gitleaks/gitleaks#configuration
+title = "Ragnarök Defense Gitleaks Config"
 
 [extend]
 useDefault = true
 
-[allowlist]
-description = "Global allowlist for build artifacts, lockfiles, and secret-scanner unit test fixtures"
+[[allowlists]]
+description = "Ignore generated build artifacts, reports, lockfiles, and dependencies"
 paths = [
-  '''dist/.*''',
-  '''coverage/.*''',
-  '''\.lighthouseci/.*''',
-  '''lighthouse-reports/.*''',
-  '''zap-reports/.*''',
-  '''package-lock\.json''',
-  '''node_modules/.*''',
-  '''scripts/check-secrets\.spec\.js''',
+  '''^dist/''',
+  '''^dist-ssr/''',
+  '''^coverage/''',
+  '''^coverage-ts/''',
+  '''^\.firebase/''',
+  '''^\.lighthouseci/''',
+  '''^lighthouse-reports/''',
+  '''^\.scannerwork/''',
+  '''^zap-reports/''',
+  '''^sarif-results/''',
+  '''^codeql-db/''',
+  '''^node_modules/''',
+  '''^package-lock\.json$''',
+  '''^(?:cyclonedx|spdx)\.sbom\.json$''',
+  '''\.sarif$''',
 ]
+
+[[allowlists]]
+description = "Ignore synthetic secret fixtures in secret-scanner unit tests"
+paths = [
+  '''^scripts/check-secrets\.spec\.js$''',
+]
+
+[[allowlists]]
+description = "Ignore documentation placeholder tokens (mirrored in scripts/check-secrets.js)"
 regexes = [
   '''YOUR_API_KEY''',
   '''YOUR_PROJECT_ID''',
