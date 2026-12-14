@@ -104,7 +104,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['src/{config,ui,utils}/**/*.ts'],
+    files: ['src/main.ts', 'src/{app,config,ui,utils}/**/*.ts'],
     ignores: ['**/*.test.ts', '**/*.spec.ts'],
     rules: {
       'max-lines': ['error', { max: 400, skipBlankLines: true, skipComments: true }],
