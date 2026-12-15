@@ -12,7 +12,7 @@ import {
   getBestPossibleMixLoadout,
   getSavedLoadout,
   type SquadMixPreset,
-} from '@/utils/squad-synergy'
+} from '@/utils/loadout-presets'
 
 import type { ModalChromeRefs } from './modal-chrome'
 import { PRESET_DEFINITIONS, type SelectionModalOptions } from './presets'

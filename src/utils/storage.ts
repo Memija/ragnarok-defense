@@ -1,4 +1,15 @@
 const memoryCache = new Map<string, unknown>()
+const UNSAFE_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+
+function sanitizeRecord<T>(source: Record<string, unknown>): Record<string, T> {
+  const clean: Record<string, T> = {}
+  for (const [entryKey, entryVal] of Object.entries(source)) {
+    if (!UNSAFE_OBJECT_KEYS.has(entryKey)) {
+      clean[entryKey] = entryVal as T
+    }
+  }
+  return clean
+}
 
 /**
  * Reads a cached value from the in-memory storage cache.
@@ -62,7 +73,7 @@ export function writeStorageString(key: string, value: string): void {
 }
 
 /**
- * Safely removes a key from localStorage.
+ * Safely removes a key from localStorage and clears its memory cache entry.
  * @param key - Storage key
  */
 export function removeStorageItem(key: string): void {
@@ -77,7 +88,8 @@ export function removeStorageItem(key: string): void {
 }
 
 /**
- * Reads and caches a plain JSON object record from localStorage.
+ * Reads and caches a sanitized plain JSON object record from localStorage.
+ * Strips prototype-pollution keys (`__proto__`, `constructor`, `prototype`).
  * @param key - Storage key
  * @returns Parsed record object (empty object on missing/invalid JSON)
  */
@@ -90,7 +102,7 @@ export function getStoredObject<T>(key: string): Record<string, T> {
     try {
       const parsed: unknown = JSON.parse(raw)
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        const record = parsed as Record<string, T>
+        const record = sanitizeRecord<T>(parsed as Record<string, unknown>)
         memoryCache.set(key, record)
         return record
       }
@@ -104,18 +116,25 @@ export function getStoredObject<T>(key: string): Record<string, T> {
 }
 
 /**
- * Persists a plain JSON object record to localStorage and updates the memory cache.
+ * Persists a sanitized plain JSON object record to localStorage and updates the memory cache.
  * @param key - Storage key
  * @param obj - Record to persist
  */
 export function setStoredObject<T>(key: string, obj: Record<string, T>): void {
-  memoryCache.set(key, obj)
-  writeStorageString(key, JSON.stringify(obj))
+  const clean = sanitizeRecord<T>(obj)
+  memoryCache.set(key, clean)
+  try {
+    writeStorageString(key, JSON.stringify(clean))
+  } catch {
+    // Non-serializable object
+  }
 }
 
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {
-    if (event.key && memoryCache.has(event.key)) {
+    if (event.key === null) {
+      memoryCache.clear()
+    } else if (memoryCache.has(event.key)) {
       memoryCache.delete(event.key)
     }
   })

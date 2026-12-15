@@ -4,7 +4,7 @@ import { SoundManager } from '@/engine/audio'
 import { t } from '@/i18n'
 import type { DefenderSelectionModalHandle } from '@/types'
 import { ForeignWorldsModal } from '@/ui/foreign-worlds-modal'
-import { getDefenderSlotLimit, saveLoadout, type SquadMixPreset } from '@/utils/squad-synergy'
+import { getDefenderSlotLimit, saveLoadout, type SquadMixPreset } from '@/utils/loadout-presets'
 
 import {
   ModalFeedbackController,

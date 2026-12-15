@@ -7,7 +7,7 @@ import {
 import { isDefenderAllowedInRealm } from '@/data'
 import { t } from '@/i18n'
 import { escapeHtml, formatSlugTitle } from '@/utils/dom'
-import type { SquadMixPreset } from '@/utils/squad-synergy'
+import type { SquadMixPreset } from '@/utils/loadout-presets'
 
 import { DIFFICULTY_BADGE_CONFIG, PRESET_DEFINITIONS, type SelectionModalOptions } from './presets'
 import type { CardEntry } from './roster-renderer'

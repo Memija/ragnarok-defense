@@ -1,6 +1,18 @@
 let svgInstanceCounter = 0
-const SCOPE_SVG_RE = /\bid="([^"]+)"|url\(#([^)]+)\)|\b(xlink:href|href)="#([^"]+)"/g
+const HTML_ESCAPE_MAP: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+}
+const HTML_ESCAPE_RE = /[&<>"']/g
+const SCOPE_SVG_RE = /\bid="([^"]+)"|url\((['"]?)#([^)'"]+)\2\)|\b(xlink:href|href)="#([^"]+)"/g
 const STRIP_UID_RE = /-u\d+$/
+
+function withScopedUid(id: string, uid: number): string {
+  return `${id.replace(STRIP_UID_RE, '')}-u${uid}`
+}
 
 /**
  * Escapes HTML special characters to prevent injection in template strings.
@@ -8,12 +20,7 @@ const STRIP_UID_RE = /-u\d+$/
  * @returns Escaped HTML-safe string
  */
 export function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
+  return value.replace(HTML_ESCAPE_RE, (ch) => HTML_ESCAPE_MAP[ch])
 }
 
 /**
@@ -30,14 +37,14 @@ export function scopeSvgIds(svg: string): string {
   const uid = ++svgInstanceCounter
   return svg.replace(
     SCOPE_SVG_RE,
-    (_m, defId?: string, urlId?: string, hrefAttr?: string, hrefId?: string) => {
+    (_m: string, defId?: string, urlQuote = '', urlId?: string, hrefAttr = '', hrefId = '') => {
       if (defId !== undefined) {
-        return `id="${defId.replace(STRIP_UID_RE, '')}-u${uid}"`
+        return `id="${withScopedUid(defId, uid)}"`
       }
       if (urlId !== undefined) {
-        return `url(#${urlId.replace(STRIP_UID_RE, '')}-u${uid})`
+        return `url(${urlQuote}#${withScopedUid(urlId, uid)}${urlQuote})`
       }
-      return `${hrefAttr}="#${(hrefId || '').replace(STRIP_UID_RE, '')}-u${uid}"`
+      return `${hrefAttr}="#${withScopedUid(hrefId, uid)}"`
     },
   )
 }
@@ -48,5 +55,8 @@ export function scopeSvgIds(svg: string): string {
  * @returns Human-readable title string
  */
 export function formatSlugTitle(slug: string): string {
-  return slug.replace(/[-_]+/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase())
+  return slug
+    .replace(/[-_]+/g, ' ')
+    .trim()
+    .replace(/\b\w/g, (char) => char.toUpperCase())
 }

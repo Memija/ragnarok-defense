@@ -1,4 +1,4 @@
-import type { SquadMixPreset } from '@/utils/squad-synergy'
+import type { SquadMixPreset } from '@/utils/loadout-presets'
 
 export interface SelectionModalOptions {
   realm: string

@@ -4,9 +4,14 @@ export {
   getDefenderSlotLimit,
   getRecommendedLoadout,
   getSavedLoadout,
-  getSquadSynergies,
+  LOADOUT_STORAGE_KEY,
   saveLoadout,
   type SquadMixPreset,
+} from './loadout-presets'
+export {
+  getSquadSynergies,
+  isKnownDefenderId,
+  normalizeRealm,
   type SquadSynergyReport,
 } from './squad-synergy'
 export {
