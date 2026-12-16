@@ -1,26 +1,11 @@
-import { getEffectiveDpr } from '@/config'
 import { Projectile } from '@/entities/Projectile'
 
+import { createDprSpriteCache } from './sprite-cache'
+
 export class Kernel extends Projectile {
-  private static sprite: HTMLCanvasElement | null = null
-  private static spriteDpr = 0
   private static readonly HALF = 11
   private static readonly SIZE = 22
-
-  constructor(x: number, y: number, row: number) {
-    super(x, y, 15, 15, 1, 300, 20, row) // Normal damage 20
-  }
-
-  private static getSprite(): HTMLCanvasElement {
-    const dpr = getEffectiveDpr()
-    if (Kernel.sprite && Kernel.spriteDpr === dpr) {
-      return Kernel.sprite
-    }
-    const c = document.createElement('canvas')
-    c.width = Math.ceil(Kernel.SIZE * dpr)
-    c.height = Math.ceil(Kernel.SIZE * dpr)
-    const sctx = c.getContext('2d')!
-    sctx.scale(dpr, dpr)
+  private static readonly getSprite = createDprSpriteCache(Kernel.SIZE, Kernel.SIZE, (sctx) => {
     sctx.translate(Kernel.HALF, Kernel.HALF)
 
     // Stone sphere shadow & core
@@ -47,13 +32,13 @@ export class Kernel extends Projectile {
     sctx.moveTo(0, 0)
     sctx.lineTo(-1, 3)
     sctx.stroke()
+  })
 
-    Kernel.sprite = c
-    Kernel.spriteDpr = dpr
-    return c
+  constructor(x: number, y: number, row: number) {
+    super(x, y, 15, 15, 1, 300, 20, row) // Normal damage 20
   }
 
-  draw(ctx: CanvasRenderingContext2D) {
+  draw(ctx: CanvasRenderingContext2D): void {
     const cx = this.x + this.width * 0.5
     const cy = this.y + this.height * 0.5
 

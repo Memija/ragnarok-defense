@@ -14,12 +14,16 @@ export class Repeater extends Defender {
     super(x, y, 60, 80, 200, 200, row, col)
   }
 
-  override update(deltaTime: number, game: BattleContext) {
+  override update(deltaTime: number, game?: BattleContext): void {
     super.update(deltaTime, game)
     this.fireTimer += deltaTime
 
     this.scaleY = 1 + Math.sin(this.animTimer / 200) * 0.05
     this.scaleX = 1 - Math.sin(this.animTimer / 200) * 0.02
+
+    if (!game) {
+      return
+    }
 
     if (this.isFiringSecond) {
       this.secondFireTimer += deltaTime
@@ -44,7 +48,7 @@ export class Repeater extends Defender {
 
   private static readonly SPRITE_BOUNDS = { padLeft: 18, padRight: 18, padTop: 16, padBottom: 12 }
 
-  draw(ctx: CanvasRenderingContext2D) {
+  draw(ctx: CanvasRenderingContext2D): void {
     const frameCount = 12
     const cycleMs = Math.PI * 2 * 240
     const phaseMs = this.animTimer + this.col * 240

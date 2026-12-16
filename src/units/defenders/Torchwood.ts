@@ -10,16 +10,23 @@ export class Torchwood extends Defender {
     super(x, y, 60, 80, 300, 175, row, col) // Cost 175 sun
   }
 
-  override update(deltaTime: number, game: BattleContext) {
+  override update(deltaTime: number, game?: BattleContext): void {
     super.update(deltaTime, game)
+    if (!game) {
+      return
+    }
 
-    // Convert passing projectiles to fire peas
+    // Convert live passing projectiles to fire peas
     for (let i = 0; i < game.projectiles.length; i++) {
       const p = game.projectiles[i]
-      if (p.row === this.row && p.x + p.width > this.x && p.x < this.x + this.width) {
+      if (
+        !p.markedForDeletion &&
+        p.row === this.row &&
+        p.x + p.width > this.x &&
+        p.x < this.x + this.width
+      ) {
         if (p instanceof Pea || p instanceof SnowProjectile) {
-          const firePea = new FirePea(p.x, p.y, p.row)
-          game.projectiles[i] = firePea
+          game.projectiles[i] = new FirePea(p.x, p.y, p.row)
         }
       }
     }
@@ -29,7 +36,7 @@ export class Torchwood extends Defender {
   private static readonly BRAZIER_STUD_XS = [-12, -4, 4, 12] as const
   private static readonly SPRITE_BOUNDS = { padLeft: 14, padRight: 14, padTop: 22, padBottom: 14 }
 
-  draw(ctx: CanvasRenderingContext2D) {
+  draw(ctx: CanvasRenderingContext2D): void {
     const frameCount = 12
     const cycleMs = Math.PI * 2 * 90
     const norm = (((this.animTimer / cycleMs) % 1) + 1) % 1

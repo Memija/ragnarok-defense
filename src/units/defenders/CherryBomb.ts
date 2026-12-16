@@ -11,7 +11,10 @@ export class CherryBomb extends Defender {
     super(x, y, 60, 80, 1000, 150, row, col)
   }
 
-  override update(deltaTime: number, game: BattleContext) {
+  override update(deltaTime: number, game?: BattleContext): void {
+    if (this.exploded) {
+      return
+    }
     super.update(deltaTime, game)
     this.fuseTimer += deltaTime
 
@@ -22,13 +25,16 @@ export class CherryBomb extends Defender {
     this.offsetX = (Math.random() - 0.5) * shakeIntensity
     this.offsetY = (Math.random() - 0.5) * shakeIntensity
 
-    if (Math.random() < 0.1) {
+    if (game && Math.random() < 0.1) {
       game.particles.emit(this.x + this.width / 2, this.y, '#ffeb3b', 1, 2, 2, 200) // Spark
     }
 
-    if (this.fuseTimer >= this.fuseTime && !this.exploded) {
+    if (this.fuseTimer >= this.fuseTime) {
       this.exploded = true
       this.markedForDeletion = true
+      if (!game) {
+        return
+      }
 
       const explosionRadius = 150
       const centerX = this.x + this.width / 2
@@ -41,6 +47,9 @@ export class CherryBomb extends Defender {
       game.particles.emitExplosion(centerX, centerY)
 
       game.attackers.forEach((a) => {
+        if (a.markedForDeletion) {
+          return
+        }
         const ax = a.x + a.width / 2
         const ay = a.y + a.height / 2
         const dist = Math.hypot(ax - centerX, ay - centerY)
@@ -65,7 +74,7 @@ export class CherryBomb extends Defender {
   private static readonly SPIKE_XS = [-16, -5, 5, 16] as const
   private static readonly RIVET_XS = [-18, -9, 0, 9, 18] as const
 
-  draw(ctx: CanvasRenderingContext2D) {
+  draw(ctx: CanvasRenderingContext2D): void {
     this.drawWithTransform(ctx, (ctx) => {
       const cx = this.x + this.width * 0.5
       const cy = this.y + this.height * 0.5

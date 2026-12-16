@@ -1,26 +1,11 @@
-import { getEffectiveDpr } from '@/config'
 import { Projectile } from '@/entities/Projectile'
 
+import { createDprSpriteCache } from './sprite-cache'
+
 export class Butter extends Projectile {
-  private static sprite: HTMLCanvasElement | null = null
-  private static spriteDpr = 0
   private static readonly HALF = 26
   private static readonly SIZE = 52
-
-  constructor(x: number, y: number, row: number) {
-    super(x, y, 25, 20, 1, 300, 40, row) // Normal speed, 40 damage
-  }
-
-  private static getSprite(): HTMLCanvasElement {
-    const dpr = getEffectiveDpr()
-    if (Butter.sprite && Butter.spriteDpr === dpr) {
-      return Butter.sprite
-    }
-    const c = document.createElement('canvas')
-    c.width = Math.ceil(Butter.SIZE * dpr)
-    c.height = Math.ceil(Butter.SIZE * dpr)
-    const sctx = c.getContext('2d')!
-    sctx.scale(dpr, dpr)
+  private static readonly getSprite = createDprSpriteCache(Butter.SIZE, Butter.SIZE, (sctx) => {
     sctx.translate(Butter.HALF, Butter.HALF)
 
     // Glowing Amber Aura
@@ -54,13 +39,13 @@ export class Butter extends Projectile {
     sctx.beginPath()
     sctx.ellipse(0, 2, 9, 3, 0, 0, Math.PI * 2)
     sctx.stroke()
+  })
 
-    Butter.sprite = c
-    Butter.spriteDpr = dpr
-    return c
+  constructor(x: number, y: number, row: number) {
+    super(x, y, 25, 20, 1, 300, 40, row) // Normal speed, 40 damage
   }
 
-  draw(ctx: CanvasRenderingContext2D) {
+  draw(ctx: CanvasRenderingContext2D): void {
     const cx = this.x + this.width * 0.5
     const cy = this.y + this.height * 0.5
 

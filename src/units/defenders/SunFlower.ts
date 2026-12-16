@@ -20,22 +20,26 @@ import {
 export class SunFlower extends Defender {
   produceTimer = 5000
   produceRate = 10000
-  realm = 'midgard'
+  realm?: string
   currentRealm = 'midgard'
 
   private static readonly SPRITE_BOUNDS = { padLeft: 18, padRight: 22, padTop: 18, padBottom: 14 }
 
   constructor(x: number, y: number, row: number, col: number, realm?: string) {
     super(x, y, 60, 80, 200, 50, row, col)
-    if (realm) {
-      this.realm = realm.toLowerCase().trim()
-      this.currentRealm = this.realm
+    const normalized = realm?.toLowerCase().trim()
+    if (normalized) {
+      this.realm = normalized
+      this.currentRealm = normalized
     }
   }
 
-  override update(deltaTime: number, game: BattleContext): void {
+  override update(deltaTime: number, game?: BattleContext): void {
     super.update(deltaTime, game)
-    this.currentRealm = (this.realm || game.realm || 'midgard').toLowerCase().trim()
+    this.currentRealm = (this.realm || game?.realm || 'midgard').toLowerCase().trim()
+    if (!game) {
+      return
+    }
     this.produceTimer += deltaTime
     if (this.produceTimer >= this.produceRate) {
       this.produceTimer = 0

@@ -12,8 +12,11 @@ export class PeaShooter extends Defender {
     super(x, y, 60, 80, 200, 100, row, col)
   }
 
-  override update(deltaTime: number, game: BattleContext) {
+  override update(deltaTime: number, game?: BattleContext): void {
     super.update(deltaTime, game)
+    if (!game) {
+      return
+    }
     const zombieInRow = game.hasAttackerInRow(this.row, this.x)
     if (zombieInRow) {
       this.fireTimer += deltaTime
@@ -33,7 +36,7 @@ export class PeaShooter extends Defender {
 
   private static readonly SPRITE_BOUNDS = { padLeft: 16, padRight: 16, padTop: 14, padBottom: 12 }
 
-  draw(ctx: CanvasRenderingContext2D) {
+  draw(ctx: CanvasRenderingContext2D): void {
     const frameCount = 12
     const cycleMs = Math.PI * 2 * 280
     const phaseMs = this.animTimer + this.col * 280
@@ -51,7 +54,6 @@ export class PeaShooter extends Defender {
         const cx = this.x + this.width * 0.5
         const cy = this.y + this.height * 0.5
         const sway = Math.sin((f / frameCount) * Math.PI * 2) * 2.2
-        const bakeCharge = 0
 
         // 1. Ground Shadow
         ctx.fillStyle = 'rgba(0, 0, 0, 0.38)'
@@ -159,7 +161,7 @@ export class PeaShooter extends Defender {
         ctx.fill()
         ctx.stroke()
 
-        ctx.strokeStyle = `rgba(250, 204, 21, ${0.42 + bakeCharge * 0.45})`
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.42)'
         ctx.lineWidth = 1.3
         ctx.beginPath()
         ctx.moveTo(headX - 8, headY + 2)

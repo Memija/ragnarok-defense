@@ -1,77 +1,22 @@
-import { getEffectiveDpr } from '@/config'
 import { SoundManager } from '@/engine/audio'
 import { Defender } from '@/entities/Defender'
-import { Projectile } from '@/entities/Projectile'
 import type { BattleContext } from '@/types'
 
-class LightSpear extends Projectile {
-  private static sprite: HTMLCanvasElement | null = null
-  private static spriteDpr = 0
-  private static readonly PAD = 16
-  private static readonly LOGICAL_W = 56
-  private static readonly LOGICAL_H = 44
-
-  constructor(x: number, y: number, row: number) {
-    super(x, y, 24, 12, 1, 380, 45, row)
-  }
-
-  private static getSprite(): HTMLCanvasElement {
-    const dpr = getEffectiveDpr()
-    if (LightSpear.sprite && LightSpear.spriteDpr === dpr) {
-      return LightSpear.sprite
-    }
-    const c = document.createElement('canvas')
-    c.width = Math.ceil(LightSpear.LOGICAL_W * dpr)
-    c.height = Math.ceil(LightSpear.LOGICAL_H * dpr)
-    const sctx = c.getContext('2d')!
-    sctx.scale(dpr, dpr)
-
-    const sx = LightSpear.PAD
-    const cy = LightSpear.LOGICAL_H * 0.5
-    sctx.shadowBlur = 12
-    sctx.shadowColor = '#ffd54f'
-
-    const grad = sctx.createLinearGradient(sx, cy, sx + 24, cy)
-    grad.addColorStop(0, 'rgba(255, 235, 59, 0.4)')
-    grad.addColorStop(0.7, '#fff59d')
-    grad.addColorStop(1, '#ffffff')
-
-    sctx.fillStyle = grad
-    sctx.beginPath()
-    sctx.moveTo(sx + 24, cy)
-    sctx.lineTo(sx, cy - 5)
-    sctx.lineTo(sx + 4, cy)
-    sctx.lineTo(sx, cy + 5)
-    sctx.closePath()
-    sctx.fill()
-
-    LightSpear.sprite = c
-    LightSpear.spriteDpr = dpr
-    return c
-  }
-
-  draw(ctx: CanvasRenderingContext2D) {
-    const cy = this.y + this.height * 0.5
-    ctx.drawImage(
-      LightSpear.getSprite(),
-      this.x - LightSpear.PAD,
-      cy - LightSpear.LOGICAL_H * 0.5,
-      LightSpear.LOGICAL_W,
-      LightSpear.LOGICAL_H,
-    )
-  }
-}
+import { LightSpear } from '../projectiles/LightSpear'
 
 export class Einherjar extends Defender {
-  fireTimer: number = 0
-  fireRate: number = 1300
+  fireTimer = 0
+  fireRate = 1300
 
   constructor(x: number, y: number, row: number, col: number) {
     super(x, y, 60, 80, 350, 225, row, col)
   }
 
-  override update(deltaTime: number, game: BattleContext) {
+  override update(deltaTime: number, game?: BattleContext): void {
     super.update(deltaTime, game)
+    if (!game) {
+      return
+    }
     const hasEnemy = game.hasAttackerInRow(this.row, this.x)
     if (hasEnemy) {
       this.fireTimer += deltaTime
@@ -92,7 +37,7 @@ export class Einherjar extends Defender {
 
   private static readonly SPRITE_BOUNDS = { padLeft: 14, padRight: 14, padTop: 18, padBottom: 14 }
 
-  draw(ctx: CanvasRenderingContext2D) {
+  draw(ctx: CanvasRenderingContext2D): void {
     const frameCount = 8
     const cycleMs = Math.PI * 2 * 120
     const norm = (((this.animTimer / cycleMs) % 1) + 1) % 1

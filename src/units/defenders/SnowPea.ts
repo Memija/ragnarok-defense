@@ -11,14 +11,14 @@ export class SnowPea extends Defender {
     super(x, y, 60, 80, 200, 175, row, col)
   }
 
-  override update(deltaTime: number, game: BattleContext) {
+  override update(deltaTime: number, game?: BattleContext): void {
     super.update(deltaTime, game)
     this.fireTimer += deltaTime
 
     this.scaleY = 1 + Math.sin(this.animTimer / 200) * 0.05
     this.scaleX = 1 - Math.sin(this.animTimer / 200) * 0.02
 
-    if (this.fireTimer >= this.fireRate) {
+    if (game && this.fireTimer >= this.fireRate) {
       const isZombieInRow = game.hasAttackerInRow(this.row, this.x)
       if (isZombieInRow) {
         this.fireTimer = 0
@@ -31,7 +31,7 @@ export class SnowPea extends Defender {
 
   private static readonly SPRITE_BOUNDS = { padLeft: 16, padRight: 16, padTop: 18, padBottom: 12 }
 
-  draw(ctx: CanvasRenderingContext2D) {
+  draw(ctx: CanvasRenderingContext2D): void {
     const frameCount = 12
     const cycleMs = Math.PI * 2 * 220
     const phaseMs = this.animTimer + this.col * 220

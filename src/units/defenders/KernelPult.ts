@@ -13,8 +13,11 @@ export class KernelPult extends Defender {
     super(x, y, 60, 80, 200, 100, row, col) // Cost 100 sun
   }
 
-  override update(deltaTime: number, game: BattleContext) {
+  override update(deltaTime: number, game?: BattleContext): void {
     super.update(deltaTime, game)
+    if (!game) {
+      return
+    }
 
     const zombieInRow = game.hasAttackerInRow(this.row, this.x)
     if (zombieInRow) {
@@ -43,7 +46,7 @@ export class KernelPult extends Defender {
 
   private static readonly SPRITE_BOUNDS = { padLeft: 12, padRight: 14, padTop: 16, padBottom: 14 }
 
-  draw(ctx: CanvasRenderingContext2D) {
+  draw(ctx: CanvasRenderingContext2D): void {
     const isLight =
       typeof document !== 'undefined' && document.body?.dataset.activeTheme === 'light'
     const isRecoil = this.recoilX < -2

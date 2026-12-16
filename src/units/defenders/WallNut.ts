@@ -1,13 +1,8 @@
 import { Defender } from '@/entities/Defender'
-import type { BattleContext } from '@/types'
 
 export class WallNut extends Defender {
   constructor(x: number, y: number, row: number, col: number) {
     super(x, y, 60, 80, 1800, 50, row, col)
-  }
-
-  override update(deltaTime: number, game: BattleContext) {
-    super.update(deltaTime, game)
   }
 
   private static readonly BASE_STUD_XS = [-18, -6, 6, 18] as const
@@ -16,7 +11,7 @@ export class WallNut extends Defender {
   private static readonly BAND_RIVET_XS = [-16, -8, 0, 8, 16] as const
   private static readonly SPRITE_BOUNDS = { padLeft: 10, padRight: 10, padTop: 10, padBottom: 14 }
 
-  draw(ctx: CanvasRenderingContext2D) {
+  draw(ctx: CanvasRenderingContext2D): void {
     const hpRatio = Math.max(0, this.health / this.maxHealth)
     const tier = hpRatio < 0.35 ? 2 : hpRatio < 0.65 ? 1 : 0
     const runePulse = 0.75 + Math.sin(this.animTimer / 180) * 0.25

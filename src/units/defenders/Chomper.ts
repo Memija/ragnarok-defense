@@ -11,7 +11,7 @@ export class Chomper extends Defender {
     super(x, y, 60, 80, 150, 150, row, col)
   }
 
-  override update(deltaTime: number, game: BattleContext) {
+  override update(deltaTime: number, game?: BattleContext): void {
     super.update(deltaTime, game)
     if (this.isDigesting) {
       this.digestTimer += deltaTime
@@ -24,7 +24,7 @@ export class Chomper extends Defender {
 
   private static readonly SPRITE_BOUNDS = { padLeft: 16, padRight: 18, padTop: 18, padBottom: 14 }
 
-  draw(ctx: CanvasRenderingContext2D) {
+  draw(ctx: CanvasRenderingContext2D): void {
     const frameCount = 12
     const cycleMs = this.isDigesting ? Math.PI * 2 * 140 : Math.PI * 2 * 260
     const phaseMs = this.animTimer + (this.isDigesting ? 0 : this.col * 260)
