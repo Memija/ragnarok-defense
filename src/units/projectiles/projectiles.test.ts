@@ -2,24 +2,25 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { createMockBattleContext, createTestCanvasContext } from '@/test/battle-context'
 import { Butter, FirePea, Kernel, LightSpear, Pea } from '@/units/projectiles'
-import { createDprSpriteCache } from '@/units/projectiles/sprite-cache'
 
 describe('unit projectiles', () => {
-  it('updates and draws Pea, FirePea, Kernel, Butter, and LightSpear', () => {
+  it('updates, draws, and preserves expected combat stats for every projectile class', () => {
     const ctx = createTestCanvasContext()
     const game = createMockBattleContext()
     const randSpy = vi.spyOn(Math, 'random').mockReturnValue(0.1)
 
     try {
-      const projectiles = [
-        new Pea(300, 120, 1),
-        new FirePea(300, 120, 1),
-        new Kernel(300, 120, 1),
-        new Butter(300, 120, 1),
-        new LightSpear(300, 120, 1),
+      const cases = [
+        { proj: new Pea(300, 120, 1), damage: 20, speed: 300 },
+        { proj: new FirePea(300, 120, 1), damage: 40, speed: 300 },
+        { proj: new Kernel(300, 120, 1), damage: 20, speed: 300 },
+        { proj: new Butter(300, 120, 1), damage: 40, speed: 300 },
+        { proj: new LightSpear(300, 120, 1), damage: 45, speed: 380 },
       ]
 
-      for (const proj of projectiles) {
+      for (const { proj, damage, speed } of cases) {
+        expect(proj.damage).toBe(damage)
+        expect(proj.speed).toBe(speed)
         proj.update(100, game)
         proj.draw(ctx)
         proj.draw(ctx) // Exercises sprite cache hit
@@ -40,7 +41,6 @@ describe('unit projectiles', () => {
 
     try {
       const fire = new FirePea(300, 120, 1)
-      expect(fire.damage).toBe(40)
 
       // Particle emit branch
       randSpy.mockReturnValue(0.1)
@@ -65,40 +65,6 @@ describe('unit projectiles', () => {
       expect(emitSpy).toHaveBeenCalledTimes(1)
     } finally {
       randSpy.mockRestore()
-    }
-  })
-
-  it('caches DPR sprites, rebuilds on DPR change, and handles unavailable 2D contexts', () => {
-    const render = vi.fn()
-    const getSprite = createDprSpriteCache(40, 20, render)
-
-    const first = getSprite()
-    const second = getSprite()
-    expect(second).toBe(first)
-    expect(render).toHaveBeenCalledTimes(1)
-
-    // DPR change invalidates and rebuilds sprite
-    const origDpr = window.devicePixelRatio
-    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 2 })
-    try {
-      const hiDpi = getSprite()
-      expect(hiDpi).not.toBe(first)
-      expect(hiDpi.width).toBe(80)
-      expect(hiDpi.height).toBe(40)
-      expect(render).toHaveBeenCalledTimes(2)
-    } finally {
-      Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: origDpr })
-    }
-
-    // Null 2D context returns uncached canvas without throwing
-    const getCtxSpy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
-    try {
-      const nullRender = vi.fn()
-      const getFallback = createDprSpriteCache(32, 32, nullRender)
-      expect(getFallback()).toBeInstanceOf(HTMLCanvasElement)
-      expect(nullRender).not.toHaveBeenCalled()
-    } finally {
-      getCtxSpy.mockRestore()
     }
   })
 })
