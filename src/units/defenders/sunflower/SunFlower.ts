@@ -4,18 +4,18 @@ import { Defender } from '@/entities/Defender'
 import type { BattleContext } from '@/types'
 
 import {
+  drawHelheimProducer,
+  drawJotunheimProducer,
+  drawMuspelheimProducer,
+  drawNiflheimProducer,
+} from './outer-realms'
+import {
   drawAlfheimProducer,
   drawAsgardProducer,
   drawMidgardProducer,
   drawSvartalfheimProducer,
   drawVanaheimProducer,
-} from './sunflower-renderers-a'
-import {
-  drawHelheimProducer,
-  drawJotunheimProducer,
-  drawMuspelheimProducer,
-  drawNiflheimProducer,
-} from './sunflower-renderers-b'
+} from './upper-realms'
 
 export class SunFlower extends Defender {
   produceTimer = 5000
