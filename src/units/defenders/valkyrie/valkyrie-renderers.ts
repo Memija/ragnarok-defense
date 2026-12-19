@@ -11,6 +11,7 @@ export function drawWaterwayRam(
   cy: number,
   t: number,
 ): void {
+  ctx.save()
   // High-velocity churning tidal wave plume trailing behind
   const plumeGrad = ctx.createLinearGradient(cx - 70, cy, cx - 10, cy)
   plumeGrad.addColorStop(0, 'rgba(14, 165, 233, 0)')
@@ -42,13 +43,12 @@ export function drawWaterwayRam(
   ctx.rotate(t * 9)
   ctx.strokeStyle = '#2dd4bf'
   ctx.lineWidth = 2
-  for (let fi = 0; fi < 4; fi++) {
-    const fa = (fi * Math.PI) / 2
-    ctx.beginPath()
-    ctx.moveTo(0, 0)
-    ctx.lineTo(Math.cos(fa) * 14, Math.sin(fa) * 14)
-    ctx.stroke()
-  }
+  ctx.beginPath()
+  ctx.moveTo(-14, 0)
+  ctx.lineTo(14, 0)
+  ctx.moveTo(0, -14)
+  ctx.lineTo(0, 14)
+  ctx.stroke()
   ctx.restore()
 
   // Heavy Forged Bronze & Basalt Torpedo Chassis
@@ -129,6 +129,7 @@ export function drawWaterwayRam(
   ctx.beginPath()
   ctx.arc(cx + 52, cy, 9, -Math.PI * 0.45, Math.PI * 0.45)
   ctx.stroke()
+  ctx.restore()
 }
 
 /**
@@ -138,6 +139,7 @@ export function drawWaterwayRam(
  * @param cy - Entity center Y
  */
 export function drawForgeBolt(ctx: CanvasRenderingContext2D, cx: number, cy: number): void {
+  ctx.save()
   // Trailing molten fire plume
   const flameGrad = ctx.createLinearGradient(cx - 60, cy, cx - 10, cy)
   flameGrad.addColorStop(0, 'rgba(255, 61, 0, 0)')
@@ -175,6 +177,7 @@ export function drawForgeBolt(ctx: CanvasRenderingContext2D, cx: number, cy: num
   ctx.lineTo(cx + 26, cy)
   ctx.closePath()
   ctx.fill()
+  ctx.restore()
 }
 
 /**
@@ -190,6 +193,7 @@ export function drawCelestialValkyrie(
   cy: number,
   t: number,
 ): void {
+  ctx.save()
   const wingBeat = Math.sin(t * 1.3) * 0.35
   const capeWave = Math.sin(t * 2.0) * 6
 
@@ -264,6 +268,7 @@ export function drawCelestialValkyrie(
   ctx.quadraticCurveTo(cx - 24, cy - 20 + capeWave * 0.5, cx - 36, cy - 12 + capeWave)
   ctx.lineTo(cx - 26, cy - 8)
   ctx.quadraticCurveTo(cx - 14, cy - 14, cx - 2, cy - 16)
+  ctx.closePath()
   ctx.fill()
 
   // Face & Neck
@@ -293,12 +298,14 @@ export function drawCelestialValkyrie(
   ctx.moveTo(cx - 2, cy - 25)
   ctx.lineTo(cx - 14, cy - 42)
   ctx.lineTo(cx - 8, cy - 22)
+  ctx.closePath()
   ctx.fill()
   ctx.fillStyle = '#fef08a'
   ctx.beginPath()
   ctx.moveTo(cx - 8, cy - 25)
   ctx.lineTo(cx - 16, cy - 38)
   ctx.lineTo(cx - 12, cy - 24)
+  ctx.closePath()
   ctx.fill()
 
   // Fore Wing (flapping dynamically)
@@ -322,19 +329,16 @@ export function drawCelestialValkyrie(
   ctx.restore()
 
   // Gungnir Spear (Divine spear pointing forward to right, layered glow, zero shadowBlur)
-  ctx.strokeStyle = 'rgba(254, 240, 138, 0.35)'
-  ctx.lineWidth = 8
   ctx.beginPath()
   ctx.moveTo(cx - 20, cy + 22)
   ctx.lineTo(cx + 50, cy - 14)
+  ctx.strokeStyle = 'rgba(254, 240, 138, 0.35)'
+  ctx.lineWidth = 8
   ctx.stroke()
 
   // Polished Shaft
   ctx.strokeStyle = '#78350f'
   ctx.lineWidth = 3.5
-  ctx.beginPath()
-  ctx.moveTo(cx - 20, cy + 22)
-  ctx.lineTo(cx + 50, cy - 14)
   ctx.stroke()
 
   // Radiant Gold & Silver Spearhead
@@ -355,4 +359,5 @@ export function drawCelestialValkyrie(
   ctx.beginPath()
   ctx.arc(cx + 62, cy - 19, 3.5, 0, Math.PI * 2)
   ctx.fill()
+  ctx.restore()
 }

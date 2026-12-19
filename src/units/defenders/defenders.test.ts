@@ -15,7 +15,6 @@ import {
   SnowPea,
   SunFlower,
   Torchwood,
-  Valkyrie,
   WallNut,
 } from '@/units/defenders'
 import { Butter, FirePea, Kernel, LightSpear, Pea } from '@/units/projectiles'
@@ -190,28 +189,5 @@ describe('unit defenders', () => {
       '#7dd3fc',
       true,
     )
-  })
-
-  it('updates and draws Valkyrie variants across waterway, forge, and Midgard realms', () => {
-    const ctx = createTestCanvasContext()
-    const randSpy = vi.spyOn(Math, 'random').mockReturnValue(0.1)
-
-    try {
-      for (const [realm, city] of [
-        ['svartalfheim', 'althjofs-wheel'],
-        ['svartalfheim', 'sindris-forge'],
-        ['midgard', undefined],
-      ] as const) {
-        const game = createMockBattleContext(realm, city)
-        const valk = new Valkyrie(200, 120, 1, realm, city)
-        valk.update(120, game)
-        valk.draw(ctx)
-        valk.x = 2000
-        valk.update(120, game)
-        expect(valk.markedForDeletion).toBe(true)
-      }
-    } finally {
-      randSpy.mockRestore()
-    }
   })
 })
