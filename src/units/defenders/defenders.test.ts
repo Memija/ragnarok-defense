@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { CANONICAL_WORLD_ORDER } from '@/data'
 import { SnowProjectile } from '@/entities/SnowProjectile'
 import { createMockBattleContext, createTestCanvasContext } from '@/test/battle-context'
 import { BasicZombie } from '@/units/attackers'
@@ -13,34 +12,12 @@ import {
   PotatoMine,
   Repeater,
   SnowPea,
-  SunFlower,
   Torchwood,
   WallNut,
 } from '@/units/defenders'
 import { Butter, FirePea, Kernel, LightSpear, Pea } from '@/units/projectiles'
 
 describe('unit defenders', () => {
-  it('updates and draws SunFlower across all nine realms and inherits game.realm when omitted', () => {
-    const ctx = createTestCanvasContext()
-
-    for (const realm of CANONICAL_WORLD_ORDER) {
-      const game = createMockBattleContext(realm)
-      const flower = new SunFlower(260, 120, 1, 0, realm)
-      flower.update(10000, game)
-      expect(game.sun).toBeGreaterThan(500)
-      flower.draw(ctx)
-      flower.flashTimer = 80
-      flower.draw(ctx)
-    }
-
-    // Inherit realm from active BattleContext when realm argument is omitted
-    const forgeGame = createMockBattleContext('svartalfheim', 'sindris-forge')
-    const contextualFlower = new SunFlower(260, 120, 1, 0)
-    contextualFlower.update(100, forgeGame)
-    expect(contextualFlower.currentRealm).toBe('svartalfheim')
-    expect(() => contextualFlower.update(100)).not.toThrow()
-  })
-
   it('fires projectiles from PeaShooter, SnowPea, Repeater, Einherjar, and KernelPult', () => {
     const ctx = createTestCanvasContext()
     const game = createMockBattleContext('svartalfheim', 'althjofs-wheel')

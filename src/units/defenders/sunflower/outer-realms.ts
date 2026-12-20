@@ -1,9 +1,17 @@
+/**
+ * Draws the Jötunheim glacial rime-geyser currency producer.
+ * @param ctx - Target 2D rendering context
+ * @param cx - Entity center X
+ * @param cy - Entity center Y
+ * @param t - Animation time in seconds
+ */
 export function drawJotunheimProducer(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
   t: number,
 ): void {
+  ctx.save()
   ctx.fillStyle = '#0891b2'
   ctx.strokeStyle = '#155e75'
   ctx.lineWidth = 1.5
@@ -50,19 +58,34 @@ export function drawJotunheimProducer(
   ctx.restore()
 
   const plumeCycle = (t * 2) % 1
+  const plumeR = 4 + plumeCycle * 4
+  const leftPlumeX = cx - 12 - plumeCycle * 6
+  const leftPlumeY = cy - 4 - plumeCycle * 10
+  const rightPlumeX = cx + 12 + plumeCycle * 6
+  const rightPlumeY = cy - 6 - plumeCycle * 10
   ctx.fillStyle = `rgba(207, 250, 254, ${0.6 - plumeCycle * 0.6})`
   ctx.beginPath()
-  ctx.arc(cx - 12 - plumeCycle * 6, cy - 4 - plumeCycle * 10, 4 + plumeCycle * 4, 0, Math.PI * 2)
-  ctx.arc(cx + 12 + plumeCycle * 6, cy - 6 - plumeCycle * 10, 4 + plumeCycle * 4, 0, Math.PI * 2)
+  ctx.arc(leftPlumeX, leftPlumeY, plumeR, 0, Math.PI * 2)
+  ctx.moveTo(rightPlumeX + plumeR, rightPlumeY)
+  ctx.arc(rightPlumeX, rightPlumeY, plumeR, 0, Math.PI * 2)
   ctx.fill()
+  ctx.restore()
 }
 
+/**
+ * Draws the Niflheim Hvergelmir mist-well currency producer.
+ * @param ctx - Target 2D rendering context
+ * @param cx - Entity center X
+ * @param cy - Entity center Y
+ * @param t - Animation time in seconds
+ */
 export function drawNiflheimProducer(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
   t: number,
 ): void {
+  ctx.save()
   ctx.fillStyle = '#334155'
   ctx.strokeStyle = '#0f172a'
   ctx.lineWidth = 2
@@ -104,7 +127,9 @@ export function drawNiflheimProducer(
 
   ctx.beginPath()
   ctx.arc(cx - 16, cy + 14, 5, 0, Math.PI)
+  ctx.moveTo(cx + 6, cy + 15)
   ctx.arc(cx, cy + 15, 6, 0, Math.PI)
+  ctx.moveTo(cx + 21, cy + 14)
   ctx.arc(cx + 16, cy + 14, 5, 0, Math.PI)
   ctx.fill()
   ctx.restore()
@@ -125,14 +150,23 @@ export function drawNiflheimProducer(
   ctx.arc(cx - 2, orbY - 2, 4, 0, Math.PI * 2)
   ctx.fill()
   ctx.restore()
+  ctx.restore()
 }
 
+/**
+ * Draws the Muspelheim volcanic magma-font currency producer.
+ * @param ctx - Target 2D rendering context
+ * @param cx - Entity center X
+ * @param cy - Entity center Y
+ * @param t - Animation time in seconds
+ */
 export function drawMuspelheimProducer(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
   t: number,
 ): void {
+  ctx.save()
   ctx.fillStyle = '#1c1917'
   ctx.strokeStyle = '#450a0a'
   ctx.lineWidth = 2
@@ -201,14 +235,23 @@ export function drawMuspelheimProducer(
   ctx.closePath()
   ctx.fill()
   ctx.restore()
+  ctx.restore()
 }
 
+/**
+ * Draws the Helheim obsidian soul-beacon lantern currency producer.
+ * @param ctx - Target 2D rendering context
+ * @param cx - Entity center X
+ * @param cy - Entity center Y
+ * @param t - Animation time in seconds
+ */
 export function drawHelheimProducer(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
   t: number,
 ): void {
+  ctx.save()
   ctx.fillStyle = '#1e293b'
   ctx.strokeStyle = '#0f172a'
   ctx.lineWidth = 1.8
@@ -281,4 +324,5 @@ export function drawHelheimProducer(
   ctx.beginPath()
   ctx.arc(wx, wy, 2.5, 0, Math.PI * 2)
   ctx.fill()
+  ctx.restore()
 }

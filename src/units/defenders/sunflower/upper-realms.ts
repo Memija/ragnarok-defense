@@ -8,6 +8,14 @@ const VANAHEIM_CLUSTERS = [
   [8, -10, 6],
 ] as const
 
+/**
+ * Draws the Midgard golden sunflower currency producer.
+ * @param ctx - Target 2D rendering context
+ * @param cx - Entity center X
+ * @param cy - Entity center Y
+ * @param t - Animation time in seconds
+ * @param currency - Active realm currency metadata for halo tint
+ */
 export function drawMidgardProducer(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -15,6 +23,7 @@ export function drawMidgardProducer(
   t: number,
   currency: RealmCurrency,
 ): void {
+  ctx.save()
   const sway = Math.sin(t * 2) * 2.5
 
   ctx.strokeStyle = '#4caf50'
@@ -66,12 +75,14 @@ export function drawMidgardProducer(
   ctx.fillStyle = '#1c1917'
   ctx.beginPath()
   ctx.arc(headX - 5, headY - 3, 2.5, 0, Math.PI * 2)
+  ctx.moveTo(headX + 7.5, headY - 3)
   ctx.arc(headX + 5, headY - 3, 2.5, 0, Math.PI * 2)
   ctx.fill()
 
   ctx.fillStyle = '#ffffff'
   ctx.beginPath()
   ctx.arc(headX - 6, headY - 4, 1, 0, Math.PI * 2)
+  ctx.moveTo(headX + 5, headY - 4)
   ctx.arc(headX + 4, headY - 4, 1, 0, Math.PI * 2)
   ctx.fill()
 
@@ -80,14 +91,23 @@ export function drawMidgardProducer(
   ctx.beginPath()
   ctx.arc(headX, headY + 3, 4.5, 0.1 * Math.PI, 0.9 * Math.PI)
   ctx.stroke()
+  ctx.restore()
 }
 
+/**
+ * Draws the Asgard Draupnir golden font currency producer.
+ * @param ctx - Target 2D rendering context
+ * @param cx - Entity center X
+ * @param cy - Entity center Y
+ * @param t - Animation time in seconds
+ */
 export function drawAsgardProducer(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
   t: number,
 ): void {
+  ctx.save()
   ctx.fillStyle = '#f8fafc'
   ctx.strokeStyle = '#eab308'
   ctx.lineWidth = 1.5
@@ -124,15 +144,13 @@ export function drawAsgardProducer(
   const ringY = cy - 18 + Math.sin(t * 2) * 3
   const ringScaleX = 14 + Math.sin(t * 3) * 2
   ctx.save()
-  ctx.strokeStyle = 'rgba(250, 204, 21, 0.28)'
-  ctx.lineWidth = 8.5
   ctx.beginPath()
   ctx.ellipse(cx, ringY, ringScaleX, 8, 0, 0, Math.PI * 2)
+  ctx.strokeStyle = 'rgba(250, 204, 21, 0.28)'
+  ctx.lineWidth = 8.5
   ctx.stroke()
   ctx.strokeStyle = '#fde047'
   ctx.lineWidth = 3.5
-  ctx.beginPath()
-  ctx.ellipse(cx, ringY, ringScaleX, 8, 0, 0, Math.PI * 2)
   ctx.stroke()
 
   ctx.strokeStyle = '#ffffff'
@@ -150,14 +168,23 @@ export function drawAsgardProducer(
     ctx.ellipse(cx, dropY, 2.5, 3.5, 0, 0, Math.PI * 2)
     ctx.fill()
   }
+  ctx.restore()
 }
 
+/**
+ * Draws the Svartalfheim Dwarven forge bellows currency producer.
+ * @param ctx - Target 2D rendering context
+ * @param cx - Entity center X
+ * @param cy - Entity center Y
+ * @param t - Animation time in seconds
+ */
 export function drawSvartalfheimProducer(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
   t: number,
 ): void {
+  ctx.save()
   ctx.fillStyle = '#334155'
   ctx.strokeStyle = '#1e293b'
   ctx.lineWidth = 2
@@ -250,14 +277,23 @@ export function drawSvartalfheimProducer(
   ctx.closePath()
   ctx.fill()
   ctx.stroke()
+  ctx.restore()
 }
 
+/**
+ * Draws the Alfheim crystalline sunstone lotus currency producer.
+ * @param ctx - Target 2D rendering context
+ * @param cx - Entity center X
+ * @param cy - Entity center Y
+ * @param t - Animation time in seconds
+ */
 export function drawAlfheimProducer(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
   t: number,
 ): void {
+  ctx.save()
   ctx.strokeStyle = '#38bdf8'
   ctx.lineWidth = 3
   ctx.beginPath()
@@ -337,14 +373,23 @@ export function drawAlfheimProducer(
   ctx.stroke()
 
   ctx.restore()
+  ctx.restore()
 }
 
+/**
+ * Draws the Vanaheim golden amber sapling currency producer.
+ * @param ctx - Target 2D rendering context
+ * @param cx - Entity center X
+ * @param cy - Entity center Y
+ * @param t - Animation time in seconds
+ */
 export function drawVanaheimProducer(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
   t: number,
 ): void {
+  ctx.save()
   const sway = Math.sin(t * 1.8) * 2
 
   ctx.strokeStyle = '#78350f'
@@ -388,6 +433,7 @@ export function drawVanaheimProducer(
   ctx.moveTo(cx + sway, tearY)
   ctx.quadraticCurveTo(cx - 4 + sway, tearY + 6, cx + sway, tearY + 9)
   ctx.quadraticCurveTo(cx + 4 + sway, tearY + 6, cx + sway, tearY)
+  ctx.closePath()
   ctx.fill()
   ctx.restore()
 
@@ -395,4 +441,5 @@ export function drawVanaheimProducer(
   ctx.beginPath()
   ctx.ellipse(cx, cy + 34, 12, 4, 0, 0, Math.PI * 2)
   ctx.fill()
+  ctx.restore()
 }
